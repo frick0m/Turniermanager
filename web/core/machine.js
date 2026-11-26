@@ -19,6 +19,8 @@ import { GapKind, classifyTickGap } from './ticks.js';
 import { validatePlan } from './plan.js';
 import { UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
+import * as clockBlocks from './clockBlocks.js';
+import * as correction from './correction.js';
 
 export const EffectType = Object.freeze({
   SIGNAL: 'signal',
@@ -54,7 +56,8 @@ const handlers = {
   [EventType.TICK]: (state) => ({ state }),
 
   [EventType.TOURNAMENT_LOAD]: (state, { at, payload }) => {
-    const { errors } = validatePlan(payload.plan);
+    // Zurücksetzen mit der Turnierkopie (4.10): zeitliche Konflikte sind dort nur Warnungen (8.3).
+    const { errors } = validatePlan(payload.plan, { running: Boolean(payload.fromCopy) });
     if (errors.length > 0) {
       throw new Error(`Fehlerhafter Plan darf nicht geladen werden: ${errors[0].message}`);
     }
@@ -63,12 +66,12 @@ const handlers = {
 
   [EventType.TOURNAMENT_END]: (state) => ({ state: { ...state, tournament: null, undo: null } }),
 
-  [EventType.CORRECTION_APPLY]: withTournament((t, { payload }) => (
-    tm.applyCorrection(t, payload.plan, { shiftFixedTimes: Boolean(payload.shiftFixedTimes) }) ?? t
+  [EventType.CORRECTION_APPLY]: withTournament((t, { at, payload }) => (
+    correction.applyCorrection(t, payload.plan, { shiftFixedTimes: Boolean(payload.shiftFixedTimes) }, at.wall) ?? t
   )),
 
   [EventType.CLOCK_BLOCK_SET_END]: withTournament((t, { at, payload }) => (
-    tm.moveClockBlockEnd(t, payload.targetMs, at.wall).tournament ?? t
+    clockBlocks.moveClockBlockEnd(t, payload.targetMs, at.wall).tournament ?? t
   )),
 
   [EventType.GAME_START]: withTournament((t, { at }) => tm.startGame(t, at)),
@@ -95,7 +98,7 @@ const handlers = {
     // laufender Timer läuft dadurch weiter, als wäre nicht gewechselt worden;
     // überschrittene Marken folgen der Nachhol-Regel, 00:00 ohne Endsignal (4.7).
     const { tournament, signals } = tm.advanceTime(state.undo.tournament, state.undo.at.mono, at.mono, { replay: true });
-    return { state: { ...state, tournament: tm.disarmIfOverdue(tournament, at.wall), undo: null }, signals };
+    return { state: { ...state, tournament: clockBlocks.disarmIfOverdue(tournament, at.wall), undo: null }, signals };
   },
 };
 
@@ -113,7 +116,7 @@ function passTime(state, at) {
       tournament = tm.pauseGameAt(tournament, previous.mono);
     }
     const elapsed = tm.advanceTime(tournament, previous?.mono ?? null, at.mono);
-    const clockEnd = tm.checkClockBlockEnd(elapsed.tournament, previous?.wall ?? null, at.wall, gap.kind === GapKind.NONE);
+    const clockEnd = clockBlocks.checkClockBlockEnd(elapsed.tournament, previous?.wall ?? null, at.wall, gap.kind === GapKind.NONE);
     tournament = clockEnd.tournament;
     signals.push(...elapsed.signals, ...clockEnd.signals);
   }

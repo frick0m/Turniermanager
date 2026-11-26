@@ -2,9 +2,11 @@
 // sind rein und liefern einen neuen Plan. Speichern ist immer möglich, auch
 // mit Fehlern; ein fehlerhafter Plan lässt sich nur nicht laden.
 
+import { kindOf, kindOfType } from './blockKinds.js';
 import {
-  BlockType, DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, PLAN_FORMAT_VERSION,
-} from './plan.js';
+  DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, planGameMinutes, planIntervalSeconds,
+} from './blockTypes.js';
+import { PLAN_FORMAT_VERSION } from './plan.js';
 
 const DEFAULT_START_TIME = '10:00';
 
@@ -20,14 +22,11 @@ export function createNewPlan(date) {
   };
 }
 
-const gameMinutes = (plan) => plan.defaultGameMinutes ?? DEFAULT_GAME_MINUTES;
-const gameInterval = (plan) => (plan.defaultIntervalSeconds === undefined ? DEFAULT_INTERVAL_SECONDS : plan.defaultIntervalSeconds);
-
 /** Block-IDs vergibt der Editor automatisch: b1, b2, … (8.2). */
 export function nextBlockId(plan) {
   let max = 0;
   for (const block of plan.blocks) {
-    const match = /^b(\d+)$/.exec(block.id ?? '');
+    const match = /^b(d+)$/.exec(block.id ?? '');
     if (match) max = Math.max(max, Number(match[1]));
   }
   let candidate = max + 1;
@@ -36,42 +35,21 @@ export function nextBlockId(plan) {
   return `b${candidate}`;
 }
 
-/** Typabhängige Felder: Spielblöcke übernehmen die Standardwerte des Plans. */
-function fieldsForType(plan, type) {
-  switch (type) {
-    case BlockType.GAME:
-      return { durationMinutes: gameMinutes(plan), intervalSeconds: gameInterval(plan) };
-    case BlockType.PAUSE:
-      return { endSignal: true };
-    default:
-      return {};
-  }
+/** Welche typabhängigen Felder der Editor für einen Block zeigt: { interval, endSignal }. */
+export function editorFieldsOf(block) {
+  return kindOf(block).editorFields;
 }
 
-const DEFAULT_NAMES = Object.freeze({
-  [BlockType.GAME]: 'Spiel',
-  [BlockType.PAUSE]: 'Pause',
-  [BlockType.PENALTY]: 'Penaltyschießen',
-});
-
-const DEFAULT_DURATIONS = Object.freeze({
-  [BlockType.PAUSE]: 5,
-  [BlockType.PENALTY]: 15,
-});
-
-/** Neuer Block eines Typs; Spielblöcke werden fortlaufend benannt („Spiel 3“). */
+/** Neuer Block eines Typs; Spielblöcke werden fortlaufend benannt („Spiel 3“) und erhalten die Standardwerte. */
 export function createBlock(plan, type) {
-  let name = DEFAULT_NAMES[type];
-  if (type === BlockType.GAME) {
-    name = `Spiel ${plan.blocks.filter((block) => block.type === BlockType.GAME).length + 1}`;
-  }
+  const kind = kindOfType(type);
   return {
     id: nextBlockId(plan),
-    name,
+    name: kind.defaultName(plan),
     type,
-    durationMinutes: DEFAULT_DURATIONS[type] ?? gameMinutes(plan),
+    durationMinutes: kind.defaultDuration(plan),
     fixedStart: null,
-    ...fieldsForType(plan, type),
+    ...kind.defaultFields(plan),
   };
 }
 
@@ -111,9 +89,10 @@ export function updateBlock(plan, index, changes) {
   const current = plan.blocks[index];
   let block = { ...current, ...changes };
   if (changes.type && changes.type !== current.type) {
+    const kind = kindOfType(changes.type);
     const { intervalSeconds, endSignal, ...rest } = block;
-    block = { ...rest, ...fieldsForType(plan, changes.type) };
-    if (changes.type === BlockType.GAME) block.durationMinutes = gameMinutes(plan);
+    block = { ...rest, ...kind.defaultFields(plan) };
+    if (kind.takesDefaultDurationOnTypeChange) block.durationMinutes = kind.defaultDuration(plan);
   }
   return { ...plan, blocks: plan.blocks.map((b, i) => (i === index ? block : b)) };
 }
@@ -123,18 +102,20 @@ export function updatePlanInfo(plan, changes) {
   return { ...plan, ...changes };
 }
 
+const isGameBlock = (block) => kindOf(block).hasGameTimer;
+
 /** Spielblöcke, deren Werte von den Standardwerten abweichen (für die Rückfrage, 8.2). */
 export function gameBlocksDifferingFromDefaults(plan) {
-  return plan.blocks.filter((block) => block.type === BlockType.GAME
-    && (block.durationMinutes !== gameMinutes(plan) || (block.intervalSeconds ?? null) !== gameInterval(plan)));
+  return plan.blocks.filter((block) => isGameBlock(block)
+    && (block.durationMinutes !== planGameMinutes(plan) || (block.intervalSeconds ?? null) !== planIntervalSeconds(plan)));
 }
 
 /** „Standardwerte auf alle Spielblöcke anwenden“ (8.2). */
 export function applyDefaultsToGameBlocks(plan) {
   return {
     ...plan,
-    blocks: plan.blocks.map((block) => (block.type === BlockType.GAME
-      ? { ...block, durationMinutes: gameMinutes(plan), intervalSeconds: gameInterval(plan) }
+    blocks: plan.blocks.map((block) => (isGameBlock(block)
+      ? { ...block, durationMinutes: planGameMinutes(plan), intervalSeconds: planIntervalSeconds(plan) }
       : block)),
   };
 }

@@ -68,13 +68,14 @@ export function nextOpenMark(game, remainingMs) {
  *   Anpfiff genau auf 23:00 stellt und beim Sprung der Tafel auf 23:00 startet,
  *   hört den Buzzer beim Start.
  * - Nach oben (nur Korrekturen): still übersprungene Marken, die wieder unter
- *   der neuen Restzeit liegen, sind wieder offen. Ertönte bleiben ertönt.
+ *   oder genau auf der neuen Restzeit liegen, sind wieder offen (z. B. Tippfehler
+ *   7:00 statt 17:00, zurück auf genau 17:00 → 17:00 ertönt). Ertönte bleiben ertönt.
  * @returns {{ marks: { sounded: number[], skipped: number[] }, soundedMark: number|null }}
  */
 export function crossMarks(game, from, to, mode) {
   const { marks } = game;
   if (to > from) {
-    return { marks: { ...marks, skipped: marks.skipped.filter((value) => value >= to) }, soundedMark: null };
+    return { marks: { ...marks, skipped: marks.skipped.filter((value) => value > to) }, soundedMark: null };
   }
   const reached = (value) => value > to || (value === to && mode !== CrossingMode.SILENT);
   const crossed = openMarks(game).filter((value) => value <= from && reached(value));

@@ -8,6 +8,8 @@ import { nextOpenMark } from './marks.js';
 import { computeSchedule, isPlanForOtherDay } from './schedule.js';
 import { UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
+import * as clockBlocks from './clockBlocks.js';
+import * as correction from './correction.js';
 
 export { TimerStatus } from './gameTimer.js';
 
@@ -104,7 +106,7 @@ export function upcomingSignal(state) {
     return { ...tm.endSignal(run.id, run.game.endCount + 1), atMono: timer.anchorMono + timer.remainingMs };
   }
   if (run?.clock?.endArmed && kindOf(block).endSignalEnabled(block) && state.ticks.last) {
-    const { targetMs } = tm.nextBlockTarget(t);
+    const { targetMs } = clockBlocks.nextBlockTarget(t);
     const offset = state.ticks.last.wall - state.ticks.last.mono;
     const atMono = Math.round((targetMs - offset) / CLOCK_SIGNAL_GRID_MS) * CLOCK_SIGNAL_GRID_MS;
     return { ...tm.endSignal(run.id, run.clock.endCount + 1), atMono };
@@ -375,7 +377,7 @@ export function tournamentTimes(state) {
 export function nextBlockTiming(state, wall) {
   const t = state.tournament;
   if (!t) return null;
-  const { targetMs, nextIndex } = tm.nextBlockTarget(t);
+  const { targetMs, nextIndex } = clockBlocks.nextBlockTarget(t);
   const remainingMs = targetMs - wall;
   return {
     name: nextIndex === null ? null : tm.blockAt(t, nextIndex).name,
@@ -406,7 +408,7 @@ export function scheduleDeviation(state, now) {
   if (!t) return null;
   const clock = gameClock(state, now.mono);
   if (!clock) {
-    const { targetMs } = tm.nextBlockTarget(t);
+    const { targetMs } = clockBlocks.nextBlockTarget(t);
     return { deviationMs: Math.max(0, now.wall - targetMs), forecast: false };
   }
   const plannedEnd = computeSchedule(t.plan).blocks[t.activeIndex].endMs;
@@ -416,12 +418,14 @@ export function scheduleDeviation(state, now) {
   };
 }
 
-/** Vorschau für „Pause anpassen“ (4.3): { possible, error } für einen neuen Zielzeitpunkt. */
+/** Vorschau für „Pause anpassen“ (4.3): { possible, error, warnings } für einen neuen Zielzeitpunkt. */
 export function clockBlockEndPreview(state, targetMs) {
   const t = state.tournament;
   if (!t) return { possible: false, error: 'Kein Turnier geladen' };
-  const result = tm.moveClockBlockEnd(t, targetMs);
-  return result.error ? { possible: false, error: result.error } : { possible: true, error: null };
+  const result = clockBlocks.moveClockBlockEnd(t, targetMs);
+  return result.error
+    ? { possible: false, error: result.error, warnings: [] }
+    : { possible: true, error: null, warnings: result.warnings };
 }
 
 // -------------------------------------------------- Plandatei und Korrektur
@@ -466,15 +470,28 @@ export function correctionContext(state) {
   const active = tm.activeBlock(t);
   return {
     activeIndex: t.activeIndex,
-    lockedBlockIds: [...tm.lockedBlockIds(t)],
+    lockedBlockIds: [...correction.lockedBlockIds(t)],
     activeClockBlockId: kindOf(active).hasGameTimer ? null : active.id,
-    defaultsAffected: tm.defaultsAffectedBlocks(t),
+    defaultsAffected: correction.defaultsAffectedBlocks(t),
   };
 }
 
 /** Prüft eine Plankorrektur vor dem Übernehmen: { errors, warnings } (8.3). */
 export function checkCorrection(state, plan, options) {
   if (!state.tournament) return { errors: [{ blockId: null, message: 'Kein Turnier geladen' }], warnings: [] };
-  const { errors, warnings } = tm.validateCorrection(state.tournament, plan, options);
+  const { errors, warnings } = correction.validateCorrection(state.tournament, plan, options);
   return { errors, warnings };
+}
+
+/** Muss beim Übernehmen nach dem Mitverschieben fester Uhrzeiten gefragt werden? (3.2) */
+export function correctionNeedsShiftQuestion(state, plan) {
+  return state.tournament ? correction.needsShiftQuestion(state.tournament, plan) : false;
+}
+
+/**
+ * Angaben für „Turnier zurücksetzen“ (4.10) aus Turnierkopie bzw. Plandatei.
+ * @returns {{ plan, reference, dateCorrected, fromCopy } | null}
+ */
+export function resetSource(state, filePlan, useCopy) {
+  return state.tournament ? tm.resetSource(state.tournament, filePlan, useCopy) : null;
 }

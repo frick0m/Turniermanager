@@ -106,3 +106,14 @@ export function computeSchedule(plan) {
 
   return { startMs, endMs: previousEnd, dayEndMs, blocks };
 }
+
+/**
+ * Zielzeitpunkt nach dem Block `index`: geplanter Start des Folgeblocks, beim
+ * letzten Block das geplante Turnierende (4.3, 6.1).
+ * @returns {{ targetMs: number, nextIndex: number|null }}
+ */
+export function targetAfterBlock(schedule, index) {
+  const nextIndex = index + 1;
+  if (nextIndex >= schedule.blocks.length) return { targetMs: schedule.endMs, nextIndex: null };
+  return { targetMs: schedule.blocks[nextIndex].startMs, nextIndex };
+}

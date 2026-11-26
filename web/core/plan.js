@@ -1,37 +1,21 @@
-// Turnierplan: Blocktypen, Standardwerte und Validierung (Spezifikation 8).
+// Turnierplan: Format, Normalisierung und Validierung (Spezifikation 8).
+// Typabhängige Regeln liefert die jeweilige Blockart (blockKinds.js).
 
+import { isKnownBlockType, kindOf } from './blockKinds.js';
+import {
+  PLAN_DURATION_MAX, PLAN_DURATION_MIN, PLAN_INTERVAL_MAX, PLAN_INTERVAL_MIN, planGameMinutes, planIntervalSeconds,
+} from './blockTypes.js';
 import { computeSchedule, parsePlannedStart, parseTimeOfDay } from './schedule.js';
-import { INTERVAL_MAX_S, INTERVAL_MIN_S } from './time.js';
+
+export {
+  BlockType, DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, PLAN_DURATION_MAX, PLAN_DURATION_MIN,
+  blockEndSignal, blockIntervalSeconds,
+} from './blockTypes.js';
 
 export const PLAN_FORMAT_VERSION = 1;
 
-export const BlockType = Object.freeze({
-  GAME: 'normal',
-  PAUSE: 'pause',
-  PENALTY: 'penalty',
-});
-
-export const DEFAULT_GAME_MINUTES = 24;
-export const DEFAULT_INTERVAL_SECONDS = 60;
-
-const DURATION_MIN = 1;
-const DURATION_MAX = 180;
-
-/** Reihenzeit eines Blocks; fehlend gilt als aus (null). */
-export function blockIntervalSeconds(block) {
-  return block.intervalSeconds ?? null;
-}
-
-/** Endsignal eines Pausenblocks; fehlend gilt als an. */
-export function blockEndSignal(block) {
-  return block.endSignal ?? true;
-}
-
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
 const isIntegerIn = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
-
-export const PLAN_DURATION_MIN = DURATION_MIN;
-export const PLAN_DURATION_MAX = DURATION_MAX;
 
 /** Datumsteil des Turnierstarts: `YYYY-MM-DD`. */
 export function planStartDate(plan) {
@@ -49,29 +33,27 @@ export function withStartDate(plan, date) {
 }
 
 function normalizeBlock(block) {
-  const normalized = {
+  return {
     id: block.id,
     name: block.name,
     type: block.type,
     durationMinutes: block.durationMinutes,
     fixedStart: block.fixedStart ?? null,
+    ...(isKnownBlockType(block.type) ? kindOf(block).normalizeFields(block) : {}),
   };
-  if (block.type === BlockType.GAME) normalized.intervalSeconds = block.intervalSeconds ?? null;
-  if (block.type === BlockType.PAUSE) normalized.endSignal = block.endSignal ?? true;
-  return normalized;
 }
 
 /**
  * Einheitliche Form eines Plans: fehlende Felder mit ihren Standardwerten,
- * unbekannte Zusatzfelder entfernt. Grundlage für Vergleich und Speichern.
+ * unbekannte Zusatzfelder entfernt. Grundlage für Vergleich und Speichern aus dem Editor.
  */
 export function normalizePlan(plan) {
   return {
     formatVersion: plan.formatVersion,
     name: plan.name,
     plannedStart: plan.plannedStart,
-    defaultGameMinutes: plan.defaultGameMinutes ?? DEFAULT_GAME_MINUTES,
-    defaultIntervalSeconds: plan.defaultIntervalSeconds === undefined ? DEFAULT_INTERVAL_SECONDS : plan.defaultIntervalSeconds,
+    defaultGameMinutes: planGameMinutes(plan),
+    defaultIntervalSeconds: planIntervalSeconds(plan),
     blocks: plan.blocks.map(normalizeBlock),
   };
 }
@@ -99,7 +81,8 @@ export function blocksEqual(a, b, ignore = []) {
  * Jeder Eintrag: { blockId: string|null, message: string }
  *
  * Mit `running: true` (laufendes Turnier, 8, 8.3) ist eine feste Uhrzeit vor
- * dem Turnierstart nur eine Warnung; ein Turnierende nach Mitternacht bleibt ein Fehler.
+ * dem Turnierstart nur eine Warnung; ein Block bzw. Turnierende nach
+ * Mitternacht bleibt ein Fehler.
  */
 export function validatePlan(plan, { running = false } = {}) {
   const errors = [];
@@ -121,11 +104,11 @@ export function validatePlan(plan, { running = false } = {}) {
     error('Der Turnierstart fehlt oder ist kein gültiges Datum mit Uhrzeit (JJJJ-MM-TTTHH:MM).');
   }
 
-  if (plan.defaultGameMinutes !== undefined && !isIntegerIn(plan.defaultGameMinutes, DURATION_MIN, DURATION_MAX)) {
+  if (plan.defaultGameMinutes !== undefined && !isIntegerIn(plan.defaultGameMinutes, PLAN_DURATION_MIN, PLAN_DURATION_MAX)) {
     error('Die Standard-Spieldauer muss eine ganze Zahl von 1 bis 180 Minuten sein.');
   }
   if (plan.defaultIntervalSeconds !== undefined && plan.defaultIntervalSeconds !== null
-      && !isIntegerIn(plan.defaultIntervalSeconds, INTERVAL_MIN_S, INTERVAL_MAX_S)) {
+      && !isIntegerIn(plan.defaultIntervalSeconds, PLAN_INTERVAL_MIN, PLAN_INTERVAL_MAX)) {
     error('Die Standard-Reihenzeit muss eine ganze Zahl von 15 bis 300 Sekunden sein oder „aus“.');
   }
 
@@ -148,29 +131,19 @@ export function validatePlan(plan, { running = false } = {}) {
 
     if (!isNonEmptyString(block.name)) error(`${label}: Der Name fehlt.`, id);
 
-    if (!Object.values(BlockType).includes(block.type)) {
+    if (!isKnownBlockType(block.type)) {
       error(`${label}: Der Blocktyp „${block.type}“ ist ungültig.`, id);
+    } else {
+      kindOf(block).validateFields(
+        block,
+        label,
+        (message) => error(message, id),
+        (message) => hints.push({ blockId: id, message }),
+      );
     }
 
-    if (!isIntegerIn(block.durationMinutes, DURATION_MIN, DURATION_MAX)) {
+    if (!isIntegerIn(block.durationMinutes, PLAN_DURATION_MIN, PLAN_DURATION_MAX)) {
       error(`${label}: Die Dauer muss eine ganze Zahl von 1 bis 180 Minuten sein.`, id);
-    }
-
-    const interval = block.intervalSeconds ?? null;
-    if (block.type === BlockType.GAME) {
-      if (interval !== null && !isIntegerIn(interval, INTERVAL_MIN_S, INTERVAL_MAX_S)) {
-        error(`${label}: Die Reihenzeit muss eine ganze Zahl von 15 bis 300 Sekunden sein oder „aus“.`, id);
-      }
-      if (interval === null) hints.push({ blockId: id, message: `${label} („${block.name}“) hat keine Reihenzeit – das Spiel läuft ohne Reihenwechsel-Buzzer.` });
-    } else if (interval !== null) {
-      error(`${label}: Eine Reihenzeit ist nur bei Spielblöcken erlaubt.`, id);
-    }
-
-    if (block.endSignal !== undefined && block.type !== BlockType.PAUSE) {
-      error(`${label}: Das Endsignal ist nur bei Pausenblöcken einstellbar.`, id);
-    }
-    if (block.endSignal !== undefined && typeof block.endSignal !== 'boolean') {
-      error(`${label}: Das Endsignal muss an oder aus sein.`, id);
     }
 
     const fixedStart = block.fixedStart ?? null;
@@ -184,6 +157,7 @@ export function validatePlan(plan, { running = false } = {}) {
 
   // Zeitliche Prüfungen: Nur bei strukturell fehlerfreiem Plan sinnvoll.
   const schedule = computeSchedule(plan);
+  const last = schedule.blocks.length - 1;
   schedule.blocks.forEach((entry, index) => {
     const block = plan.blocks[index];
     const label = `Block ${index + 1}`;
@@ -191,6 +165,10 @@ export function validatePlan(plan, { running = false } = {}) {
       const message = `${label}: Die feste Uhrzeit ${block.fixedStart} liegt vor dem Turnierstart.`;
       if (running) warnings.push({ blockId: block.id, message });
       else error(message, block.id);
+    }
+    // Turniere gehen nicht über Mitternacht (14) – auch kein einzelner Block.
+    if (index !== last && entry.endMs > schedule.dayEndMs) {
+      error(`${label} („${block.name}“) endet nach Mitternacht.`, block.id);
     }
     if (index === 0 || !block.fixedStart) return;
     const previousEnd = schedule.blocks[index - 1].endMs;
