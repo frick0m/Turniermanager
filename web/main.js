@@ -8,6 +8,7 @@ import { EffectType, reduce } from './core/machine.js';
 import { createInitialState } from './core/state.js';
 import { levelTargets, parseSignalTarget } from './core/queries.js';
 import { createSignalController } from './audio/signalController.js';
+import { createSignalOutput } from './audio/signalOutput.js';
 import { createSignalPlayer } from './audio/signalPlayer.js';
 import { systemClock } from './runtime/clock.js';
 import { createEffectRunner } from './runtime/effects.js';
@@ -43,17 +44,16 @@ const player = createSignalPlayer({
   ),
 });
 const signals = createSignalController({ platform, player, onWarning: (message, id) => showBanner(message, id) });
+// Ton und optisches Doppel gemeinsam: vorausgeplante Signale blinken zum Zeitpunkt des Tons.
+const signalOutput = createSignalOutput({ player, flash: (kind) => flashSignal(kind) });
 
 const effects = createEffectRunner({
   handlers: {
-    [EffectType.SIGNAL]: ({ kind, key }) => {
-      flashSignal(kind);
-      player.play(kind, key);
-    },
+    [EffectType.SIGNAL]: ({ kind, key }) => signalOutput.signal(kind, key),
   },
   levels: {
     keepAwake: (on) => platform.system.setKeepAwake(on),
-    signal: (target) => player.schedule(parseSignalTarget(target)),
+    signal: (target) => signalOutput.schedule(parseSignalTarget(target)),
     // Phase 5: Musiksteuerung reagiert auf musicAllowed (7).
     musicAllowed: () => {},
   },

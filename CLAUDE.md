@@ -52,6 +52,10 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - `audio/`: plattformneutrale Signalausgabe per Web Audio.
     - `sounds.js`: eingebaute Klänge als Rezepte, per `OfflineAudioContext` vorab gerendert.
     - `signalPlayer.js`: `schedule(target)` plant das nächste Signal über `getOutputTimestamp` auf die monotone Zeit; `play(kind, key)` mit Schlüssel-Dedupe gegen Doppel; `test(kind)`.
+      - Ob ein geplanter Ton begonnen hat, entscheidet die Audio-Zeit (`currentTime ≥ when`), nicht die Uhr: Wegen der Ausgabelatenz rendert das Audiosystem früher. Begonnene Töne werden nie gestoppt, sonst klingen sie abgehackt.
+      - `play` für ein nur vorgemerktes Signal spielt sofort und verwirft die Vormerkung (Nachhol-Buzzer kurz vor der Marke).
+      - Verschiebungen unter 20 ms planen nicht neu.
+    - `signalOutput.js`: Ton und optisches Doppel gemeinsam. Vorausgeplante Signale blinken per Timer genau zum Zeitpunkt des Tons; das Ereignis vom Kern blinkt dank Schlüssel nicht erneut.
     - `signalController.js`: Einstellungen laden, Klänge rendern bzw. eigene Dateien dekodieren, Rückfall auf den Standardton.
   - `runtime/signalSettings.js`: Geräteeinstellung `signals` (Lautstärke, Ton je Signal, Erkennung „gleicher Ton“).
   - `ui/`: Oberfläche, nur Anzeige und Eingabe.

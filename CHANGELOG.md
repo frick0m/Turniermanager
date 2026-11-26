@@ -33,4 +33,7 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Optisches Doppel („WECHSEL“ gelb, „ENDE“ rot), eigene Signal-Lautstärke, Testton, Warnungen bei gleichem Ton für beide Signale, bei blockiertem Ton und bei Wechsel des Audio-Ausgabegeräts.
 
 ### Korrigiert
+- Nachhol-Buzzer nach Korrektur oder Sync kurz vor einer Marke blieb stumm (nur das Aufblinken erschien), weil der vorgemerkte Ton gleich danach storniert wurde.
+- Ein bereits vom Audiosystem begonnener Ton konnte wegen der Ausgabelatenz noch gestoppt werden und klang dann abgehackt; das Pausen-Endsignal wurde wegen kleinster Uhrschwankungen ständig neu eingeplant.
+- Optisches Doppel kam bis zu ca. 100 ms nach dem Ton; jetzt zeitgleich.
 - Spezifikation 5.4: Beispiel „20:00 mit 90 s“ endet bei 00:30, nicht bei 01:00.

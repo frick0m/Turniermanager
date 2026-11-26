@@ -55,7 +55,8 @@ describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
     const target = { kind: 'lineChange', key: 'a', atMono: 65_000 };
     player.schedule(target);
     player.schedule({ ...target });
-    assert.equal(sources.length, 1);
+    player.schedule({ ...target, atMono: 65_010 });
+    assert.equal(sources.length, 1, 'kleine Verschiebung (Rundung) plant nicht neu');
     player.schedule({ kind: 'lineChange', key: 'a', atMono: 66_000 });
     assert.equal(sources[0].stopped, true);
     assert.equal(sources.length, 2);
@@ -79,14 +80,36 @@ describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
     assert.equal(sources[0].stopped, false);
   });
 
-  it('vom Kern ausgelöste Signale: kein Doppel zu einem vorausgeplanten', () => {
-    const { player, sources } = createFake();
+  it('begonnen zählt nach Audio-Zeit: wegen der Ausgabelatenz schon vor dem hörbaren Zeitpunkt', () => {
+    const { player, sources, clock } = createFake();
     player.schedule({ kind: 'lineChange', key: 'a', atMono: 6000 });
+    // 15 ms vor dem hörbaren Zeitpunkt rendert das Audiosystem den Ton bereits (Latenz 20 ms).
+    clock.mono = 5985;
+    player.schedule(null);
+    assert.equal(sources[0].stopped, false, 'kein abgehackter Ton');
+    assert.equal(player.play('lineChange', 'a'), false, 'und kein Doppel');
+  });
+
+  it('vom Kern ausgelöste Signale: kein Doppel zu einem begonnenen', () => {
+    const { player, sources, clock } = createFake();
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 6000 });
+    clock.mono = 6040; // Takt nach der Marke
     assert.equal(player.play('lineChange', 'a'), false);
     assert.equal(sources.length, 1);
     assert.equal(player.play('lineChange', 'b'), true, 'Nachhol-Buzzer ohne Vorausplanung spielt sofort');
-    assert.equal(sources[1].startedAt, 0);
+    assert.equal(sources[1].startedAt, clock.mono / 1000 + 100);
     assert.equal(player.play('lineChange', 'b'), false);
+  });
+
+  it('Nachhol-Buzzer für ein nur vorgemerktes Signal spielt sofort (Korrektur kurz vor der Marke)', () => {
+    const { player, sources } = createFake();
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 5600 }); // Marke in 0,6 s
+    assert.equal(player.play('lineChange', 'a'), true, 'Pfeil ↓ überschreitet die Marke → sofort');
+    assert.equal(sources[0].stopped, true, 'Vormerkung entfällt');
+    assert.equal(sources.length, 2);
+    player.schedule({ kind: 'lineChange', key: 'b', atMono: 20_000 }); // nächste Marke
+    assert.equal(sources[1].stopped, false, 'der gespielte Nachhol-Buzzer läuft weiter');
+    assert.equal(player.play('lineChange', 'a'), false);
   });
 
   it('meldet einen nicht aktiven Audio-Kontext', async () => {
@@ -115,7 +138,7 @@ describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
     assert.equal(sources.length, 0);
     player.setBuffer('end', { name: 'horn' });
     assert.equal(sources.length, 1);
-    assert.equal(player.play('end', 'e'), false, 'jetzt eingeplant → kein Doppel');
+    assert.ok(Math.abs(sources[0].startedAt - (65 + 100 - 0.02)) < 1e-9, 'zum geplanten Zeitpunkt');
   });
 
   it('Lautstärke wird begrenzt', () => {
