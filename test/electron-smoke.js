@@ -3,14 +3,25 @@
 // Aufruf: npm run test:smoke  (Exit-Code 0 = bestanden)
 
 import { app } from 'electron';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+// Reste früherer Läufe aufräumen: Unter Windows halten die Chromium-Hilfsprozesse
+// ihre Cache-Dateien beim Beenden noch fest; der Ordner lässt sich erst danach löschen.
+const SMOKE_PREFIX = 'tm-smoke-';
+for (const name of readdirSync(tmpdir())) {
+  if (!name.startsWith(SMOKE_PREFIX)) continue;
+  try {
+    rmSync(path.join(tmpdir(), name), { recursive: true, force: true });
+  } catch { /* noch belegt, beim nächsten Lauf */ }
+}
+
 // Eigenes Datenverzeichnis: Der Test fasst nie echte Pläne an.
-const userData = mkdtempSync(path.join(tmpdir(), 'tm-smoke-'));
+const userData = mkdtempSync(path.join(tmpdir(), SMOKE_PREFIX));
 app.setPath('userData', userData);
-process.on('exit', () => rmSync(userData, { recursive: true, force: true }));
 
 // Plan für morgen um 10:00: Datumsprüfung erscheint, Einstieg ist sicher der erste Block.
 const tomorrow = new Date();
@@ -39,6 +50,13 @@ function finish() {
   for (const message of consoleErrors) console.log(`FAIL Konsolenfehler: ${message}`);
   const failed = results.filter((r) => !r.ok).length + consoleErrors.length;
   console.log(failed === 0 ? `\nSmoke-Test bestanden (${results.length} Prüfungen).` : `\nSmoke-Test fehlgeschlagen (${failed}).`);
+  // Erst hier anmelden: Der Hauptprozess schließt die Datenbank vorher in seinem eigenen „exit“-Handler.
+  // Was noch belegt ist, räumt der nächste Lauf auf.
+  process.on('exit', () => {
+    try {
+      rmSync(userData, { recursive: true, force: true });
+    } catch { /* siehe oben */ }
+  });
   app.exit(failed === 0 ? 0 : 1);
 }
 
@@ -230,9 +248,43 @@ async function runUiFlow(contents) {
   check(await u.js("document.querySelector('[data-testid=\"sound-lineChange\"]').value") === 'buzzer-low', 'Standardton Reihenwechsel: Hupe tief');
   check(await u.js("document.querySelector('[data-testid=\"sound-end\"]').value") === 'horn', 'Standardton Endsignal: Zweiklang-Horn');
   await u.click('test-end');
+  await u.js(`(() => { const f = document.querySelector('[data-testid="signal-volume"]'); f.value = '55'; f.dispatchEvent(new Event('change')); })()`);
+  await wait(150);
   await u.click('settings-back');
   await wait(150);
   check(await u.visible('main-view'), 'Zurück zur Hauptansicht');
+
+  // Wiederherstellung (9.1): laufendes Spiel, dann Neuladen der Oberfläche wie nach einem Absturz.
+  await u.key('Space');
+  check(await u.text('status-label') === 'Läuft', 'Spiel läuft vor dem Neuladen', await u.text('status-label'));
+  await wait(1300); // mindestens eine Sekundenspeicherung
+  const beforeReload = toSeconds(await u.text('main-time'));
+  await u.js('window.__vorNeuladen = true');
+  contents.reload();
+  const reloaded = await poll(
+    () => u.js("!window.__vorNeuladen && document.body.dataset.ready === 'true'").catch(() => false),
+    Boolean,
+  );
+  check(reloaded, 'Oberfläche nach dem Neuladen bereit');
+  await u.waitForText('block-name', 'Spiel 1');
+  check(await u.text('block-name') === 'Spiel 1', 'Aktiver Block wiederhergestellt', await u.text('block-name'));
+  check(await u.text('status-label') === 'Pausiert', 'Zuvor laufender Timer als pausiert wiederhergestellt', await u.text('status-label'));
+  const restoredSeconds = toSeconds(await u.text('main-time'));
+  check(restoredSeconds >= beforeReload - 2 && restoredSeconds <= beforeReload + 2, 'Restzeit aus dem gespeicherten Stand', `${restoredSeconds} / ${beforeReload}`);
+  check(!(await u.dialogOpen()), 'Stand von heute: keine Rückfrage');
+  check(/^Unterbrechung: \d+:\d{2} \(Programm war geschlossen\) – Spieltimer pausiert/.test(await u.text('interruption-text')), 'Dauer der Unterbrechung mit Hinweis zum Ablauf', await u.text('interruption-text'));
+  const signalSettings = await u.js("window.tmBridge.settings.get('signals')");
+  check(signalSettings.ok && signalSettings.value?.volume === 0.55, 'Lautstärke der Signale in SQLite gespeichert (Geräteeinstellung)', JSON.stringify(signalSettings));
+  await u.click('open-settings');
+  await wait(150);
+  const volume = await u.js("document.querySelector('[data-testid=\"signal-volume\"]').value");
+  check(volume === '55', 'Lautstärke nach dem Neuladen in den Einstellungen angezeigt', volume);
+  await u.click('settings-back');
+  await wait(150);
+  await u.click('interruption-dismiss');
+  await wait(100);
+  check(!(await u.visible('interruption')), 'Hinweis zur Unterbrechung schließbar');
+  contents.focus();
 
   // Plankorrektur (8.3): Editor mit fester Steuerleiste, gesperrter Block, Übernehmen.
   await u.click('correct-plan');
@@ -298,7 +350,7 @@ async function runChecks(window) {
   );
 
   check(page.url === 'app://local/index.html', 'Oberfläche über app:// geladen', page.url);
-  check(page.bridge === 'object' && page.bridgeKeys.join() === 'system,plans,media', 'Preload-Brücke tmBridge mit Themen system, plans und media', page.bridgeKeys.join());
+  check(page.bridge === 'object' && page.bridgeKeys.join() === 'system,plans,runtime,settings,media', 'Preload-Brücke tmBridge mit Themen system, plans, runtime, settings und media', page.bridgeKeys.join());
   check(page.require === 'undefined' && page.process === 'undefined', 'kein Node-Zugriff im Renderer', `require=${page.require}, process=${page.process}`);
   check(page.ready, 'Oberfläche bereit');
   check(page.info.includes('electron'), 'Plattform „electron“ gewählt', page.info);

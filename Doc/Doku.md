@@ -10,13 +10,12 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Phasen 0 bis 3 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale). Nächster Schritt: **Phase 4 – Persistenz, Plattformschicht und Robustheit** (Spezifikation 13).
+Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Nächster Schritt: **Phase 5 – Musik, Oberfläche und Windows-Build** (Spezifikation 13).
 
-Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen, Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal mit optischem Doppel, wählbaren Tönen und Testton.
+Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen, Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal mit optischem Doppel, wählbaren Tönen und Testton. Der Turnierstand wird laufend gespeichert und nach einem Absturz oder Neustart wiederhergestellt (ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird angezeigt); bei Standby pausiert das Spiel. Lautstärke und Tonwahl bleiben erhalten.
 
 Noch nicht enthalten:
 - Latenzmessung der Signale und Musik (Phase 5)
-- Speichern des Turnierstands und der Geräteeinstellungen: Nach dem Schließen sind das laufende Turnier sowie Signal-Lautstärke und Tonwahl weg (Phase 4). **Turnierpläne** werden dagegen bereits dauerhaft gespeichert (Ordner `turnierplaene` im App-Datenverzeichnis, unter Windows `%APPDATA%Turniermanager	urnierplaene`).
 
 ---
 
@@ -28,7 +27,7 @@ Noch nicht enthalten:
 | 1 – Spieltimer und Blocksteuerung | Plan laden, Spielblöcke, Start/Pause/Weiter, Korrektur, Sync, Nächster Block, Durchläufe, Springen, Block neu starten, Rückgängig | erledigt |
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | erledigt (Plandateien bereits dauerhaft gespeichert) |
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
-| 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | offen |
+| 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | erledigt |
 | 5 – Musik, Oberfläche, Windows-Build | Musik/Playlist, Logo, Touch-Oberfläche, Portable EXE, Latenzmessung, Checkliste, Abnahmetest mit Stadionuhr | offen |
 | 6 – Linux- und Android-Build | AppImage/`.deb`, Android-Erkundung, Capacitor-Hülle, signierte APK | offen |
 
@@ -58,7 +57,7 @@ npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # portable Windows-EXE (ab Phase 5 relevant)
 ```
 
-Stand Phase 3: `npm test` → 332 Tests bestanden; `npm run test:smoke` → 69 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche und hörbarer Signaltöne).
+Stand Phase 4: `npm test` → 360 Tests bestanden; `npm run test:smoke` → 79 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche, hörbarer Signaltöne und Wiederherstellung nach dem Neuladen).
 
 ---
 
@@ -101,4 +100,4 @@ Die App schreibt ein technisches Protokoll nach `%APPDATA%\Turniermanager\logs\t
 
 - `ASSETS/` enthält urheberrechtlich geschütztes Material (Musik, Logos, Fremd-Sounds) und ist per `.gitignore` ausgeschlossen. Es darf weder ins Repository noch in einen Build.
 - Das Projekt ist vereinsneutral: keine Vereinsnamen, -logos oder -farben in Code, Doku oder Beispielplänen.
-- Die Electron-Anbindung von Plänen, Laufzeitdaten und Einstellungen folgt in Phase 4, die von Musik, Logo und eigenen Signaltönen in Phase 5. Bis dahin liegen diese Daten nur im Arbeitsspeicher und gehen beim Beenden verloren.
+- Daten im App-Datenverzeichnis (unter Windows `%APPDATA%\Turniermanager`): Pläne in `turnierplaene\`, eigene Dateien in `dateien\`, Turnierstand und Geräteeinstellungen in `turniermanager.sqlite`. Musik und Logo folgen in Phase 5.

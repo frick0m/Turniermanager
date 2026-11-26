@@ -5,11 +5,14 @@
 import { CompletionStatus, kindOf } from './blockKinds.js';
 import { TimerStatus, remainingAt } from './gameTimer.js';
 import { nextOpenMark } from './marks.js';
-import { computeSchedule, isPlanForOtherDay } from './schedule.js';
+import { computeSchedule, isPlanForOtherDay, localDateString } from './schedule.js';
 import { UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
 import * as clockBlocks from './clockBlocks.js';
 import * as correction from './correction.js';
+import { createSnapshot } from './persistence.js';
+
+export { InterruptionKind } from './state.js';
 
 export { TimerStatus } from './gameTimer.js';
 
@@ -148,6 +151,30 @@ export function activeBlockInfo(state) {
     isLast: t.activeIndex === tm.blockCount(t) - 1,
     plannedStartMs: computeSchedule(t.plan).blocks[t.activeIndex].startMs,
   };
+}
+
+/**
+ * Hinweis nach einer Unterbrechung (9.1, 9.2) oder null:
+ * { kind: 'restart' | 'standby', durationMs (null = noch im Standby), gameWasRunning }
+ */
+export function interruptionInfo(state) {
+  const info = state.interruption;
+  return info ? { kind: info.kind, durationMs: info.durationMs, gameWasRunning: info.gameWasRunning } : null;
+}
+
+/** Abbild für die Speicherung (9) oder null ohne Turnier. */
+export function runtimeSnapshot(state, now) {
+  return createSnapshot(state, now);
+}
+
+/** Läuft gerade ein Spieltimer? (für das Speichern ≥ 1×/s, 9) */
+export function gameIsRunning(state) {
+  return state.tournament ? tm.isGameRunning(state.tournament) : false;
+}
+
+/** Stammt ein gespeicherter Stand von einem anderen Kalendertag? (4.2, 9.1) */
+export function snapshotFromOtherDay(snapshot, wall) {
+  return localDateString(snapshot.savedAt) !== localDateString(wall);
 }
 
 /** ID des aktiven Durchlaufs oder null (z. B. um Bedienzustände je Spiel zurückzusetzen). */

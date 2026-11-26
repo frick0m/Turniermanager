@@ -64,7 +64,12 @@ export function createSignalController({ platform, player, onWarning, fetchFn = 
 
     async update(changes) {
       settings = normalizeSignalSettings({ ...settings, ...changes });
-      await platform.settings.set(SIGNAL_SETTINGS_KEY, settings);
+      try {
+        await platform.settings.set(SIGNAL_SETTINGS_KEY, settings);
+      } catch (error) {
+        // Die Einstellung gilt trotzdem, nur nicht über das Schließen hinaus (12).
+        onWarning(`Einstellung konnte nicht gespeichert werden und gilt nur bis zum Schließen: ${error.message}`, 'settings-save');
+      }
       await apply();
     },
 

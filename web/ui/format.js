@@ -16,6 +16,15 @@ export function formatDuration(ms) {
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
 }
 
+/** Dauer einer Unterbrechung (9.1): „1:02“, ab einer Stunde „1:05:09“. */
+export function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
+}
+
 /** Spieldauer kurz: „24 min“ bzw. „20:30 min“. */
 export function formatMinutes(ms) {
   const seconds = Math.round(ms / 1000);

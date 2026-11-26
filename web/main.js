@@ -1,18 +1,24 @@
 // Einstiegspunkt der Oberfläche. Einzige Stelle, an der die Implementierung
 // der Plattformschnittstelle gewählt wird (Spezifikation 11.5 Nr. 11).
 
-import { assertImplementsContract } from './platform/contract.js';
+import {
+  LifecycleEvent, PlatformErrorCode, assertImplementsContract,
+} from './platform/contract.js';
 import { createMemoryPlatform } from './platform/memory.js';
 import { createElectronPlatform } from './platform/electron.js';
 import { EffectType, reduce } from './core/machine.js';
 import { createInitialState } from './core/state.js';
-import { gameClock, levelTargets, parseSignalTarget } from './core/queries.js';
+import { SnapshotProblem, checkSnapshot } from './core/persistence.js';
+import {
+  gameClock, levelTargets, parseSignalTarget, snapshotFromOtherDay,
+} from './core/queries.js';
 import { EventType } from './core/events.js';
 import { createSignalController } from './audio/signalController.js';
 import { createSignalOutput } from './audio/signalOutput.js';
 import { createSignalPlayer } from './audio/signalPlayer.js';
 import { systemClock } from './runtime/clock.js';
 import { createEffectRunner } from './runtime/effects.js';
+import { PersistenceProblem, createPersistence } from './runtime/persistence.js';
 import { ensureSamplePlans } from './runtime/samplePlans.js';
 import { createStore } from './runtime/store.js';
 import { createTicker } from './runtime/ticker.js';
@@ -80,7 +86,7 @@ const store = createStore({
 
 // Bedienaktionen ins technische Protokoll (ohne Plan- und Turnierinhalte),
 // damit sich Abläufe rund um Signale nachvollziehen lassen.
-const CONTENT_EVENTS = new Set([EventType.TOURNAMENT_LOAD, EventType.CORRECTION_APPLY]);
+const CONTENT_EVENTS = new Set([EventType.TOURNAMENT_LOAD, EventType.CORRECTION_APPLY, EventType.RUNTIME_RESTORE]);
 const loggedStore = {
   ...store,
   dispatch(type, payload) {
@@ -127,4 +133,81 @@ try {
 } catch (error) {
   showBanner(`Beispielplan konnte nicht bereitgestellt werden: ${logError('samplePlans', error)}`);
 }
+// --- Laufzeitstand speichern und wiederherstellen (9, 9.1, 12)
+const PERSISTENCE_BANNER = 'persistence';
+const persistence = createPersistence({
+  store,
+  runtime: platform.runtime,
+  clock: systemClock,
+  onProblem: ({ kind, error }) => {
+    if (kind === PersistenceProblem.RECOVERED) {
+      showBanner('Turnierstand wird wieder gespeichert.', PERSISTENCE_BANNER);
+      return;
+    }
+    const message = logError('persistence', error);
+    showBanner(kind === PersistenceProblem.BLOCKED
+      ? `Turnierstand wird nicht gespeichert: ${message}`
+      : `Turnierstand konnte nicht gespeichert werden (${message}). Der Timer läuft weiter, Speichern wird wiederholt.`,
+    PERSISTENCE_BANNER);
+  },
+});
+
+const NEWER_DATA_MESSAGE = 'Die gespeicherten Daten stammen von einer neueren Programmversion. Sie werden nicht verändert; dieses Turnier wird nicht gespeichert.';
+
+/** Liest den gespeicherten Stand und stellt ihn wieder her. @returns {object|null} wiederhergestelltes Abbild */
+async function restoreRuntime() {
+  let stored;
+  try {
+    stored = await platform.runtime.load();
+  } catch (error) {
+    if (error?.code === PlatformErrorCode.NEWER_VERSION) {
+      persistence.block();
+      showBanner(NEWER_DATA_MESSAGE, PERSISTENCE_BANNER);
+    } else if (error?.code === PlatformErrorCode.UNAVAILABLE) {
+      persistence.block();
+      showBanner(`Datenbank nicht verfügbar – der Turnierstand wird nicht gespeichert und kann nach einem Neustart nicht wiederhergestellt werden. (${logError('persistence', error)})`, PERSISTENCE_BANNER);
+    } else {
+      showBanner(`Gespeicherter Turnierstand konnte nicht gelesen werden: ${logError('persistence', error)}`, PERSISTENCE_BANNER);
+    }
+    return null;
+  }
+  if (!stored) return null;
+  const checked = checkSnapshot(stored);
+  if (!checked.ok) {
+    if (checked.problem === SnapshotProblem.NEWER_VERSION) {
+      persistence.block();
+      showBanner(NEWER_DATA_MESSAGE, PERSISTENCE_BANNER);
+    } else {
+      logError('persistence', new Error('Gespeicherter Turnierstand ist ungültig'));
+      showBanner('Gespeicherter Turnierstand ist unlesbar und wird beim nächsten Speichern ersetzt.', PERSISTENCE_BANNER);
+    }
+    return null;
+  }
+  try {
+    loggedStore.dispatch(EventType.RUNTIME_RESTORE, { snapshot: checked.snapshot });
+  } catch (error) {
+    showBanner(`Turnierstand konnte nicht wiederhergestellt werden: ${logError('persistence', error)}`, PERSISTENCE_BANNER);
+    return null;
+  }
+  return checked.snapshot;
+}
+
+const restored = await restoreRuntime();
+persistence.start();
+
+// Standby (9.2): laufenden Spieltimer pausieren und sofort speichern.
+platform.system.onLifecycle((event) => {
+  if (event === LifecycleEvent.SUSPEND || event === LifecycleEvent.BACKGROUND) {
+    loggedStore.dispatch(EventType.SYSTEM_SUSPEND);
+    persistence.saveNow();
+  } else if (event === LifecycleEvent.RESUME || event === LifecycleEvent.FOREGROUND) {
+    loggedStore.dispatch(EventType.SYSTEM_RESUME);
+  }
+});
+
 await ui.start();
+
+// Stand von einem anderen Kalendertag: „Neu beginnen“ oder „Fortsetzen“ (4.2, 9.1).
+if (restored && snapshotFromOtherDay(restored, systemClock.now().wall)) {
+  await ui.askAfterRestore(restored.savedAt);
+}

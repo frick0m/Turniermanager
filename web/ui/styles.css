@@ -191,6 +191,21 @@ button.danger { border-color: var(--danger); }
   font-weight: 600;
 }
 .small-button { font-size: 0.9rem; }
+.interruption-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.interruption-hint > span {
+  flex: 1;
+}
+
 .deviation-hint {
   margin: 0;
   padding: 0.5rem 0.75rem;

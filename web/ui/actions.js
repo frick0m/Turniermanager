@@ -339,7 +339,6 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
      */
     async resetTournament() {
       if (!q.hasTournament(state())) return;
-      const planId = q.tournamentPlanId(state());
       const differs = q.hasUnsavedCorrections(state());
       const lines = ['Alle Durchläufe und Laufzeitvorgaben werden verworfen. Danach gilt wieder der Einstieg nach Uhrzeit.'];
       const choice = await openDialog({
@@ -353,14 +352,23 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
           : [{ label: 'Zurücksetzen', value: 'file', variant: 'danger' }],
       });
       if (!choice) return;
+      await actions.startOver(choice === 'copy');
+    },
 
+    /**
+     * Neu beginnen mit Plandatei bzw. Turnierkopie, Datumsprüfung und Einstieg
+     * nach Uhrzeit (4.2, 4.10). Fehlt die Plandatei, gilt die Kopie mit Hinweis (8.3).
+     * @returns {Promise<boolean>} neu begonnen
+     */
+    async startOver(useCopy) {
+      const planId = q.tournamentPlanId(state());
       let file = null;
       try {
         file = await platform.plans.read(planId);
       } catch {
         showBanner(`Plandatei „${planId}“ nicht gefunden – die Turnierkopie wird verwendet.`);
       }
-      const source = q.resetSource(state(), file, choice === 'copy');
+      const source = q.resetSource(state(), file, useCopy);
       // Die Kopie wird wie im laufenden Turnier geprüft (zeitliche Konflikte sind Warnungen, 8.3).
       const { errors } = validatePlan(source.plan, { running: source.fromCopy });
       if (errors.length > 0) {
@@ -368,17 +376,57 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
           title: source.fromCopy ? 'Turnierkopie fehlerhaft' : 'Plandatei fehlerhaft',
           lines: ['Damit kann nicht neu begonnen werden:', ...errors.slice(0, 5).map((e) => e.message)],
         });
-        return;
+        return false;
       }
       const toLoad = await actions.checkPlanDate(source.plan);
-      if (!toLoad) return;
+      if (!toLoad) return false;
       try {
         store.dispatch(E.TOURNAMENT_LOAD, { planId, ...source, plan: toLoad });
       } catch (error) {
-        await messageDialog({ title: 'Zurücksetzen nicht möglich', lines: [error.message] });
-        return;
+        await messageDialog({ title: 'Neu beginnen nicht möglich', lines: [error.message] });
+        return false;
       }
       actions.reportPlanWarnings();
+      return true;
+    },
+
+    /**
+     * Nach der Wiederherstellung (4.2, 9.1): Stammt der gespeicherte Stand von
+     * einem anderen Kalendertag, wird gefragt. Fokus auf „Neu beginnen“, weil ein
+     * Turnier nicht über Mitternacht geht; Escape bzw. „Fortsetzen“ behält den Stand.
+     */
+    async askAfterRestore(savedAt) {
+      for (;;) {
+        const choice = await openDialog({
+          title: 'Gespeicherter Stand ist von einem anderen Tag',
+          lines: [
+            `„${q.tournamentName(state())}“ wurde zuletzt am ${formatLongDate(savedAt)} gespeichert, heute ist ${formatLongDate(clock.now().wall)}.`,
+            '„Neu beginnen“ startet das Turnier mit der Plandatei neu. „Fortsetzen“ übernimmt den gespeicherten Stand.',
+          ],
+          actions: [{ label: 'Neu beginnen', value: 'restart' }],
+          cancelLabel: 'Fortsetzen',
+          focusValue: 'restart',
+        });
+        if (choice !== 'restart') {
+          await actions.continueRestored();
+          return;
+        }
+        // Speicher-Rückfrage bei Korrekturen (8.3); Abbrechen führt zur Frage zurück.
+        if (await actions.askToSaveCorrections() && await actions.startOver(false)) return;
+      }
+    },
+
+    /** „Fortsetzen“: Stand behalten, danach die Datumsprüfung (4.2). */
+    async continueRestored() {
+      const plan = q.tournamentPlan(state());
+      if (!plan) return;
+      const checked = await actions.checkPlanDate(plan);
+      if (checked && checked !== plan) store.dispatch(E.TOURNAMENT_SET_DATE, { date: planStartDate(checked) });
+    },
+
+    /** Hinweis zur Unterbrechung ausblenden (9.1). */
+    dismissInterruption() {
+      store.dispatch(E.INTERRUPTION_DISMISS);
     },
 
     /** „Turnier beenden“ (4.10) mit Speicher-Rückfrage (8.3). */

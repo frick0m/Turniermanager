@@ -21,10 +21,20 @@ import { UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
 import * as clockBlocks from './clockBlocks.js';
 import * as correction from './correction.js';
+import { tournamentFromSnapshot } from './persistence.js';
+import { InterruptionKind } from './state.js';
 
 export const EffectType = Object.freeze({
   SIGNAL: 'signal',
 });
+
+export { InterruptionKind };
+
+/** Ereignisse, die den Hinweis zur Unterbrechung beenden (9.1). */
+const ENDS_INTERRUPTION = new Set([
+  EventType.GAME_START, EventType.GAME_RESUME, EventType.BLOCK_NEXT, EventType.BLOCK_JUMP,
+  EventType.BLOCK_RESTART, EventType.TOURNAMENT_LOAD, EventType.TOURNAMENT_END,
+]);
 
 /** Ereignisse, die eine laufende Rückgängig-Frist nicht beenden. */
 const KEEPS_UNDO = new Set([EventType.TICK, EventType.UNDO]);
@@ -66,6 +76,47 @@ const handlers = {
 
   [EventType.TOURNAMENT_END]: (state) => ({ state: { ...state, tournament: null, undo: null } }),
 
+  // Wiederherstellung nach Programmstart (9.1): kein Timer läuft, keine Rückgängig-Frist,
+  // kein Endsignal für einen während der Unterbrechung abgelaufenen Pausen-Countdown.
+  [EventType.RUNTIME_RESTORE]: (state, { at, payload }) => {
+    const { snapshot } = payload;
+    const tournament = clockBlocks.disarmIfOverdue(tournamentFromSnapshot(snapshot), at.wall);
+    return {
+      state: {
+        ...state,
+        tournament,
+        undo: null,
+        interruption: {
+          kind: InterruptionKind.RESTART,
+          durationMs: Math.max(0, at.wall - snapshot.savedAt),
+          gameWasRunning: Boolean(snapshot.gameWasRunning),
+        },
+      },
+    };
+  },
+
+  [EventType.TOURNAMENT_SET_DATE]: withTournament((t, { payload }) => tm.setTournamentDate(t, payload.date)),
+
+  // Standby bzw. Hintergrund (9.2): laufender Spieltimer pausiert; nach dem Aufwachen bleibt er pausiert.
+  [EventType.SYSTEM_SUSPEND]: (state, { at }) => {
+    if (!state.tournament || !tm.isGameRunning(state.tournament)) return { state };
+    return {
+      state: {
+        ...state,
+        tournament: tm.pauseGame(state.tournament, at),
+        interruption: { kind: InterruptionKind.STANDBY, durationMs: null, gameWasRunning: true, sinceWall: at.wall },
+      },
+    };
+  },
+
+  [EventType.SYSTEM_RESUME]: (state, { at }) => {
+    const { interruption } = state;
+    if (interruption?.kind !== InterruptionKind.STANDBY || interruption.sinceWall === undefined) return { state };
+    return { state: { ...state, interruption: { ...interruption, durationMs: Math.max(0, at.wall - interruption.sinceWall) } } };
+  },
+
+  [EventType.INTERRUPTION_DISMISS]: (state) => ({ state: { ...state, interruption: null } }),
+
   [EventType.CORRECTION_APPLY]: withTournament((t, { at, payload }) => (
     correction.applyCorrection(t, payload.plan, { shiftFixedTimes: Boolean(payload.shiftFixedTimes) }, at.wall) ?? t
   )),
@@ -106,14 +157,19 @@ const handlers = {
 function passTime(state, at) {
   const previous = state.ticks.last;
   const gap = classifyTickGap(previous, at);
-  let { tournament, undo } = state;
+  let { tournament, undo, interruption } = state;
   const signals = [];
 
   if (tournament) {
-    if (gap.kind === GapKind.STALL) {
+    if (gap.kind === GapKind.STALL && tm.isGameRunning(tournament)) {
       // Standby/Hintergrund: nie als normaler Zeitablauf werten – Pause rückdatiert
-      // auf den letzten Takt (11.5 Nr. 8, 9.2).
+      // auf den letzten Takt (11.5 Nr. 8, 9.2). Auch ohne (oder vor dem) Standby-Ereignis.
       tournament = tm.pauseGameAt(tournament, previous.mono);
+      interruption = {
+        kind: InterruptionKind.STANDBY,
+        durationMs: Math.max(gap.monoDelta, gap.wallDelta),
+        gameWasRunning: true,
+      };
     }
     const elapsed = tm.advanceTime(tournament, previous?.mono ?? null, at.mono);
     const clockEnd = clockBlocks.checkClockBlockEnd(elapsed.tournament, previous?.wall ?? null, at.wall, gap.kind === GapKind.NONE);
@@ -126,7 +182,7 @@ function passTime(state, at) {
     ? state.ticks.lastGap
     : { kind: gap.kind, monoDelta: gap.monoDelta, wallDelta: gap.wallDelta, at };
 
-  return { state: { ...state, tournament, undo, ticks: { last: at, lastGap } }, signals };
+  return { state: { ...state, tournament, undo, interruption, ticks: { last: at, lastGap } }, signals };
 }
 
 function signalEffect(signal) {
@@ -152,6 +208,10 @@ export function reduce(state, event) {
   const changed = next.tournament !== current.tournament;
   if (changed && !KEEPS_UNDO.has(event.type) && next.undo === current.undo) {
     next = { ...next, undo: null };
+  }
+  // Der Hinweis zur Unterbrechung gilt, bis der Spieltimer wieder läuft oder ein anderer Block aktiv wird.
+  if (next.interruption && changed && ENDS_INTERRUPTION.has(event.type)) {
+    next = { ...next, interruption: null };
   }
   const signals = [...passed.signals, ...(result.signals ?? [])];
   return { state: next, effects: signals.map(signalEffect) };

@@ -27,6 +27,16 @@ contextBridge.exposeInMainWorld('tmBridge', {
     importFile: invoke('plans:importFile'),
     exportFile: invoke('plans:exportFile'),
   },
+  runtime: {
+    load: invoke('runtime:load'),
+    save: invoke('runtime:save'),
+    clear: invoke('runtime:clear'),
+  },
+  settings: {
+    get: invoke('settings:get'),
+    set: invoke('settings:set'),
+    getAll: invoke('settings:getAll'),
+  },
   media: {
     importUserFile: invoke('media:importUserFile'),
     getUserFileUrl: invoke('media:getUserFileUrl'),

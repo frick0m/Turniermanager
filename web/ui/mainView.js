@@ -5,7 +5,7 @@ import * as q from '../core/queries.js';
 import { INTERVAL_MAX_S, INTERVAL_MIN_S, MINUTE_MS } from '../core/time.js';
 import { button, el, setDisabled, setFieldValue, setHidden, setText, timeField } from './dom.js';
 import {
-  blockTypeLabel, formatCountdown, formatDeviation, formatDuration, formatGameClock, formatInterval,
+  blockTypeLabel, formatCountdown, formatDeviation, formatDuration, formatElapsed, formatGameClock, formatInterval,
   formatMinutes, formatShortSpan, formatTimeOfDay, timerStatusLabel,
 } from './format.js';
 
@@ -56,6 +56,13 @@ export function createMainView(actions) {
   ]);
 
   // --- Große Taste und Sync
+  // Unterbrechung nach Neustart bzw. Standby (9.1, 9.2).
+  const interruptionText = el('span', { dataset: { testid: 'interruption-text' } });
+  const interruptionHint = el('div', { class: 'interruption-hint', dataset: { testid: 'interruption' } }, [
+    interruptionText,
+    button('×', () => actions.dismissInterruption(), { class: 'banner-close', title: 'Hinweis schließen', testid: 'interruption-dismiss' }),
+  ]);
+
   const primary = button('', () => actions.primary(), { class: 'primary-button', testid: 'primary' });
   const syncButton = button('Sync', () => actions.sync(), { class: 'sync-button', testid: 'sync', title: 'Taste S' });
 
@@ -151,6 +158,7 @@ export function createMainView(actions) {
     scheduleLine,
     defaultsPanel,
     deviationHint,
+    interruptionHint,
     el('div', { class: 'primary-row' }, [primary, syncButton]),
     adjustPanel,
     settingsPanel,
@@ -201,6 +209,19 @@ export function createMainView(actions) {
     deviationText.classList.toggle('forecast', deviation.forecast);
   }
 
+  function renderInterruption(state) {
+    const info = q.interruptionInfo(state);
+    setHidden(interruptionHint, !info);
+    if (!info) return;
+    const cause = info.kind === q.InterruptionKind.STANDBY ? 'Standby' : 'Programm war geschlossen';
+    const head = info.durationMs === null
+      ? `Unterbrechung (${cause})`
+      : `Unterbrechung: ${formatElapsed(info.durationMs)} (${cause})`;
+    setText(interruptionText, info.gameWasRunning
+      ? `${head} – Spieltimer pausiert. „Weiter“ drücken, sobald bereit, dann per Sync oder Korrektur auf die Stadionuhr abgleichen.`
+      : `${head}.`);
+  }
+
   function render(state, now) {
     const { mono } = now;
     const info = q.activeBlockInfo(state);
@@ -213,6 +234,7 @@ export function createMainView(actions) {
     root.dataset.blockType = info.type;
     root.dataset.status = clock ? clock.status : info.type;
     root.classList.toggle('overdue', Boolean(countdown?.overdue));
+    renderInterruption(state);
     setText(typeBadge, blockTypeLabel(info.type));
     setText(blockName, info.name);
     setText(statusLabel, clock ? timerStatusLabel(clock.status) : (countdown.overdue ? 'überfällig' : ''));

@@ -9,13 +9,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createPlanStore } from '../../electron/planStore.js';
+import { openDatabase } from '../../electron/database.js';
 import { createElectronPlatform } from '../../web/platform/electron.js';
 import { createMemoryPlatform } from '../../web/platform/memory.js';
 import { defineContractTests } from '../platform/contract.js';
 import { createFakeBridge } from '../platform/bridgeFake.js';
 
 const roots = [];
-after(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
+// Erst Datenbanken schließen, dann aufräumen: Windows sperrt offene Dateien.
+after(async () => {
+  for (const stores of openStores) await stores.close();
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
 
 function createStore() {
   const root = mkdtempSync(path.join(tmpdir(), 'tm-plans-'));
@@ -44,10 +49,25 @@ function createStore() {
   };
 }
 
-defineContractTests('electron mit Plandateien', () => {
+/** Laufzeitdaten und Einstellungen aus einer echten SQLite-Datenbank (verzögert geöffnet). */
+function sqliteStores(root) {
+  const db = openDatabase(path.join(root, 'turniermanager.sqlite'));
+  const lazy = (topic, method) => async (...args) => (await db)[topic][method](...args);
+  return {
+    runtime: { load: lazy('runtime', 'load'), save: lazy('runtime', 'save'), clear: lazy('runtime', 'clear') },
+    settings: { get: lazy('settings', 'get'), set: lazy('settings', 'set'), getAll: lazy('settings', 'getAll') },
+    close: async () => (await db).close(),
+  };
+}
+
+const openStores = [];
+
+defineContractTests('electron mit Plandateien und SQLite', () => {
   const files = createStore();
   const interim = createMemoryPlatform({ platformName: 'electron' });
-  const bridge = createFakeBridge(files.store, interim.media);
+  const stores = sqliteStores(files.root);
+  openStores.push(stores);
+  const bridge = createFakeBridge(files.store, interim.media, stores);
   const mediaDevices = new EventTarget();
   return {
     platform: createElectronPlatform(bridge, { interim, mediaDevices }),

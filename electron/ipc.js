@@ -3,9 +3,8 @@
 // weil Fehlerklassen IPC nicht überstehen; der Electron-Adapter macht daraus
 // wieder PlatformError.
 //
-// Stand: Themen `system`, `plans` (Plandateien seit Phase 2) und aus `media` die
-// eigenen Dateien (Signaltöne seit Phase 3). Laufzeitdaten (SQLite) und
-// Einstellungen folgen in Phase 4, Musik in Phase 5.
+// Stand: Themen `system`, `plans` (Plandateien), `runtime` und `settings`
+// (SQLite, Phase 4) sowie aus `media` die eigenen Dateien. Musik folgt in Phase 5.
 
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, powerSaveBlocker } from 'electron';
 import path from 'node:path';
@@ -14,6 +13,7 @@ import { PlatformErrorCode } from '../web/platform/contract.js';
 import { PLANS_DIRECTORY, createPlanStore } from './planStore.js';
 import { USER_FILES_DIRECTORY, createUserFileStore } from './userFiles.js';
 import { LOG_DIRECTORY, createLogFile } from './logFile.js';
+import { DATABASE_FILE, DatabaseStatus, openDatabase } from './database.js';
 
 let keepAwakeBlockerId = null;
 
@@ -83,6 +83,27 @@ export function registerIpcHandlers() {
   });
   handle('media:importUserFile', (kind) => userFiles.importUserFile(kind));
   handle('media:getUserFileUrl', (fileId) => userFiles.getUserFileUrl(fileId));
+
+  // Laufzeitdaten und Geräteeinstellungen in SQLite (9, 11.5 Nr. 1). Startprüfung von node:sqlite (11.5 Nr. 2).
+  let openedDb = null;
+  const database = openDatabase(path.join(app.getPath('userData'), DATABASE_FILE)).then((db) => {
+    openedDb = db;
+    logFile.append(db.status === DatabaseStatus.OK
+      ? '[info] [db] Datenbank bereit'
+      : `[error] [db] Datenbank ${db.status}: ${db.reason}`);
+    return db;
+  });
+  // Synchron schließen, auch bei app.exit(): Die Datei ist dann frei und das WAL zurückgeschrieben.
+  const closeDb = () => openedDb?.close();
+  app.on('will-quit', closeDb);
+  process.on('exit', closeDb);
+  const withDb = (fn) => async (...args) => fn(await database, ...args);
+  handle('runtime:load', withDb((db) => db.runtime.load()));
+  handle('runtime:save', withDb((db, snapshot) => db.runtime.save(snapshot)));
+  handle('runtime:clear', withDb((db) => db.runtime.clear()));
+  handle('settings:get', withDb((db, key) => db.settings.get(key)));
+  handle('settings:set', withDb((db, key, value) => db.settings.set(key, value)));
+  handle('settings:getAll', withDb((db) => db.settings.getAll()));
 
   powerMonitor.on('suspend', () => sendLifecycle('suspend'));
   powerMonitor.on('resume', () => sendLifecycle('resume'));

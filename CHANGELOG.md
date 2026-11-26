@@ -31,6 +31,11 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Anzeige „Nächster Wechsel: MM:SS (in M:SS)“.
   - Signaltöne per Klangsynthese (keine Tondateien im Build), im Audiosystem vorausgeplant; vier eingebaute Klänge, eigene Tondatei wählbar (wird ins App-Datenverzeichnis kopiert), Rückfall auf den Standardton.
   - Optisches Doppel („WECHSEL“ gelb, „ENDE“ rot), eigene Signal-Lautstärke, Testton, Warnungen bei gleichem Ton für beide Signale, bei blockiertem Ton und bei Wechsel des Audio-Ausgabegeräts.
+- Phase 4 – Persistenz und Robustheit:
+  - Turnierstand (Turnierkopie, Durchläufe mit Markenzuständen, Laufzeitvorgabe, Übersprungen) wird in SQLite gespeichert: bei jeder Änderung und bei laufendem Spiel jede Sekunde; Geräteeinstellungen (Signal-Lautstärke, Tonwahl) ebenso.
+  - Wiederherstellung nach Absturz oder Neustart: ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird mit Hinweis zum Abgleich angezeigt; Rückfrage „Neu beginnen / Fortsetzen“ bei einem Stand von einem anderen Tag.
+  - Standby: laufendes Spiel wird pausiert und gespeichert, nach dem Aufwachen bleibt es pausiert.
+  - Schutz der Daten: neuere Daten werden von einer älteren Programmversion nicht verändert; ohne `node:sqlite` erscheint eine Meldung beim Start; Speicherfehler werden gemeldet und wiederholt, der Timer läuft weiter.
 
 ### Geändert (Abgleich mit der Spezifikation)
 - „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.

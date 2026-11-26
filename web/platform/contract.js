@@ -24,7 +24,7 @@
 //                            content ist der rohe Dateiinhalt; Prüfen ist Sache des Kerns.
 //   exportFile(id)         → { status: 'cancelled' } | { status: 'ok' }; NOT_FOUND
 //
-// runtime – Laufzeitzustand des Turniers (9, 11.5 Nr. 1, Nr. 9)
+// runtime – Laufzeitzustand des Turniers (9, 11.5 Nr. 1, Nr. 9); Fehler UNAVAILABLE / NEWER_VERSION möglich
 //   load()                 → gespeichertes Abbild oder null
 //   save(snapshot)         → speichert das gesamte Abbild
 //   clear()                → löscht das Abbild
@@ -88,6 +88,10 @@ export const PlatformErrorCode = Object.freeze({
   STORAGE_FAILED: 'STORAGE_FAILED',
   /** Datei vorhanden, aber nicht lesbar (z. B. kein gültiges JSON). */
   UNREADABLE: 'UNREADABLE',
+  /** Speicher nicht verfügbar (z. B. node:sqlite fehlt); es wird nichts geschrieben (12). */
+  UNAVAILABLE: 'UNAVAILABLE',
+  /** Daten einer neueren Programmversion: nicht lesen, nicht schreiben (11.5 Nr. 10). */
+  NEWER_VERSION: 'NEWER_VERSION',
 });
 
 export class PlatformError extends Error {

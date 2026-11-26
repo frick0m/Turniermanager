@@ -191,6 +191,8 @@ export function mountApp(root, { platform, store, clock, signals }) {
     showBanner,
     /** Optisches Doppel eines Signals (5.8). */
     flashSignal: (kind) => flash.show(kind),
+    /** Rückfrage nach der Wiederherstellung eines Stands von einem anderen Tag (4.2). */
+    askAfterRestore: (savedAt) => actions.askAfterRestore(savedAt),
     /** Startet die Darstellung (nach dem Bereitstellen der Pläne). */
     async start() {
       await picker.refresh();

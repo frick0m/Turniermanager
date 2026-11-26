@@ -108,6 +108,16 @@ export function resetSource(tournament, filePlan, useCopy) {
   };
 }
 
+/** Läuft der Spieltimer des aktiven Blocks gerade? */
+export function isGameRunning(tournament) {
+  return activeRun(tournament)?.game?.timer.status === timer.TimerStatus.RUNNING;
+}
+
+/** Datum der Turnierkopie setzen (Datumsprüfung nach „Fortsetzen“, 4.2) – keine Korrektur. */
+export function setTournamentDate(tournament, date) {
+  return { ...tournament, plan: withStartDate(tournament.plan, date) };
+}
+
 // ---------------------------------------------------------------- Abfragen
 
 export function blockCount(tournament) {

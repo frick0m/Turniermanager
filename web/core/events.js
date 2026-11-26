@@ -14,6 +14,16 @@ export const EventType = Object.freeze({
   TOURNAMENT_LOAD: 'tournament/load',
   /** Turnier beenden. */
   TOURNAMENT_END: 'tournament/end',
+  /** Gespeicherten Stand nach Programmstart wiederherstellen (9.1). payload: { snapshot } (geprüft) */
+  RUNTIME_RESTORE: 'runtime/restore',
+  /** Datum der Turnierkopie setzen – Datumsprüfung nach „Fortsetzen“, keine Korrektur (4.2). payload: { date } */
+  TOURNAMENT_SET_DATE: 'tournament/setDate',
+  /** System geht in Standby bzw. App in den Hintergrund (9.2). */
+  SYSTEM_SUSPEND: 'system/suspend',
+  /** System ist aus dem Standby zurück bzw. App wieder im Vordergrund (9.2). */
+  SYSTEM_RESUME: 'system/resume',
+  /** Hinweis zur Unterbrechung schließen. */
+  INTERRUPTION_DISMISS: 'interruption/dismiss',
   /** Plankorrektur übernehmen (8.3). payload: { plan, shiftFixedTimes } */
   CORRECTION_APPLY: 'tournament/applyCorrection',
   /** „Pause anpassen“ im Uhrzeitblock (4.3). payload: { targetMs } neuer Zielzeitpunkt */

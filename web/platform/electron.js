@@ -4,10 +4,9 @@
 // { ok, value } | { ok: false, code, message } und werden hier wieder zu
 // Werten bzw. PlatformError.
 //
-// Stand: `system`, `plans` (Plandateien im App-Datenverzeichnis) und die
-// eigenen Dateien aus `media` (importUserFile, getUserFileUrl) sind an den
-// Hauptprozess angebunden. Laufzeitdaten und Einstellungen liegen vorerst im
-// Arbeitsspeicher (Phase 4: SQLite), die Musikfunktionen ebenso (Phase 5).
+// Stand: `system`, `plans` (Plandateien), `runtime` und `settings` (SQLite) und
+// die eigenen Dateien aus `media` (importUserFile, getUserFileUrl) sind an den
+// Hauptprozess angebunden. Die Musikfunktionen liegen vorerst im Arbeitsspeicher (Phase 5).
 
 import { createMemoryPlatform } from './memory.js';
 import { LifecycleEvent, PlatformError, PlatformErrorCode } from './contract.js';
@@ -69,8 +68,16 @@ export function createElectronPlatform(bridge, {
       importFile: () => unwrap(bridge.plans.importFile()),
       exportFile: (id) => unwrap(bridge.plans.exportFile(id)),
     },
-    runtime: interim.runtime,
-    settings: interim.settings,
+    runtime: {
+      load: () => unwrap(bridge.runtime.load()),
+      save: (snapshot) => unwrap(bridge.runtime.save(snapshot)),
+      clear: () => unwrap(bridge.runtime.clear()),
+    },
+    settings: {
+      get: (key) => unwrap(bridge.settings.get(key)),
+      set: (key, value) => unwrap(bridge.settings.set(key, value)),
+      getAll: () => unwrap(bridge.settings.getAll()),
+    },
     media: {
       ...interim.media,
       importUserFile: (kind) => unwrap(bridge.media.importUserFile(kind)),

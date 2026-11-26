@@ -21,8 +21,9 @@ export function envelope(target) {
 /**
  * @param {object} plans Implementierung des Themas `plans` (memory oder Plandatei-Ablage)
  * @param {object} [media] Implementierung von importUserFile/getUserFileUrl
+ * @param {{ runtime: object, settings: object }} [stores] Laufzeitdaten und Einstellungen
  */
-export function createFakeBridge(plans, media = null) {
+export function createFakeBridge(plans, media = null, stores = null) {
   const lifecycleListeners = new Set();
   const calls = [];
   const system = envelope({
@@ -42,5 +43,7 @@ export function createFakeBridge(plans, media = null) {
     system,
     plans: envelope(plans),
     media: media ? envelope({ importUserFile: media.importUserFile, getUserFileUrl: media.getUserFileUrl }) : null,
+    runtime: stores ? envelope(stores.runtime) : null,
+    settings: stores ? envelope(stores.settings) : null,
   };
 }
