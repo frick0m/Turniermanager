@@ -8,10 +8,18 @@ export function createInitialState() {
   return {
     schemaVersion: RUNTIME_SCHEMA_VERSION,
     ticks: {
-      /** Zeitstempel des letzten Takts oder null vor dem ersten Takt. */
+      /** Zeitstempel des letzten Ereignisses oder null. */
       last: null,
       /** Zuletzt erkannte Takt-Lücke oder null. */
       lastGap: null,
     },
+    /** Laufendes Turnier (tournament.js) oder null. */
+    tournament: null,
+    /**
+     * Rückgängig-Angebot nach einem Blockwechsel (4.7) oder null:
+     * { tournament: Stand vor dem Wechsel, at: Zeitpunkt des Wechsels }.
+     * Wird nicht gespeichert (9) – bei der Speicherung (Phase 4) weglassen.
+     */
+    undo: null,
   };
 }

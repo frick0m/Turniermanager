@@ -1,5 +1,5 @@
 # Lokales Entwicklungsmaterial (urheberrechtlich geschützt, nie ins Repository – Spezifikation 1.2)
-ASSETS/
+/ASSETS/
 
 # Node / Electron
 node_modules/

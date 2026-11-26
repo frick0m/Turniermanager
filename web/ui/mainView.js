@@ -1,0 +1,221 @@
+// Hauptansicht des aktiven Blocks (Spezifikation 6, 10, 10.1).
+// Zeigt an und nimmt Eingaben entgegen; alle Werte kommen aus queries.js.
+
+import * as q from '../core/queries.js';
+import { INTERVAL_MAX_S, INTERVAL_MIN_S, MINUTE_MS } from '../core/time.js';
+import { button, el, setDisabled, setFieldValue, setHidden, setText, timeField } from './dom.js';
+import {
+  blockTypeLabel, formatDuration, formatGameClock, formatInterval, formatMinutes, timerStatusLabel,
+} from './format.js';
+
+const INTERVAL_CHOICES = [15, 20, 30, 40, 45, 50, 60, 70, 75, 80, 90, 100, 105, 120, 150, 180, 210, 240, 270, 300];
+
+function intervalOptions(current) {
+  const values = new Set(INTERVAL_CHOICES);
+  if (current !== null && current >= INTERVAL_MIN_S && current <= INTERVAL_MAX_S) values.add(current);
+  return [...values].sort((a, b) => a - b);
+}
+
+/**
+ * @param {ReturnType<import('./actions.js').createActions>} actions
+ */
+export function createMainView(actions) {
+  // --- Kopf des Blocks
+  const typeBadge = el('span', { class: 'type-badge' });
+  const blockName = el('h2', { class: 'block-name', dataset: { testid: 'block-name' } });
+  const statusLabel = el('span', { class: 'status-label', dataset: { testid: 'status-label' } });
+
+  // --- Hauptzeit
+  const mainTime = el('div', { class: 'main-time', dataset: { testid: 'main-time' } });
+  const gameInfo = el('div', { class: 'game-info', dataset: { testid: 'game-info' } });
+  const deviationHint = el('p', { class: 'deviation-hint' });
+  const clockBlockInfo = el('p', { class: 'clock-block-info' });
+
+  // --- Große Taste und Sync
+  const primary = button('', () => actions.primary(), { class: 'primary-button', testid: 'primary' });
+  const syncButton = button('Sync', () => actions.sync(), { class: 'sync-button', testid: 'sync', title: 'Taste S' });
+
+  // --- Zeitkorrektur
+  const corrections = el('div', { class: 'corrections' }, [
+    ...[-30, -10, -1, 1, 10, 30].map((s) => button(`${s > 0 ? '+' : '−'}${Math.abs(s)} s`, () => actions.adjust(s), {
+      class: 'correction-button', testid: `adjust-${s}`,
+    })),
+  ]);
+  const remainingField = timeField({
+    label: 'Restzeit absolut',
+    testid: 'remaining-field',
+    onCommit: (text) => { if (actions.setRemaining(text)) remainingField.value = ''; },
+  });
+  const remainingSet = button('Setzen', () => {
+    if (actions.setRemaining(remainingField.value)) remainingField.value = '';
+  }, { class: 'correction-button', testid: 'remaining-set' });
+  const absolute = el('div', { class: 'absolute-correction' }, [
+    el('label', { class: 'field-label', text: 'Restzeit' }), remainingField, remainingSet,
+    el('span', { class: 'field-help', text: 'Bestätigen, wenn die Tafel auf diesen Wert springt' }),
+  ]);
+  const correctionPanel = el('section', { class: 'panel correction-panel' }, [corrections, absolute]);
+
+  // --- Einstellungen im Status stopped (4.4)
+  const durationAll = el('input', { attrs: { type: 'checkbox' }, dataset: { testid: 'duration-all' } });
+  const intervalAll = el('input', { attrs: { type: 'checkbox' }, dataset: { testid: 'interval-all' } });
+  const durationField = timeField({
+    label: 'Spieldauer',
+    testid: 'duration-field',
+    onCommit: (text) => actions.setDuration(text, durationAll.checked),
+  });
+  durationField.addEventListener('blur', () => { durationField.value = ''; });
+  const intervalSelect = el('select', { class: 'interval-select', dataset: { testid: 'interval-select' } });
+  intervalSelect.addEventListener('change', () => {
+    const value = intervalSelect.value === 'off' ? null : Number(intervalSelect.value);
+    actions.setInterval(value, intervalAll.checked);
+    intervalSelect.blur();
+  });
+  let renderedIntervalOptions = '';
+
+  durationAll.addEventListener('change', () => {
+    const clock = lastClock;
+    if (!clock) return;
+    if (durationAll.checked) actions.setDuration(formatDuration(clock.durationMs), true);
+    else actions.clearDefault('duration');
+    durationAll.blur();
+  });
+  intervalAll.addEventListener('change', () => {
+    const clock = lastClock;
+    if (!clock) return;
+    if (intervalAll.checked) actions.setInterval(clock.intervalSeconds, true);
+    else actions.clearDefault('interval');
+    intervalAll.blur();
+  });
+
+  const settingsPanel = el('section', { class: 'panel settings-panel', dataset: { testid: 'settings' } }, [
+    el('div', { class: 'setting-row' }, [
+      el('span', { class: 'field-label', text: 'Spieldauer' }),
+      button('−1 min', () => actions.stepDuration(-MINUTE_MS, durationAll.checked), { class: 'step-button', testid: 'duration-minus' }),
+      durationField,
+      button('+1 min', () => actions.stepDuration(MINUTE_MS, durationAll.checked), { class: 'step-button', testid: 'duration-plus' }),
+      el('label', { class: 'check' }, [durationAll, el('span', { text: 'für alle folgenden Spiele' })]),
+    ]),
+    el('div', { class: 'setting-row' }, [
+      el('span', { class: 'field-label', text: 'Reihenzeit' }),
+      intervalSelect,
+      el('label', { class: 'check' }, [intervalAll, el('span', { text: 'für alle folgenden Spiele' })]),
+    ]),
+  ]);
+
+  // --- Laufzeitvorgabe (4.12)
+  const defaultsText = el('span', { dataset: { testid: 'defaults-text' } });
+  const defaultsPanel = el('div', { class: 'defaults-line' }, [
+    defaultsText,
+    button('Vorgabe aufheben', () => { actions.clearDefault('duration'); actions.clearDefault('interval'); }, {
+      class: 'small-button', testid: 'defaults-clear',
+    }),
+  ]);
+
+  // --- Blockwechsel, räumlich getrennt von der großen Taste (10.1)
+  const nextButton = button('Nächster Block', () => actions.nextBlock(), { class: 'nav-button', testid: 'next-block' });
+  const restartButton = button('Block neu starten', () => actions.restartBlock(), { class: 'nav-button danger', testid: 'restart-block' });
+  const undoButton = button('', () => actions.undo(), { class: 'nav-button undo-button', testid: 'undo' });
+
+  const root = el('section', { class: 'main-view', dataset: { testid: 'main-view' } }, [
+    el('div', { class: 'block-head' }, [typeBadge, blockName, statusLabel]),
+    mainTime,
+    gameInfo,
+    defaultsPanel,
+    deviationHint,
+    clockBlockInfo,
+    el('div', { class: 'primary-row' }, [primary, syncButton]),
+    settingsPanel,
+    correctionPanel,
+    el('div', { class: 'nav-row' }, [nextButton, restartButton, undoButton]),
+  ]);
+
+  let lastClock = null;
+
+  function renderSettings(clock, defaults) {
+    setFieldValue(durationField, '');
+    durationField.placeholder = formatDuration(clock.durationMs);
+
+    const options = intervalOptions(clock.intervalSeconds);
+    const signature = options.join(',');
+    if (signature !== renderedIntervalOptions) {
+      intervalSelect.replaceChildren(
+        el('option', { text: 'aus', attrs: { value: 'off' } }),
+        ...options.map((s) => el('option', { text: `${s} s`, attrs: { value: String(s) } })),
+      );
+      renderedIntervalOptions = signature;
+    }
+    setFieldValue(intervalSelect, clock.intervalSeconds === null ? 'off' : String(clock.intervalSeconds));
+
+    const durationDefaultActive = defaults.durationMs !== null && defaults.durationMs === clock.durationMs;
+    const intervalDefaultActive = defaults.hasInterval && defaults.intervalSeconds === clock.intervalSeconds;
+    if (durationAll.checked !== durationDefaultActive) durationAll.checked = durationDefaultActive;
+    if (intervalAll.checked !== intervalDefaultActive) intervalAll.checked = intervalDefaultActive;
+  }
+
+  function render(state, mono) {
+    const info = q.activeBlockInfo(state);
+    if (!info) return;
+    const clock = q.gameClock(state, mono);
+    lastClock = clock;
+    const defaults = q.runtimeDefaults(state);
+
+    root.dataset.blockType = info.type;
+    root.dataset.status = clock ? clock.status : info.type;
+    setText(typeBadge, blockTypeLabel(info.type));
+    setText(blockName, info.name);
+    setText(statusLabel, clock ? timerStatusLabel(clock.status) : '');
+
+    // Hauptzeit: Restzeit bzw. (ab Phase 2) Countdown im Uhrzeitblock
+    setText(mainTime, clock ? formatGameClock(clock.remainingMs) : '--:--');
+
+    if (clock) {
+      setText(gameInfo, `Spieldauer ${formatDuration(clock.durationMs)} · Reihenzeit ${formatInterval(clock.intervalSeconds)}`);
+      setText(deviationHint, clock.remainingDiffersFromDuration
+        ? `Restzeit weicht von der Spieldauer ab. Einstieg in ein laufendes Spiel: Start drücken, wenn die Tafel auf ${formatGameClock(clock.remainingMs)} springt.`
+        : '');
+    } else {
+      setText(gameInfo, '');
+      setText(deviationHint, '');
+    }
+    setHidden(deviationHint, !clock?.remainingDiffersFromDuration);
+
+    const next = q.nextBlockInfo(state);
+    setHidden(clockBlockInfo, Boolean(clock));
+    setText(clockBlockInfo, next ? `Danach: ${next.name}` : 'Letzter Block – Turnier über „Turnier beenden“ abschließen');
+
+    // Laufzeitvorgabe
+    const parts = [];
+    if (defaults.durationMs !== null) parts.push(formatMinutes(defaults.durationMs));
+    if (defaults.hasInterval) parts.push(`Reihenzeit ${formatInterval(defaults.intervalSeconds)}`);
+    setHidden(defaultsPanel, parts.length === 0);
+    setText(defaultsText, `Vorgabe für alle folgenden Spiele: ${parts.join(' / ')}`);
+
+    // Große Taste
+    const primaryInfo = q.primaryButton(state, mono);
+    const labels = {
+      [q.PrimaryAction.START]: 'Start',
+      [q.PrimaryAction.PAUSE]: 'Pause',
+      [q.PrimaryAction.RESUME]: 'Weiter',
+      [q.PrimaryAction.NEXT_BLOCK]: `Weiter zu: ${primaryInfo.targetName}`,
+    };
+    setText(primary, labels[primaryInfo.action] ?? (clock ? timerStatusLabel(clock.status) : 'Letzter Block'));
+    primary.dataset.action = primaryInfo.action;
+
+    // Sync und Korrektur nur in Spielblöcken
+    setHidden(syncButton, !clock);
+    syncButton.classList.toggle('unavailable', !q.syncAvailability(state, mono).available);
+    setHidden(correctionPanel, !clock);
+
+    setHidden(settingsPanel, !clock?.settingsEditable);
+    if (clock?.settingsEditable) renderSettings(clock, defaults);
+
+    // Blockwechsel
+    setDisabled(nextButton, !q.nextBlockRequirement(state, mono).available);
+    setHidden(restartButton, !q.restartRequirement(state).available);
+    const undoMs = q.undoRemainingMs(state, mono);
+    setHidden(undoButton, undoMs === 0);
+    setText(undoButton, `Rückgängig (${Math.ceil(undoMs / 1000)} s)`);
+  }
+
+  return { root, render };
+}

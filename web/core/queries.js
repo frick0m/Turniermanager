@@ -1,7 +1,36 @@
 // Abfragefunktionen: Die Oberfläche und die Effekt-Schicht lesen den Zustand
 // ausschließlich hierüber, nie über seine innere Struktur (Gesetz von Demeter, 11.4).
+// Zeitabhängige Abfragen erhalten den aktuellen monotonen Zeitpunkt `mono`.
 
-/** Zeitstempel des letzten Takts oder null. */
+import { CompletionStatus, kindOf } from './blockKinds.js';
+import { TimerStatus, remainingAt } from './gameTimer.js';
+import { computeSchedule } from './schedule.js';
+import { UNDO_WINDOW_MS } from './time.js';
+import * as tm from './tournament.js';
+
+export { TimerStatus } from './gameTimer.js';
+
+/** Status eines Blocks in der Blockliste (6.3). */
+export const BlockListStatus = Object.freeze({
+  PLANNED: 'planned',
+  ACTIVE: 'active',
+  COMPLETED: CompletionStatus.COMPLETED,
+  INTERRUPTED: CompletionStatus.INTERRUPTED,
+  SKIPPED: 'skipped',
+});
+
+/** Was die große Taste bzw. die Leertaste auslöst. */
+export const PrimaryAction = Object.freeze({
+  START: 'start',
+  PAUSE: 'pause',
+  RESUME: 'resume',
+  NEXT_BLOCK: 'nextBlock',
+  NONE: 'none',
+});
+
+// ------------------------------------------------------------- Allgemein
+
+/** Zeitstempel des letzten Ereignisses oder null. */
 export function lastTickAt(state) {
   return state.ticks.last;
 }
@@ -11,14 +40,257 @@ export function lastTickGap(state) {
   return state.ticks.lastGap;
 }
 
+export function hasTournament(state) {
+  return state.tournament !== null;
+}
+
+/** Name des laufenden Turniers oder null. */
+export function tournamentName(state) {
+  return state.tournament?.plan.name ?? null;
+}
+
+/** ID der Plandatei des laufenden Turniers oder null. */
+export function tournamentPlanId(state) {
+  return state.tournament?.planId ?? null;
+}
+
 /**
- * Soll-Werte der Zustands-Effekte (11.5 Nr. 5). Die Effekt-Schicht gleicht sie
- * laufend mit dem Ist-Zustand ab.
- * Phase 0: Es gibt noch kein Turnier, daher kein Wachhalten und Musik erlaubt (7, 9.2).
+ * Soll-Werte der Zustands-Effekte (11.5 Nr. 5).
+ * Wachhalten, solange ein Turnier läuft (9.2); Musik nur ohne Turnier oder im Pausenblock (7).
  */
-export function levelTargets(_state) {
+export function levelTargets(state) {
+  const t = state.tournament;
+  if (!t) return { keepAwake: false, musicAllowed: true };
+  return { keepAwake: true, musicAllowed: kindOf(tm.activeBlock(t)).musicAllowed };
+}
+
+// --------------------------------------------------------- Aktiver Block
+
+function activeGame(state) {
+  const t = state.tournament;
+  return t ? tm.activeRun(t)?.game ?? null : null;
+}
+
+function blockSummary(block, index) {
+  return { index, id: block.id, name: block.name, type: block.type };
+}
+
+/** Aktiver Block: { index, id, name, type, hasGameTimer, isLast } oder null. */
+export function activeBlockInfo(state) {
+  const t = state.tournament;
+  if (!t) return null;
+  const block = tm.activeBlock(t);
   return {
-    keepAwake: false,
-    musicAllowed: true,
+    ...blockSummary(block, t.activeIndex),
+    hasGameTimer: kindOf(block).hasGameTimer,
+    isLast: t.activeIndex === tm.blockCount(t) - 1,
   };
+}
+
+/** Folgeblock: { index, id, name, type } oder null beim letzten Block. */
+export function nextBlockInfo(state) {
+  const t = state.tournament;
+  if (!t) return null;
+  const block = tm.blockAt(t, t.activeIndex + 1);
+  return block ? blockSummary(block, t.activeIndex + 1) : null;
+}
+
+/**
+ * Spieluhr des aktiven Spielblocks oder null bei Uhrzeitblöcken.
+ * { status, remainingMs, durationMs, intervalSeconds, settingsEditable, remainingDiffersFromDuration }
+ * Die aktive Blocklaufzeit wird bewusst nicht geliefert (3.1).
+ */
+export function gameClock(state, mono) {
+  const game = activeGame(state);
+  if (!game) return null;
+  const { status } = game.timer;
+  const remainingMs = remainingAt(game.timer, mono);
+  return {
+    status,
+    remainingMs,
+    durationMs: game.durationMs,
+    intervalSeconds: game.intervalSeconds,
+    settingsEditable: status === TimerStatus.STOPPED,
+    remainingDiffersFromDuration: status === TimerStatus.STOPPED && remainingMs !== game.durationMs,
+  };
+}
+
+/** Aktive Laufzeitvorgaben (4.12): { durationMs: number|null, intervalSeconds: number|null|undefined } */
+export function runtimeDefaults(state) {
+  const defaults = state.tournament?.defaults;
+  return {
+    durationMs: defaults?.duration?.durationMs ?? null,
+    hasInterval: Boolean(defaults?.interval),
+    intervalSeconds: defaults?.interval?.intervalSeconds ?? null,
+  };
+}
+
+// ---------------------------------------------------- Verfügbare Aktionen
+
+const HINTS = Object.freeze({
+  noTournament: 'Kein Turnier geladen – erst einen Plan laden',
+  clockBlock: 'Kein Spiel aktiv – erst „Weiter zu …“ / „Nächster Block“',
+  finished: 'Spiel abgelaufen – erst „Nächster Block“ oder Restzeit korrigieren',
+  zeroRemaining: 'Restzeit 00:00 – erst Spieldauer oder Restzeit einstellen',
+  syncNotRunning: 'Sync nur bei laufendem Spiel – erst „Weiter“',
+  syncClockBlock: 'Sync nur bei laufendem Spiel',
+  correctionClockBlock: 'Zeitkorrektur nur in Spielblöcken',
+});
+
+/**
+ * Funktion der Leertaste (10.1): Start/Pause/Weiter oder ein Hinweis.
+ * @returns {{ action: string, hint: string|null }}
+ */
+export function spaceAction(state, mono) {
+  if (!state.tournament) return { action: PrimaryAction.NONE, hint: HINTS.noTournament };
+  const clock = gameClock(state, mono);
+  if (!clock) return { action: PrimaryAction.NONE, hint: HINTS.clockBlock };
+  switch (clock.status) {
+    case TimerStatus.STOPPED:
+      return clock.remainingMs > 0
+        ? { action: PrimaryAction.START, hint: null }
+        : { action: PrimaryAction.NONE, hint: HINTS.zeroRemaining };
+    case TimerStatus.RUNNING:
+      return { action: PrimaryAction.PAUSE, hint: null };
+    case TimerStatus.PAUSED:
+      return { action: PrimaryAction.RESUME, hint: null };
+    default:
+      return { action: PrimaryAction.NONE, hint: HINTS.finished };
+  }
+}
+
+/**
+ * Funktion der großen Taste (10.1): wie die Leertaste, im Uhrzeitblock aber
+ * „Weiter zu: ‹nächster Block›“ (4.3).
+ * @returns {{ action: string, hint: string|null, targetName: string|null }}
+ */
+export function primaryButton(state, mono) {
+  const info = activeBlockInfo(state);
+  if (info && !info.hasGameTimer) {
+    const next = nextBlockInfo(state);
+    return next
+      ? { action: PrimaryAction.NEXT_BLOCK, hint: null, targetName: next.name }
+      : { action: PrimaryAction.NONE, hint: 'Letzter Block', targetName: null };
+  }
+  return { ...spaceAction(state, mono), targetName: null };
+}
+
+/** Sync verfügbar? (5.3) @returns {{ available: boolean, hint: string|null }} */
+export function syncAvailability(state, mono) {
+  const clock = gameClock(state, mono);
+  if (!clock) return { available: false, hint: state.tournament ? HINTS.syncClockBlock : HINTS.noTournament };
+  if (clock.status !== TimerStatus.RUNNING) return { available: false, hint: HINTS.syncNotRunning };
+  return { available: true, hint: null };
+}
+
+/** Zeitkorrektur verfügbar? (5.2: in allen Status eines Spielblocks) */
+export function correctionAvailability(state, mono) {
+  if (!state.tournament) return { available: false, hint: HINTS.noTournament };
+  if (!gameClock(state, mono)) return { available: false, hint: HINTS.correctionClockBlock };
+  return { available: true, hint: null };
+}
+
+function reentryChoice(t, index, mono) {
+  const { choice, previous } = tm.activationRequirement(t, index);
+  if (!choice) return null;
+  return {
+    durationMs: previous.game.durationMs,
+    intervalSeconds: previous.game.intervalSeconds,
+    remainingMs: remainingAt(previous.game.timer, mono),
+  };
+}
+
+function leavingGameInProgress(t) {
+  const run = tm.activeRun(t);
+  return Boolean(run) && kindOf(tm.activeBlock(t)).isGameInProgress(run);
+}
+
+/**
+ * Anforderungen an „Nächster Block“ (4.5).
+ * @returns {{ available: boolean, targetName: string|null, confirmLeavingGame: boolean,
+ *             choice: null | { durationMs, intervalSeconds, remainingMs } }}
+ */
+export function nextBlockRequirement(state, mono) {
+  const t = state.tournament;
+  const next = nextBlockInfo(state);
+  if (!t || !next) return { available: false, targetName: null, confirmLeavingGame: false, choice: null };
+  return {
+    available: true,
+    targetName: next.name,
+    confirmLeavingGame: leavingGameInProgress(t),
+    choice: reentryChoice(t, next.index, mono),
+  };
+}
+
+/**
+ * Anforderungen an einen Sprung zum Block `index` (4.6).
+ * @returns {{ allowed: boolean, targetName: string|null, leavingGameInProgress: boolean,
+ *             choice: null | { durationMs, intervalSeconds, remainingMs } }}
+ */
+export function jumpRequirement(state, index, mono) {
+  const t = state.tournament;
+  const block = t ? tm.blockAt(t, index) : null;
+  if (!block || index === t.activeIndex) {
+    return { allowed: false, targetName: block?.name ?? null, leavingGameInProgress: false, choice: null };
+  }
+  return {
+    allowed: true,
+    targetName: block.name,
+    leavingGameInProgress: leavingGameInProgress(t),
+    choice: reentryChoice(t, index, mono),
+  };
+}
+
+/** „Block neu starten“ (4.9): { available, needsConfirm } */
+export function restartRequirement(state) {
+  const t = state.tournament;
+  if (!t || !kindOf(tm.activeBlock(t)).hasGameTimer) return { available: false, needsConfirm: false };
+  return { available: true, needsConfirm: leavingGameInProgress(t) };
+}
+
+/** Verbleibende Rückgängig-Frist in ms (0 = kein Rückgängig möglich) (4.7). */
+export function undoRemainingMs(state, mono) {
+  if (!state.undo) return 0;
+  return Math.max(0, UNDO_WINDOW_MS - (mono - state.undo.at.mono));
+}
+
+// -------------------------------------------------------------- Blockliste
+
+function listStatus(t, block, index) {
+  if (index === t.activeIndex) return BlockListStatus.ACTIVE;
+  const last = tm.lastRunOf(t, block.id);
+  if (last) return kindOf(block).completionStatus(last);
+  if (index < t.activeIndex && t.skippedBlockIds.includes(block.id)) return BlockListStatus.SKIPPED;
+  return BlockListStatus.PLANNED;
+}
+
+/**
+ * Blockliste (6.3).
+ * Je Block: { index, id, name, type, durationMinutes, plannedStartMs, status,
+ *             interruptedRemainingMs (nur „unterbrochen“), withoutInterval (Spielblock ohne effektive Reihenzeit) }
+ */
+export function blockList(state) {
+  const t = state.tournament;
+  if (!t) return [];
+  const schedule = computeSchedule(t.plan);
+  return t.plan.blocks.map((block, index) => {
+    const status = listStatus(t, block, index);
+    const last = tm.lastRunOf(t, block.id);
+    const kind = kindOf(block);
+    let withoutInterval = false;
+    if (kind.hasGameTimer) {
+      const interval = index === t.activeIndex
+        ? tm.activeRun(t).game.intervalSeconds
+        : tm.effectiveSettings(t, index).intervalSeconds;
+      withoutInterval = interval === null;
+    }
+    return {
+      ...blockSummary(block, index),
+      durationMinutes: block.durationMinutes,
+      plannedStartMs: schedule.blocks[index].startMs,
+      status,
+      interruptedRemainingMs: status === BlockListStatus.INTERRUPTED ? last.game.timer.remainingMs : null,
+      withoutInterval,
+    };
+  });
 }

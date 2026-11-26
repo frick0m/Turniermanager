@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "name": "Beispielturnier",
+  "plannedStart": "2026-11-21T10:00",
+  "defaultGameMinutes": 24,
+  "defaultIntervalSeconds": 60,
+  "blocks": [
+    { "id": "prep", "name": "Vorbereitung", "type": "pause", "durationMinutes": 75 },
+    { "id": "game-1", "name": "Spiel 1", "type": "normal", "durationMinutes": 24, "intervalSeconds": 60 },
+    { "id": "pause-1", "name": "Pause", "type": "pause", "durationMinutes": 5 },
+    { "id": "game-2", "name": "Spiel 2", "type": "normal", "durationMinutes": 24, "intervalSeconds": 60 },
+    { "id": "pause-2", "name": "Pause", "type": "pause", "durationMinutes": 20 },
+    { "id": "game-3", "name": "Spiel 3", "type": "normal", "durationMinutes": 24, "intervalSeconds": 60, "fixedStart": "12:30" },
+    { "id": "penalty", "name": "Penaltyschießen", "type": "penalty", "durationMinutes": 15 },
+    { "id": "teardown", "name": "Abbau", "type": "pause", "durationMinutes": 23, "endSignal": false }
+  ]
+}

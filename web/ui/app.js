@@ -1,77 +1,120 @@
-// Oberfläche – Stand Phase 0: Rahmen mit Kopfzeile, Uhrzeit, Banner und
-// Statuszeile. Die Oberfläche enthält keine Fachlogik; sie liest den Zustand
-// nur über Abfragefunktionen des Kerns (11.4).
+// Rahmen der Oberfläche: Kopfzeile, Banner, optische Hinweise, Hauptansicht,
+// Blockliste und Planauswahl. Die Oberfläche enthält keine Fachlogik; sie liest
+// den Zustand nur über Abfragefunktionen des Kerns (11.4).
 
-import { lastTickAt } from '../core/queries.js';
+import * as q from '../core/queries.js';
+import { createActions } from './actions.js';
+import { createBlockListView } from './blockListView.js';
+import { button, el, setHidden, setText } from './dom.js';
+import { formatWallClock } from './format.js';
+import { installFixedKeys } from './keyboard.js';
+import { createMainView } from './mainView.js';
+import { createPlanPicker } from './planPicker.js';
 
-const timeFormat = new Intl.DateTimeFormat('de-DE', {
-  hour: '2-digit', minute: '2-digit', second: '2-digit',
-});
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+const HINT_DURATION_MS = 2500;
 
 /**
  * @param {HTMLElement} root
- * @param {{ platform: object }} deps
+ * @param {{ platform: object, store: object, clock: { now(): {mono:number, wall:number} } }} deps
  */
-export function mountApp(root, { platform }) {
-  const header = element('header', 'app-header');
-  header.append(element('h1', 'app-title', 'Turniermanager'));
-  const platformInfo = element('span', 'app-info', '');
-  header.append(platformInfo);
+export function mountApp(root, { platform, store, clock }) {
+  // --- Banner: ungefragte Meldungen, nie modal (10.1)
+  const banners = el('div', { class: 'banners', attrs: { role: 'status', 'aria-live': 'polite' } });
+  function showBanner(message) {
+    const banner = el('div', { class: 'banner' }, [el('span', { text: message })]);
+    banner.append(button('×', () => banner.remove(), { class: 'banner-close', title: 'Meldung schließen' }));
+    banners.append(banner);
+  }
 
-  const banners = element('div', 'banners');
-  banners.setAttribute('role', 'status');
-  banners.setAttribute('aria-live', 'polite');
+  // --- Optischer Hinweis bei nicht verfügbarer Funktion (10.1)
+  const hint = el('div', { class: 'hint', attrs: { role: 'status', 'aria-live': 'assertive' }, dataset: { testid: 'hint' } });
+  let hintTimer = null;
+  function showHint(message) {
+    hint.textContent = message;
+    hint.classList.remove('visible');
+    void hint.offsetWidth; // Animation neu starten
+    hint.classList.add('visible');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hint.classList.remove('visible'), HINT_DURATION_MS);
+  }
 
-  const main = element('main', 'app-main');
-  const clock = element('div', 'wall-clock', '--:--:--');
-  clock.dataset.testid = 'wall-clock';
-  const hint = element('p', 'phase-hint', 'Grundgerüst (Phase 0) – noch keine Turnierfunktionen.');
-  main.append(clock, hint);
+  const actions = createActions({ store, platform, clock, showHint, showBanner });
 
-  const footer = element('footer', 'app-footer');
-  const tickStatus = element('span', 'tick-status', 'Takt: –');
-  tickStatus.dataset.testid = 'tick-status';
-  footer.append(tickStatus);
+  // --- Kopfzeile
+  const tournamentLabel = el('span', { class: 'tournament-name', dataset: { testid: 'tournament-name' } });
+  const wallClock = el('span', { class: 'wall-clock', dataset: { testid: 'wall-clock' } });
+  const versionInfo = el('span', { class: 'app-info' });
+  const plansButton = button('Pläne', () => togglePicker(), { class: 'header-button', testid: 'show-plans' });
+  const endButton = button('Turnier beenden', () => actions.endTournament(), { class: 'header-button danger', testid: 'end-tournament' });
+  const header = el('header', { class: 'app-header' }, [
+    el('h1', { class: 'app-title', text: 'Turniermanager' }),
+    tournamentLabel,
+    el('span', { class: 'spacer' }),
+    wallClock,
+    plansButton,
+    endButton,
+    versionInfo,
+  ]);
 
-  root.replaceChildren(header, banners, main, footer);
+  // --- Inhalt
+  const mainView = createMainView(actions);
+  const blockListView = createBlockListView(actions);
+  const picker = createPlanPicker(platform, actions, showBanner);
+  const tournamentView = el('div', { class: 'tournament-view' }, [mainView.root, blockListView.root]);
+  let pickerRequested = false;
+
+  function togglePicker() {
+    pickerRequested = !pickerRequested;
+    if (pickerRequested) picker.refresh();
+  }
+
+  root.replaceChildren(header, banners, hint, picker.root, tournamentView);
+
+  installFixedKeys({
+    space: () => actions.space(),
+    sync: () => actions.sync(),
+    adjust: (seconds) => actions.adjust(seconds),
+  });
 
   platform.system.getInfo().then(
-    ({ appVersion, platform: name }) => { platformInfo.textContent = `Version ${appVersion} · ${name}`; },
-    () => { platformInfo.textContent = ''; },
+    ({ appVersion, platform: name }) => setText(versionInfo, `v${appVersion} · ${name}`),
+    () => {},
   );
 
-  let store = null;
-
+  let wasLoaded = null;
   function render() {
-    clock.textContent = timeFormat.format(new Date());
-    const tick = store ? lastTickAt(store.getState()) : null;
-    tickStatus.textContent = tick ? 'Takt: läuft' : 'Takt: –';
+    const state = store.getState();
+    const now = clock.now();
+    const loaded = q.hasTournament(state);
+
+    if (loaded !== wasLoaded) {
+      // Nach Laden oder Beenden die Planauswahl passend ein- bzw. ausblenden.
+      pickerRequested = false;
+      if (!loaded) picker.refresh();
+      wasLoaded = loaded;
+    }
+
+    setText(wallClock, formatWallClock(now.wall));
+    setText(tournamentLabel, q.tournamentName(state) ?? '');
+    setHidden(endButton, !loaded);
+    setHidden(plansButton, !loaded);
+    setText(plansButton, pickerRequested ? 'Pläne ausblenden' : 'Pläne');
+    setHidden(picker.root, loaded && !pickerRequested);
+    setHidden(tournamentView, !loaded);
+    if (loaded) {
+      mainView.render(state, now.mono);
+      blockListView.render(state);
+    }
     window.requestAnimationFrame(render);
   }
-  window.requestAnimationFrame(render);
 
   return {
-    /** Verbindet die Oberfläche mit dem Laufzeit-Store. */
-    connect(newStore) {
-      store = newStore;
-    },
-
-    /** Ungefragte Meldung: nie modal, blockiert keine Bedienung (10.1). */
-    showBanner(message) {
-      const banner = element('div', 'banner', message);
-      const close = element('button', 'banner-close', '×');
-      close.type = 'button';
-      close.setAttribute('aria-label', 'Meldung schließen');
-      close.addEventListener('click', () => banner.remove());
-      banner.append(close);
-      banners.append(banner);
+    showBanner,
+    /** Startet die Darstellung (nach dem Bereitstellen der Pläne). */
+    async start() {
+      await picker.refresh();
+      window.requestAnimationFrame(render);
+      document.body.dataset.ready = 'true';
     },
   };
 }

@@ -7,7 +7,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuchs, Reihenwechsel auf Signal). Es gibt keine Mannschaften, Ergebnisse, Tabellen und keine Cloud.
 
 - **Maßgebliche Quelle ist `Turniermanager_Spezifikation_v1.5.md`.** Bei Fragen zum fachlichen Verhalten zuerst dort nachlesen. Die Abschnittsnummern (z. B. 4.7, 5.5, 11.5) eignen sich als Referenz in Code-Kommentaren und Tests.
-- **Phase 0 (Grundlagen) ist umgesetzt**, als Nächstes folgt Phase 1 (Spieltimer und Blocksteuerung). Den Phasenstand führt `Doc/Doku.md`.
+- **Phase 0 und Phase 1 (Spieltimer und Blocksteuerung) sind umgesetzt**, als Nächstes folgt Phase 2 (Zeitplan, Turnierablauf, Planeditor). Den Phasenstand führt `Doc/Doku.md`.
+- Bewusste Lücken bis zu späteren Phasen (nicht als Fehler „reparieren“, sondern in der jeweiligen Phase umsetzen):
+  - Einstiegsblock ist immer der erste Block; Datumsprüfung fehlt (Phase 2).
+  - Uhrzeitblöcke zeigen keinen Countdown, nur `--:--` (Phase 2).
+  - Keine Signale und keine Buzzer-Marken; an der Stelle `reachedZero` in `machine.js`/`passTime` setzt Phase 3 an.
+  - Keine Speicherung: Pläne und Laufzeitdaten liegen in Electron vorerst nur im Arbeitsspeicher (Phase 4).
 - **Reihenfolge der Plattformen: strikt Windows → Linux → Android.** Die Android-Erkundung findet erst zu Beginn von Phase 6 statt (11.5 Nr. 12). Bis dahin darf `web/` keinen Electron-spezifischen Code enthalten und nur Standard-Web-APIs nutzen, die auch eine Android-WebView bietet. Alles Plattformspezifische gehört nach `electron/` bzw. in den Electron-Adapter.
 - Eine frühere Umsetzung nach Spezifikation v1.3 (`main/`, `src/`, `state.json`) ist nicht Teil dieses Repositorys und wird nicht übernommen (11.5 Nr. 15).
 - `AGENTS.md` ist die Anleitung für andere KI-Werkzeuge mit demselben Inhalt (englisch). Wenn sich Architektur, Befehle oder Stand ändern, `CLAUDE.md`, `AGENTS.md` und `Doc/Doku.md` gemeinsam pflegen.
@@ -22,7 +27,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuch
 | `npm test` | Alle Node-Tests (`test/**/*.test.js`, `node:test`, ohne Electron) |
 | `node --test test/core/machine.test.js` | Eine einzelne Testdatei |
 | `node --test --test-name-pattern="Takt" "test/**/*.test.js"` | Tests nach Namen filtern |
-| `npm run test:smoke` | Electron-Smoke-Test: startet die echte App, prüft Sicherheitsvorgaben, `app://`, Preload-Brücke, Takt und `node:sqlite`. Exit-Code 0 = bestanden |
+| `npm run test:smoke` | Electron-Smoke-Test: startet die echte App, prüft Sicherheitsvorgaben, `app://`, Preload-Brücke und `node:sqlite` und bedient die Oberfläche (Plan laden, Leertaste, Pfeiltasten, Dialoge, Rückgängig). Exit-Code 0 = bestanden |
 | `npm run dist` | Portable Windows-EXE mit electron-builder |
 
 Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 45.5.0 bringt Node 24 mit. Die Kerntests brauchen nur Node 22. Code, der `node:sqlite` nutzt, läuft im Electron-Hauptprozess und wird über den Smoke-Test geprüft.
@@ -33,10 +38,20 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 
 **Ordnerstruktur (11.5 Nr. 14):**
 - `web/` ist zugleich `webDir` für Capacitor und über `app://local/` die Quelle für Electron.
-  - `core/`: reiner Kern, unter Node testbar. Enthält `machine.js` (Zustandsautomat), `events.js`, `state.js` (inkl. `RUNTIME_SCHEMA_VERSION`), `ticks.js` (Takt-Lücken) und `queries.js` (Abfragefunktionen).
-  - `runtime/`: verbindet Kern, Zeit und Effekte. Enthält `store.js` (stempelt Ereignisse, ruft `reduce`, benachrichtigt, startet Effekte), `effects.js` (Effekt-Schicht), `clock.js` (`systemClock`, `createManualClock` für Tests) und `ticker.js` (Takt alle 50 ms).
+  - `core/`: reiner Kern, unter Node testbar.
+    - `machine.js`: Zustandsautomat, ordnet Ereignisse den Operationen zu, Rückgängig.
+    - `tournament.js`: Turnierkopie, Durchläufe, Blockwechsel, Sprünge, Übersprungen, Laufzeitvorgabe.
+    - `gameTimer.js`: Spieluhr mit Anker (Start, Pause, Weiter, Korrektur, Sync, 00:00).
+    - `blockKinds.js`: Strategie-Objekte je Blockart; `kindOf(block)` statt Abfragen auf den Typ.
+    - `plan.js` (Validierung nach §8), `schedule.js` (geplante Zeiten), `time.js` (Einheiten, Grenzen, Aufrundung, Zeitfeld-Eingabe), `ticks.js` (Takt-Lücken), `events.js`, `state.js` (inkl. `RUNTIME_SCHEMA_VERSION`).
+    - `queries.js`: die einzige Lesestelle für Oberfläche und Effekte, z. B. `gameClock`, `spaceAction`, `primaryButton`, `nextBlockRequirement`, `jumpRequirement`, `blockList`, `undoRemainingMs`.
+  - `runtime/`: verbindet Kern, Zeit und Effekte. Enthält `store.js` (stempelt Ereignisse, ruft `reduce`, benachrichtigt, startet Effekte), `effects.js` (Effekt-Schicht), `clock.js` (`systemClock`, `createManualClock` für Tests), `ticker.js` (Takt alle 50 ms) und `samplePlans.js` (Beispielplan beim ersten Start anlegen).
   - `platform/`: `contract.js` (Vertrag als Kommentar und `PLATFORM_CONTRACT`), `memory.js` (mit `simulate` für Tests) und `electron.js`.
   - `ui/`: Oberfläche, nur Anzeige und Eingabe.
+    - `app.js` (Rahmen, Banner, optische Hinweise, Render-Schleife per `requestAnimationFrame`), `actions.js` (Eingabe → Rückfrage → Ereignis), `mainView.js`, `blockListView.js`, `planPicker.js`.
+    - `keyboard.js` (feste Tasten), `dialog.js` (`<dialog>`, Fokus auf „Abbrechen“), `dom.js` (inkl. `timeField`), `format.js`.
+    - Elemente tragen `data-testid` für den Smoke-Test.
+  - `assets/plans/beispiel.json`: mitgelieferter Beispielplan (8.1).
   - `main.js`: Einstiegspunkt. Die **einzige** Stelle, die die Plattform-Implementierung wählt und alles verdrahtet.
 - `electron/`: `main.js` (Fenster, Einzelinstanz, Protokoll `app://`), `app-protocol.js` (Pfadauflösung ohne Electron-Import, deshalb testbar), `ipc.js` (IPC-Handler) und `preload.cjs` (stellt `window.tmBridge` bereit).
 - `scripts/serve-web.js`: Entwicklungsserver, nicht im Build.
@@ -46,10 +61,13 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 **Kern als reiner Zustandsautomat:** `reduce(state, event) → { state, effects }`.
 - Jedes Ereignis trägt `at: { mono, wall }`. Auch der Takt ist ein Ereignis (`tick`).
 - Der Kern fragt nie selbst die Zeit ab und verändert den übergebenen Zustand nie.
-- Unbekannte Ereignisse und Ereignisse ohne Zeitstempel werfen einen Fehler.
-- Neue Ereignisse werden in `handlers` in `machine.js` eingetragen.
-- Die Restzeit wird später aus **Ankerwert und Ankerzeit** abgeleitet und nie aufsummiert. Ein Countdown per `setInterval` ist verboten.
-- Das Verhalten je Blockart (Spielblock bzw. Uhrzeitblock) kommt in Strategie-Objekte. Abfragen auf den Blocktyp sollen nicht im Code verstreut sein.
+- Unbekannte Ereignisse und Ereignisse ohne Zeitstempel werfen einen Fehler. Nicht ausführbare Aktionen (z. B. Start bei laufendem Timer) ändern nichts. Die Oberfläche fragt die Verfügbarkeit vorher über `queries.js` ab und zeigt sonst einen optischen Hinweis.
+- Neue Ereignisse: Typ in `events.js`, Handler in `machine.js`, Logik in `tournament.js` bzw. `gameTimer.js`.
+- Vor jedem Ereignis schreibt `passTime` die Zeit fort: Takt-Lücken (Stillstand pausiert rückdatiert), Erreichen von 00:00 und Ablauf der Rückgängig-Frist.
+- Die Restzeit wird aus **Ankerwert und Ankerzeit** abgeleitet (`remainingAt(timer, mono)`) und nie aufsummiert. Ein Countdown per `setInterval` ist verboten.
+- **Rückgängig:** `state.undo` hält den Turnierstand vor dem Blockwechsel. Weil der Stand die Anker der Spieluhr enthält, läuft ein damals laufender Timer nach dem Rückgängig automatisch korrekt weiter. Jede Änderung am Turnier außer Takt und Rückgängig beendet die Frist. Ein abgelehnter Blockwechsel setzt keine neue Frist.
+- **Durchläufe:** Ein nie gestarteter Spieldurchlauf (`everStarted: false`) wird beim Verlassen verworfen, das gilt auch für einen „Weitermachen“-Durchlauf ohne „Weiter“. Der Status in der Blockliste wird immer aus dem letzten Durchlauf abgeleitet.
+- Das Verhalten je Blockart steckt in den Strategie-Objekten von `blockKinds.js`. Keine `if (block.type === …)` außerhalb davon.
 - Die Oberfläche liest den Zustand nur über `queries.js` (Gesetz von Demeter).
 
 **Effekte (11.5 Nr. 5), `web/runtime/effects.js`:**
@@ -89,7 +107,17 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Jede Blockaktivierung erzeugt einen **Durchlauf**. Er wird beim Verlassen festgeschrieben und ist danach unveränderlich. Ein nie gestarteter Spieldurchlauf wird verworfen. Rückgängig ist nur einstufig, gilt 10 Sekunden und wird nicht gespeichert (4.1, 4.7).
 - Takt-Lücken (`web/core/ticks.js`, 11.5 Nr. 8) zählen nie als normaler Zeitablauf: `stall` bedeutet mehr als 2 s monotone Zeit zwischen zwei Takten (Standby oder Hintergrund), `wallJump` bedeutet, dass reale und monotone Zeit um mehr als 2 s auseinanderlaufen (Systemuhr verstellt).
 - Jede fachliche Regel des Kerns braucht automatisierte Tests mit simulierter Zeit (`createManualClock` oder direkt erzeugte Ereignisse) (11.4). Die Liste der zu testenden Regeln steht dort.
-- Feste Tasten: Leertaste, `S`, `↑`/`↓`, `Shift`+`↑`/`↓`. Sie lösen immer ihre feste Funktion aus, auch wenn ein Zeitfeld den Fokus hat. Unaufgeforderte Meldungen erscheinen nie modal, sondern als Banner (`ui.showBanner`, 10.1).
+- Feste Tasten (`ui/keyboard.js`): Leertaste, `S`, `↑`/`↓`, `Shift`+`↑`/`↓`.
+  - Sie lösen immer ihre feste Funktion aus, auch wenn ein Zeitfeld (`data-timefield`) oder eine Auswahlliste den Fokus hat.
+  - Inaktiv sind sie nur in Freitextfeldern.
+  - In offenen Dialogen werden sie verschluckt. Die Leertaste löst dort auch keine Dialog-Schaltfläche aus, weil der Zeitnehmer sie aus Gewohnheit beim Pfiff drückt.
+  - Schaltflächen geben den Fokus nach dem Klick ab (`button()` in `dom.js`).
+- Unaufgeforderte Meldungen erscheinen nie modal, sondern als Banner (`showBanner`). Bei nicht verfügbaren Funktionen gibt es einen optischen Hinweis (`showHint`, 10.1).
+- Auslegungen der Spezifikation in Phase 1, die in den Tests festgehalten sind:
+  - Die Spieldauer ist sekundengenau einstellbar (MM:SS, 1:00–180:00), der Stepper ändert in Schritten von ±1 min.
+  - Zeitfelder lesen `MM:SS`. Bei reinen Ziffern gelten bis zu zwei als Minuten („20“ = 20:00), bei mehr Ziffern die letzten zwei als Sekunden („1730“ = 17:30).
+  - Relative Korrekturen sind nach oben bei 180:00 begrenzt.
+  - Nur „für alle folgenden“ anzuhaken ohne geänderten Wert setzt eine korrigierte Restzeit nicht zurück.
 
 ## Konventionen
 
@@ -104,4 +132,5 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 
 - MIT-Lizenz und **vereinsneutral**: keine Vereinsnamen, -logos oder -farben in Code, Beispielplänen oder Spezifikation.
 - `ASSETS/` enthält nur lokales Entwicklungsmaterial, darunter urheberrechtlich geschützte Musik, ein Vereinslogo und Fremd-Sounds. Der Ordner steht in `.gitignore`, gehört **nie ins Repository und nie in einen Build** und wird von Code nie referenziert.
+- Die Regel in `.gitignore` lautet bewusst `/ASSETS/` (nur Hauptverzeichnis). Git ignoriert unter Windows Groß- und Kleinschreibung; ein `ASSETS/` ohne Schrägstrich würde auch `web/assets/` (Beispielplan, App-Symbol) ausschließen.
 - Versionierung nach SemVer (aktuell `0.1.0` in `package.json`), mit einem Eintrag in `CHANGELOG.md` je Ausgabe.

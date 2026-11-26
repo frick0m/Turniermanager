@@ -10,9 +10,14 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Phase 0 (Grundlagen) ist abgeschlossen. Nächster Schritt: **Phase 1 – Spieltimer und Blocksteuerung** (Spezifikation 13).
+Phase 0 (Grundlagen) und Phase 1 (Spieltimer und Blocksteuerung) sind abgeschlossen. Nächster Schritt: **Phase 2 – Zeitplan, Turnierablauf und Planeditor** (Spezifikation 13).
 
-Die App startet, zeigt aber noch keine Turnierfunktionen, sondern nur Kopfzeile, Uhrzeit und den Status des Takts.
+Mit der App lässt sich der mitgelieferte Beispielplan laden und ein Turnier durchspielen: Spiele starten, pausieren, korrigieren, synchronisieren, Blöcke wechseln, springen, neu starten und rückgängig machen.
+
+Noch nicht enthalten:
+- Countdown in Pausen- und Penaltyblöcken, Zeitplanabweichung, Einstieg nach Uhrzeit, Planeditor (Phase 2)
+- Reihenwechsel-Buzzer und Endsignal (Phase 3)
+- Speichern: Nach dem Schließen ist der Turnierstand weg (Phase 4)
 
 ---
 
@@ -21,7 +26,7 @@ Die App startet, zeigt aber noch keine Turnierfunktionen, sondern nur Kopfzeile,
 | Phase | Inhalt | Stand |
 |-------|--------|-------|
 | 0 – Grundlagen | Electron exakt festgelegt, Ordnerstruktur, ES-Module, `app://`, Sandbox, Einzelinstanz; Plattformschnittstelle mit Speicher-Implementierung und Vertragstest; Kern-Gerüst (Zustandsautomat, Effekte), Teststruktur mit `node:test` | erledigt |
-| 1 – Spieltimer und Blocksteuerung | Plan laden, Spielblöcke, Start/Pause/Weiter, Korrektur, Sync, Nächster Block, Durchläufe, Springen, Block neu starten, Rückgängig | offen |
+| 1 – Spieltimer und Blocksteuerung | Plan laden, Spielblöcke, Start/Pause/Weiter, Korrektur, Sync, Nächster Block, Durchläufe, Springen, Block neu starten, Rückgängig | erledigt |
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | offen |
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | offen |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | offen |
@@ -54,7 +59,7 @@ npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # portable Windows-EXE (ab Phase 5 relevant)
 ```
 
-Stand Phase 0: `npm test` → 80 Tests bestanden; `npm run test:smoke` → 13 Prüfungen bestanden.
+Stand Phase 1: `npm test` → 179 Tests bestanden; `npm run test:smoke` → 36 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche).
 
 ---
 
@@ -66,6 +71,7 @@ Stand Phase 0: `npm test` → 80 Tests bestanden; `npm run test:smoke` → 13 Pr
 │  ├─ runtime/           # Store, Effekt-Schicht, Zeitquelle, Prüftakt
 │  ├─ platform/          # Plattformschnittstelle: Vertrag, memory, electron
 │  ├─ ui/                # Oberfläche (HTML/CSS/JS, ohne Fachlogik)
+│  ├─ assets/plans/      # mitgelieferter Beispielplan
 │  ├─ index.html
 │  └─ main.js            # Einstiegspunkt, wählt die Plattform-Implementierung
 ├─ electron/             # Hauptprozess, app://-Protokoll, IPC, preload.cjs
@@ -76,6 +82,17 @@ Stand Phase 0: `npm test` → 80 Tests bestanden; `npm run test:smoke` → 13 Pr
 ```
 
 ---
+
+## Bedienung (Stand Phase 1)
+
+| Taste | Funktion |
+|---|---|
+| Leertaste | Start / Pause / Weiter |
+| `S` | Sync auf den nächsten 10-Sekunden-Wert (nur bei laufendem Spiel) |
+| ↑ / ↓ | Restzeit +1 s / −1 s |
+| Shift + ↑ / ↓ | Restzeit +10 s / −10 s |
+
+Die Tasten wirken immer, auch wenn ein Zeitfeld ausgewählt ist. In Dialogen sind sie gesperrt; Dialoge werden mit Enter (gewählte Schaltfläche), Escape (Abbrechen) oder per Tippen bedient.
 
 ## Hinweise
 

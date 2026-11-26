@@ -3,7 +3,42 @@
 // performance.now()) und realer Uhrzeit (`wall`, ms seit Epoche aus Date.now()).
 
 export const EventType = Object.freeze({
+  /** Prüftakt (ca. 50 ms). */
   TICK: 'tick',
+
+  /** Plan laden und Turnier beginnen. payload: { planId, plan } (Plan muss fehlerfrei sein) */
+  TOURNAMENT_LOAD: 'tournament/load',
+  /** Turnier beenden. */
+  TOURNAMENT_END: 'tournament/end',
+
+  /** Spieltimer starten (Pfiff). */
+  GAME_START: 'game/start',
+  /** Spieltimer anhalten. */
+  GAME_PAUSE: 'game/pause',
+  /** Spieltimer fortsetzen. */
+  GAME_RESUME: 'game/resume',
+  /** payload: { durationMs, applyToFollowing } */
+  GAME_SET_DURATION: 'game/setDuration',
+  /** payload: { intervalSeconds (null = aus), applyToFollowing } */
+  GAME_SET_INTERVAL: 'game/setInterval',
+  /** payload: { field: 'duration' | 'interval' } */
+  DEFAULT_CLEAR: 'default/clear',
+
+  /** payload: { deltaMs } */
+  REMAINING_ADJUST: 'remaining/adjust',
+  /** payload: { remainingMs } – gilt ab diesem Zeitpunkt */
+  REMAINING_SET: 'remaining/set',
+  /** Sync im 10-Sekunden-Raster. */
+  SYNC: 'remaining/sync',
+
+  /** payload: { mode?: 'restart' | 'continue' } */
+  BLOCK_NEXT: 'block/next',
+  /** payload: { index, mode?: 'restart' | 'continue' } */
+  BLOCK_JUMP: 'block/jump',
+  /** Aktiven Spielblock neu starten. */
+  BLOCK_RESTART: 'block/restart',
+  /** Letzten Blockwechsel rückgängig machen. */
+  UNDO: 'undo',
 });
 
 /**

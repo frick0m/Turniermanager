@@ -9,6 +9,7 @@ import { createInitialState } from './core/state.js';
 import { levelTargets } from './core/queries.js';
 import { systemClock } from './runtime/clock.js';
 import { createEffectRunner } from './runtime/effects.js';
+import { ensureSamplePlans } from './runtime/samplePlans.js';
 import { createStore } from './runtime/store.js';
 import { createTicker } from './runtime/ticker.js';
 import { mountApp } from './ui/app.js';
@@ -19,8 +20,16 @@ function selectPlatform() {
   return createMemoryPlatform();
 }
 
+function logError(source, error) {
+  const message = error instanceof Error ? error.message : String(error);
+  platform.system.logError({ source, message, stack: error?.stack }).catch(() => {});
+  return message;
+}
+
 const platform = assertImplementsContract(selectPlatform());
-const ui = mountApp(document.getElementById('app'), { platform });
+
+// Die Oberfläche entsteht nach dem Store; bis dahin landen Meldungen in der Konsole.
+let showBanner = (message) => console.error(message);
 
 const effects = createEffectRunner({
   handlers: {},
@@ -30,10 +39,8 @@ const effects = createEffectRunner({
     musicAllowed: () => {},
   },
   onError: ({ source, name, error }) => {
-    const message = error instanceof Error ? error.message : String(error);
-    ui.showBanner(`Fehler bei „${name}“: ${message}`);
-    platform.system.logError({ source: `effect:${source}:${name}`, message, stack: error?.stack })
-      .catch(() => {});
+    const message = logError(`effect:${source}:${name}`, error);
+    showBanner(`Fehler bei „${name}“: ${message}`);
   },
 });
 
@@ -45,15 +52,17 @@ const store = createStore({
   levelTargets,
 });
 
-ui.connect(store);
+const ui = mountApp(document.getElementById('app'), { platform, store, clock: systemClock });
+showBanner = ui.showBanner;
+
+window.addEventListener('error', (event) => logError('ui', event.error ?? event.message));
+window.addEventListener('unhandledrejection', (event) => logError('ui', event.reason));
+
 createTicker(store).start();
 
-window.addEventListener('error', (event) => {
-  platform.system.logError({ source: 'ui', message: event.message, stack: event.error?.stack }).catch(() => {});
-});
-window.addEventListener('unhandledrejection', (event) => {
-  const reason = event.reason;
-  platform.system.logError({
-    source: 'ui', message: reason?.message ?? String(reason), stack: reason?.stack,
-  }).catch(() => {});
-});
+try {
+  await ensureSamplePlans(platform, (url) => fetch(url));
+} catch (error) {
+  showBanner(`Beispielplan konnte nicht bereitgestellt werden: ${logError('samplePlans', error)}`);
+}
+await ui.start();

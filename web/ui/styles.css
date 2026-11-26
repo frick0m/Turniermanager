@@ -1,13 +1,29 @@
-/* Grundstil – dunkel, gut lesbar aus Entfernung (Spezifikation 10). */
+/* Oberfläche – dunkel, aus Entfernung lesbar, touch-tauglich (Spezifikation 10).
+   Mindestgrößen: Hauptzeit ≥ 20 % der Fensterhöhe, große Taste ≥ 25 % der
+   Fensterbreite und ≥ 120 px hoch, übrige Bedienelemente ≥ 64 × 64 px. */
 
 :root {
   --bg: #111418;
   --surface: #1b2027;
+  --surface-2: #252c35;
+  --border: #39424e;
   --text: #f2f4f7;
   --muted: #9aa4b2;
+  --accent: #3d8bfd;
+  --start: #1f9d55;
+  --pause: #d97706;
+  --resume: #2563eb;
+  --danger: #c0392b;
+  --finished: #8b5cf6;
+  --pause-block: #0e7490;
+  --penalty-block: #9d174d;
   --warn-bg: #5c3b00;
   --warn-text: #ffe2a8;
+  --hint-bg: #f2f4f7;
+  --hint-text: #111418;
+  --touch: 64px;
   font-family: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font-size: 18px;
   color-scheme: dark;
 }
 
@@ -15,68 +31,259 @@
 
 html, body {
   margin: 0;
-  height: 100%;
+  min-height: 100%;
   background: var(--bg);
   color: var(--text);
 }
 
-#app {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  min-height: 100%;
+button, input, select { font: inherit; color: inherit; }
+
+button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  cursor: pointer;
+  touch-action: manipulation;
 }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: 0.4; cursor: default; }
+button.danger { border-color: var(--danger); }
+
+[hidden] { display: none !important; }
+
+/* ------------------------------------------------------------ Kopfzeile */
 
 .app-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 1rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.5rem 1.25rem;
   background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
+.app-title { margin: 0; font-size: 1.4rem; }
+.tournament-name { font-size: 1.2rem; color: var(--muted); }
+.spacer { flex: 1; }
+.wall-clock { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.app-info { color: var(--muted); font-size: 0.8rem; }
+.header-button { font-size: 0.95rem; }
 
-.app-title { margin: 0; font-size: 1.5rem; }
-.app-info { color: var(--muted); }
+/* ------------------------------------------------- Banner und Hinweise */
 
-.banners { display: grid; gap: 0.25rem; }
-
+.banners { display: grid; gap: 2px; }
 .banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0 0 0 1.25rem;
   background: var(--warn-bg);
   color: var(--warn-text);
-  font-size: 1.1rem;
+}
+.banner-close { border: 0; background: transparent; font-size: 1.8rem; }
+
+.hint {
+  position: fixed;
+  top: 5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: 90vw;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  background: var(--hint-bg);
+  color: var(--hint-text);
+  font-size: 1.3rem;
+  font-weight: 600;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.hint.visible { opacity: 1; animation: hint-pulse 0.4s; }
+@keyframes hint-pulse {
+  0% { transform: translateX(-50%) scale(0.95); }
+  50% { transform: translateX(-50%) scale(1.05); }
+  100% { transform: translateX(-50%) scale(1); }
 }
 
-.banner-close {
-  min-width: 64px;
-  min-height: 64px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-size: 2rem;
-  cursor: pointer;
-}
+/* -------------------------------------------------------- Planauswahl */
 
-.app-main {
-  display: grid;
-  place-content: center;
-  text-align: center;
-  gap: 1rem;
-}
-
-.wall-clock {
-  font-size: 20vh;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.phase-hint { color: var(--muted); }
-
-.app-footer {
-  padding: 0.5rem 1.25rem;
-  color: var(--muted);
+.panel {
   background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
 }
+.panel-title { margin: 0 0 0.75rem; font-size: 1.1rem; color: var(--muted); font-weight: 600; }
+
+.plan-picker { margin: 1rem 1.25rem; }
+.plan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.plan-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+.plan-text { display: grid; }
+.plan-name { font-size: 1.2rem; font-weight: 600; }
+.plan-meta { color: var(--muted); }
+.plan-entry.invalid .plan-meta { color: var(--warn-text); }
+.load-button { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+/* ------------------------------------------------------- Turnieransicht */
+
+.tournament-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+@media (orientation: portrait) {
+  .tournament-view { grid-template-columns: 1fr; }
+}
+
+.main-view { display: grid; gap: 0.75rem; align-content: start; }
+
+.block-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.type-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.main-view[data-block-type="pause"] .type-badge { background: var(--pause-block); }
+.main-view[data-block-type="penalty"] .type-badge { background: var(--penalty-block); }
+.block-name { margin: 0; font-size: 2.4rem; }
+.status-label { font-size: 1.4rem; font-weight: 600; color: var(--muted); }
+.main-view[data-status="running"] .status-label { color: var(--start); }
+.main-view[data-status="paused"] .status-label { color: var(--pause); }
+.main-view[data-status="finished"] .status-label { color: var(--finished); }
+
+.main-time {
+  font-size: 24vh;
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.main-view[data-status="stopped"] .main-time { color: var(--muted); }
+.main-view[data-status="paused"] .main-time { color: var(--pause); }
+.main-view[data-status="finished"] .main-time { color: var(--finished); }
+.main-view[data-block-type="pause"] .main-time,
+.main-view[data-block-type="penalty"] .main-time { color: var(--muted); }
+
+.game-info { font-size: 1.3rem; color: var(--muted); }
+.defaults-line {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+  font-weight: 600;
+}
+.small-button { font-size: 0.9rem; }
+.deviation-hint {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+.clock-block-info { margin: 0; font-size: 1.4rem; color: var(--muted); }
+
+.primary-row { display: flex; gap: 1rem; align-items: stretch; }
+.primary-button {
+  flex: 1;
+  min-width: 25vw;
+  min-height: max(120px, 16vh);
+  font-size: 2.6rem;
+  font-weight: 700;
+  border: 0;
+  background: var(--start);
+}
+.primary-button[data-action="pause"] { background: var(--pause); }
+.primary-button[data-action="resume"] { background: var(--resume); }
+.primary-button[data-action="nextBlock"] { background: var(--pause-block); font-size: 2rem; }
+.primary-button[data-action="none"] { background: var(--surface-2); color: var(--muted); }
+.sync-button { min-width: 9rem; font-size: 1.8rem; font-weight: 700; }
+.sync-button.unavailable { opacity: 0.45; }
+
+.correction-panel { display: grid; gap: 0.75rem; }
+.corrections { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.correction-button { flex: 1; font-size: 1.15rem; }
+.absolute-correction, .setting-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.field-label { min-width: 7rem; font-weight: 600; }
+.field-help { color: var(--muted); font-size: 0.9rem; }
+
+.time-field, .interval-select {
+  min-height: var(--touch);
+  width: 8rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.time-field:focus, .interval-select:focus { outline: 2px solid var(--accent); }
+
+.settings-panel { display: grid; gap: 0.75rem; }
+.check { display: flex; align-items: center; gap: 0.5rem; min-height: var(--touch); cursor: pointer; }
+.check input { width: 32px; height: 32px; }
+
+.nav-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.nav-button { font-size: 1.2rem; font-weight: 600; }
+.undo-button { border-color: var(--accent); }
+
+/* ----------------------------------------------------------- Blockliste */
+
+.block-list-panel { align-self: start; }
+.block-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.block-entry {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  grid-template-areas: "time title" "time details" "time status";
+  width: 100%;
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+  column-gap: 0.5rem;
+}
+.block-time { grid-area: time; font-variant-numeric: tabular-nums; color: var(--muted); align-self: center; }
+.block-title { grid-area: title; font-weight: 600; }
+.block-details { grid-area: details; color: var(--muted); font-size: 0.85rem; }
+.block-status { grid-area: status; font-size: 0.85rem; }
+.block-entry[data-status="active"] { border: 2px solid var(--accent); background: #1d3557; }
+.block-entry[data-status="completed"] { opacity: 0.6; }
+.block-entry[data-status="interrupted"] .block-status { color: var(--pause); }
+.block-entry[data-status="skipped"] .block-status { color: var(--warn-text); }
+.block-entry.without-interval .block-details { color: var(--warn-text); }
+
+/* --------------------------------------------------------------- Dialog */
+
+.dialog {
+  max-width: min(40rem, 90vw);
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.dialog-title { margin-top: 0; }
+.dialog-line { font-size: 1.1rem; }
+.dialog-actions { display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; }
+.dialog-button { font-weight: 600; }
+.dialog-button.primary { background: var(--accent); border-color: var(--accent); }
+.dialog-button.danger { background: var(--danger); border-color: var(--danger); }
+.dialog-button:focus-visible, .dialog-button:focus { outline: 3px solid var(--text); outline-offset: 2px; }
