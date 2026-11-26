@@ -96,20 +96,22 @@ export function createMainView(actions) {
   });
   let renderedIntervalOptions = '';
 
+  // „für alle folgenden Spiele übernehmen“ (4.4, 4.12) gilt je Wert und nur für
+  // Änderungen, solange es angehakt ist. Anhaken übernimmt den aktuellen Wert als
+  // Vorgabe; Abhaken hebt eine Vorgabe nicht auf (dafür „Vorgabe aufheben“).
+  // Bei jedem neuen Spiel ist es zunächst aus, damit eine einmalige Abweichung
+  // nicht versehentlich für alle Spiele gilt.
   durationAll.addEventListener('change', () => {
-    const clock = lastClock;
-    if (!clock) return;
-    if (durationAll.checked) actions.setDuration(formatDuration(clock.durationMs), true);
-    else actions.clearDefault('duration');
+    if (durationAll.checked && lastClock) actions.setDuration(formatDuration(lastClock.durationMs), true);
     durationAll.blur();
   });
   intervalAll.addEventListener('change', () => {
-    const clock = lastClock;
-    if (!clock) return;
-    if (intervalAll.checked) actions.setInterval(clock.intervalSeconds, true);
-    else actions.clearDefault('interval');
+    if (intervalAll.checked && lastClock) actions.setInterval(lastClock.intervalSeconds, true);
     intervalAll.blur();
   });
+  const durationAllLabel = el('span', { text: 'für alle folgenden Spiele übernehmen' });
+  const intervalAllLabel = el('span', { text: 'für alle folgenden Spiele übernehmen' });
+  let settingsRunId = null;
 
   const settingsPanel = el('section', { class: 'panel settings-panel', dataset: { testid: 'settings' } }, [
     el('div', { class: 'setting-row' }, [
@@ -117,12 +119,12 @@ export function createMainView(actions) {
       button('−1 min', () => actions.stepDuration(-MINUTE_MS, durationAll.checked), { class: 'step-button', testid: 'duration-minus' }),
       durationField,
       button('+1 min', () => actions.stepDuration(MINUTE_MS, durationAll.checked), { class: 'step-button', testid: 'duration-plus' }),
-      el('label', { class: 'check' }, [durationAll, el('span', { text: 'für alle folgenden Spiele' })]),
+      el('label', { class: 'check' }, [durationAll, durationAllLabel]),
     ]),
     el('div', { class: 'setting-row' }, [
       el('span', { class: 'field-label', text: 'Reihenzeit' }),
       intervalSelect,
-      el('label', { class: 'check' }, [intervalAll, el('span', { text: 'für alle folgenden Spiele' })]),
+      el('label', { class: 'check' }, [intervalAll, intervalAllLabel]),
     ]),
   ]);
 
@@ -158,7 +160,15 @@ export function createMainView(actions) {
 
   let lastClock = null;
 
-  function renderSettings(clock, defaults) {
+  function renderSettings(state, clock) {
+    const runId = q.activeRunId(state);
+    if (runId !== settingsRunId) {
+      settingsRunId = runId;
+      durationAll.checked = false;
+      intervalAll.checked = false;
+    }
+    setText(durationAllLabel, `für alle folgenden Spiele übernehmen (${formatDuration(clock.durationMs)})`);
+    setText(intervalAllLabel, `für alle folgenden Spiele übernehmen (${formatInterval(clock.intervalSeconds)})`);
     setFieldValue(durationField, '');
     durationField.placeholder = formatDuration(clock.durationMs);
 
@@ -172,11 +182,6 @@ export function createMainView(actions) {
       renderedIntervalOptions = signature;
     }
     setFieldValue(intervalSelect, clock.intervalSeconds === null ? 'off' : String(clock.intervalSeconds));
-
-    const durationDefaultActive = defaults.durationMs !== null && defaults.durationMs === clock.durationMs;
-    const intervalDefaultActive = defaults.hasInterval && defaults.intervalSeconds === clock.intervalSeconds;
-    if (durationAll.checked !== durationDefaultActive) durationAll.checked = durationDefaultActive;
-    if (intervalAll.checked !== intervalDefaultActive) intervalAll.checked = intervalDefaultActive;
   }
 
   function renderSchedule(state, now) {
@@ -249,7 +254,7 @@ export function createMainView(actions) {
     if (defaults.durationMs !== null) parts.push(formatMinutes(defaults.durationMs));
     if (defaults.hasInterval) parts.push(`Reihenzeit ${formatInterval(defaults.intervalSeconds)}`);
     setHidden(defaultsPanel, parts.length === 0);
-    setText(defaultsText, `Vorgabe für alle folgenden Spiele: ${parts.join(' / ')}`);
+    setText(defaultsText, `Ab jetzt alle Spiele: ${parts.join(' · ')}`);
 
     // Große Taste
     const primaryInfo = q.primaryButton(state, mono);
@@ -268,7 +273,7 @@ export function createMainView(actions) {
     setHidden(correctionPanel, !clock);
 
     setHidden(settingsPanel, !clock?.settingsEditable);
-    if (clock?.settingsEditable) renderSettings(clock, defaults);
+    if (clock?.settingsEditable) renderSettings(state, clock);
 
     // Blockwechsel
     setDisabled(nextButton, !q.nextBlockRequirement(state, mono).available);

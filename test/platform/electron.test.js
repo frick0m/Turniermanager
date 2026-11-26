@@ -5,7 +5,7 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createElectronPlatform } from '../../web/platform/electron.js';
+import { createElectronPlatform, watchAudioOutputs } from '../../web/platform/electron.js';
 import { createMemoryPlatform } from '../../web/platform/memory.js';
 import { PlatformError } from '../../web/platform/contract.js';
 import { defineContractTests } from './contract.js';
@@ -66,4 +66,33 @@ it('electron: ohne mediaDevices gibt es keine Gerätewechsel-Meldung, aber keine
   const unsubscribe = platform.system.onAudioOutputChange(() => {});
   assert.equal(typeof unsubscribe, 'function');
   unsubscribe();
+});
+
+it('electron: Gerätewechsel nur bei Änderungen der Audio-Ausgänge (auch Standard-Ausgang), nicht bei Mikrofonen', async () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  let devices = [
+    { kind: 'audiooutput', deviceId: 'default', groupId: 'g1', label: 'Standard – Lautsprecher' },
+    { kind: 'audiooutput', deviceId: 'a', groupId: 'g1', label: 'Lautsprecher' },
+    { kind: 'audioinput', deviceId: 'm', groupId: 'g3', label: 'Mikrofon' },
+  ];
+  const mediaDevices = new EventTarget();
+  mediaDevices.enumerateDevices = async () => devices;
+  let count = 0;
+  watchAudioOutputs(mediaDevices, () => { count += 1; });
+  await settle();
+
+  devices = [...devices, { kind: 'audioinput', deviceId: 'm2', groupId: 'g4', label: 'Headset-Mikrofon' }];
+  mediaDevices.dispatchEvent(new Event('devicechange'));
+  await settle();
+  assert.equal(count, 0, 'neues Mikrofon ist kein Ausgabewechsel');
+
+  devices = devices.filter((d) => d.deviceId !== 'a');
+  mediaDevices.dispatchEvent(new Event('devicechange'));
+  await settle();
+  assert.equal(count, 1, 'Ausgang entfernt (Kabel gezogen)');
+
+  devices = devices.map((d) => (d.deviceId === 'default' ? { ...d, groupId: 'g2', label: 'Standard – Kopfhörer' } : d));
+  mediaDevices.dispatchEvent(new Event('devicechange'));
+  await settle();
+  assert.equal(count, 2, 'anderer Standard-Ausgang');
 });

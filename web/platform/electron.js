@@ -19,6 +19,38 @@ async function unwrap(promise) {
 }
 
 /**
+ * Meldet nur Änderungen an den Audio-Ausgängen (5.8): `devicechange` kommt auch
+ * bei Mikrofonen und Kameras. Verglichen wird die Liste der Ausgänge
+ * einschließlich des Standard-Ausgangs (Gruppe des Eintrags `default`).
+ */
+export function watchAudioOutputs(mediaDevices, callback) {
+  const signature = async () => {
+    if (typeof mediaDevices.enumerateDevices !== 'function') return null;
+    const outputs = (await mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audiooutput');
+    const standard = outputs.find((device) => device.deviceId === 'default');
+    return JSON.stringify({
+      ids: outputs.map((device) => device.deviceId).sort(),
+      standard: standard ? `${standard.groupId}|${standard.label}` : null,
+    });
+  };
+  let known = signature().catch(() => null);
+  let active = true;
+  const listener = () => {
+    const previous = known;
+    known = signature().catch(() => null);
+    Promise.all([previous, known]).then(([before, after]) => {
+      // Ohne Geräteliste (z. B. keine Berechtigung) lieber warnen als schweigen.
+      if (active && (before === null || after === null || before !== after)) callback();
+    });
+  };
+  mediaDevices.addEventListener('devicechange', listener);
+  return () => {
+    active = false;
+    mediaDevices.removeEventListener('devicechange', listener);
+  };
+}
+
+/**
  * @param {object} bridge die von preload.cjs bereitgestellte Brücke
  * @param {object} [options] für Tests austauschbar
  * @param {MediaDevices} [options.mediaDevices]
@@ -55,9 +87,7 @@ export function createElectronPlatform(bridge, {
       },
       onAudioOutputChange(callback) {
         if (!mediaDevices?.addEventListener) return () => {};
-        const listener = () => callback();
-        mediaDevices.addEventListener('devicechange', listener);
-        return () => mediaDevices.removeEventListener('devicechange', listener);
+        return watchAudioOutputs(mediaDevices, callback);
       },
     },
   };

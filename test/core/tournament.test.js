@@ -169,7 +169,7 @@ describe('Zeitkorrektur und Sync (5.2, 5.3)', () => {
 
   it('Sync nur bei laufendem Spiel, sonst Hinweis', () => {
     const d = atGame1();
-    assert.match(q.syncAvailability(d.state, d.mono).hint, /erst „Weiter“/);
+    assert.match(q.syncAvailability(d.state, d.mono).hint, /erst „Start“/);
     d.dispatch(E.SYNC);
     assert.equal(clock(d).remainingMs, 24 * MIN);
 
@@ -178,6 +178,13 @@ describe('Zeitkorrektur und Sync (5.2, 5.3)', () => {
     d.dispatch(E.SYNC);
     assert.equal(clock(d).remainingMs, 23 * MIN + 50 * SEC);
     assert.equal(clock(d).status, TimerStatus.RUNNING);
+  });
+
+  it('Sync-Hinweis nennt die passende Aktion (5.3, 10.1)', () => {
+    const d = atGame1().dispatch(E.GAME_START).dispatch(E.GAME_PAUSE);
+    assert.match(q.syncAvailability(d.state, d.mono).hint, /erst „Weiter“/);
+    d.dispatch(E.REMAINING_SET, { remainingMs: 0 });
+    assert.match(q.syncAvailability(d.state, d.mono).hint, /abgelaufen/);
   });
 
   it('Sync auf 00:00 → finished', () => {

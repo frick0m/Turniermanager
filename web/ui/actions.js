@@ -224,6 +224,8 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
         return false;
       }
       store.dispatch(E.CLOCK_BLOCK_SET_END, { targetMs });
+      // Neu entstandene zeitliche Konflikte (z. B. Überschneidung) melden (3.2, 8.3).
+      for (const warning of preview.warnings) showBanner(warning.message);
       return true;
     },
 
@@ -281,7 +283,6 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
           { label: 'Korrekturen speichern', value: 'save' },
           { label: 'Verwerfen', value: 'discard', variant: 'danger' },
         ],
-        focusValue: 'save',
       });
       if (choice === 'save') {
         try {
@@ -359,19 +360,24 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
       } catch {
         showBanner(`Plandatei „${planId}“ nicht gefunden – die Turnierkopie wird verwendet.`);
       }
-      const useCopy = choice === 'copy' || !file;
-      if (!useCopy && validatePlan(file).errors.length > 0) {
+      const source = q.resetSource(state(), file, choice === 'copy');
+      // Die Kopie wird wie im laufenden Turnier geprüft (zeitliche Konflikte sind Warnungen, 8.3).
+      const { errors } = validatePlan(source.plan, { running: source.fromCopy });
+      if (errors.length > 0) {
         await messageDialog({
-          title: 'Plandatei fehlerhaft',
-          lines: ['Die gespeicherte Plandatei kann nicht geladen werden.', ...validatePlan(file).errors.slice(0, 5).map((e) => e.message)],
+          title: source.fromCopy ? 'Turnierkopie fehlerhaft' : 'Plandatei fehlerhaft',
+          lines: ['Damit kann nicht neu begonnen werden:', ...errors.slice(0, 5).map((e) => e.message)],
         });
         return;
       }
-      const toLoad = await actions.checkPlanDate(useCopy ? q.tournamentPlan(state()) : file);
+      const toLoad = await actions.checkPlanDate(source.plan);
       if (!toLoad) return;
-      store.dispatch(E.TOURNAMENT_LOAD, {
-        planId, plan: toLoad, reference: file, dateCorrected: useCopy && q.dateCorrected(state()),
-      });
+      try {
+        store.dispatch(E.TOURNAMENT_LOAD, { planId, ...source, plan: toLoad });
+      } catch (error) {
+        await messageDialog({ title: 'Zurücksetzen nicht möglich', lines: [error.message] });
+        return;
+      }
       actions.reportPlanWarnings();
     },
 
@@ -397,7 +403,7 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
       const current = q.tournamentPlan(state());
       if (!current) return false;
       const timeChanged = planStartTime(current) !== planStartTime(corrected);
-      const askShift = timeChanged && corrected.blocks.some((b) => b.fixedStart);
+      const askShift = q.correctionNeedsShiftQuestion(state(), corrected);
 
       const keep = q.checkCorrection(state(), corrected, { shiftFixedTimes: false });
       const shift = askShift ? q.checkCorrection(state(), corrected, { shiftFixedTimes: true }) : keep;

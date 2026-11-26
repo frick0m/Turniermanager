@@ -55,7 +55,7 @@ export function mountApp(root, { platform, store, clock, signals }) {
   // --- Ansichten
   let view = 'main'; // 'main' | 'editor' | 'settings'
   const flash = createFlash();
-  const settingsView = createSettingsView({ signals, showHint, onClose: () => { view = 'main'; } });
+  const settingsView = createSettingsView({ signals, actions, showHint, onClose: () => { view = 'main'; } });
   let pickerRequested = false;
 
   const mainView = createMainView(actions);
@@ -131,7 +131,27 @@ export function mountApp(root, { platform, store, clock, signals }) {
   );
 
   let wasLoaded = null;
+  let lastRenderError = null;
+
+  /**
+   * Render-Schleife: meldet sich zuerst für das nächste Bild an, damit ein
+   * Fehler die Anzeige nie dauerhaft einfriert. Ein Fehler erscheint einmal als
+   * Banner und im technischen Protokoll (11.5 Nr. 5, Nr. 16).
+   */
   function render() {
+    window.requestAnimationFrame(render);
+    try {
+      renderFrame();
+      lastRenderError = null;
+    } catch (error) {
+      if (lastRenderError === error.message) return;
+      lastRenderError = error.message;
+      showBanner(`Anzeigefehler: ${error.message}`, 'render-error');
+      platform.system.logError({ source: 'ui:render', message: error.message, stack: error.stack }).catch(() => {});
+    }
+  }
+
+  function renderFrame() {
     const state = store.getState();
     const now = clock.now();
     const loaded = q.hasTournament(state);
@@ -159,11 +179,12 @@ export function mountApp(root, { platform, store, clock, signals }) {
 
     if (inEditor) {
       editor.render(state, now);
-    } else if (loaded && !inSettings) {
+    } else if (inSettings) {
+      settingsView.render(state, now);
+    } else if (loaded) {
       mainView.render(state, now);
       blockListView.render(state, now.wall);
     }
-    window.requestAnimationFrame(render);
   }
 
   return {

@@ -227,13 +227,16 @@ export function defineContractTests(name, createSubject) {
         assert.deepEqual(received, [LifecycleEvent.SUSPEND, LifecycleEvent.RESUME]);
       });
 
-      it('meldet Wechsel des Audio-Ausgabegeräts bis zur Abmeldung', () => {
+      it('meldet Wechsel des Audio-Ausgabegeräts bis zur Abmeldung', async () => {
         const { platform, controls } = createSubject();
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
         let count = 0;
         const unsubscribe = platform.system.onAudioOutputChange(() => { count += 1; });
         controls.emitAudioOutputChange();
+        await settle();
         unsubscribe();
         controls.emitAudioOutputChange();
+        await settle();
         assert.equal(count, 1);
       });
     });

@@ -2,7 +2,7 @@
 // sind rein und liefern einen neuen Plan. Speichern ist immer möglich, auch
 // mit Fehlern; ein fehlerhafter Plan lässt sich nur nicht laden.
 
-import { kindOf, kindOfType } from './blockKinds.js';
+import { isKnownBlockType, kindOf, kindOfType } from './blockKinds.js';
 import {
   DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, planGameMinutes, planIntervalSeconds,
 } from './blockTypes.js';
@@ -35,9 +35,14 @@ export function nextBlockId(plan) {
   return `b${candidate}`;
 }
 
-/** Welche typabhängigen Felder der Editor für einen Block zeigt: { interval, endSignal }. */
+const NO_FIELDS = Object.freeze({ interval: false, endSignal: false });
+
+/**
+ * Welche typabhängigen Felder der Editor für einen Block zeigt: { interval, endSignal }.
+ * Ein ungültiger Typ (z. B. aus einem Import) zeigt keine Zusatzfelder.
+ */
 export function editorFieldsOf(block) {
-  return kindOf(block).editorFields;
+  return isKnownBlockType(block.type) ? kindOf(block).editorFields : NO_FIELDS;
 }
 
 /** Neuer Block eines Typs; Spielblöcke werden fortlaufend benannt („Spiel 3“) und erhalten die Standardwerte. */
@@ -102,7 +107,7 @@ export function updatePlanInfo(plan, changes) {
   return { ...plan, ...changes };
 }
 
-const isGameBlock = (block) => kindOf(block).hasGameTimer;
+const isGameBlock = (block) => isKnownBlockType(block.type) && kindOf(block).hasGameTimer;
 
 /** Spielblöcke, deren Werte von den Standardwerten abweichen (für die Rückfrage, 8.2). */
 export function gameBlocksDifferingFromDefaults(plan) {

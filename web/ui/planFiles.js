@@ -35,24 +35,60 @@ export function createPlanFiles({ platform, store, showBanner }) {
     return platform.plans.list();
   }
 
+  async function write(id, plan, { raw = false } = {}) {
+    try {
+      await platform.plans.write(id, raw ? plan : toStorable(plan));
+      return true;
+    } catch (error) {
+      await messageDialog({ title: 'Speichern fehlgeschlagen', lines: [error.message] });
+      return false;
+    }
+  }
+
+  /**
+   * Namenskonflikt (8.1): Gibt es schon einen anderen Plan mit diesem Namen,
+   * fragt die App: Umbenennen (Standard), Überschreiben oder Abbrechen.
+   * @returns {Promise<{ id: string, plan: object } | null>} Ziel-ID und ggf. umbenannter Plan
+   */
+  async function resolveTarget(plan, ownId = null) {
+    const entries = await existing();
+    const conflict = entries.find((e) => e.id !== ownId && e.name.toLowerCase() === String(plan.name).toLowerCase());
+    if (!conflict) return { id: ownId ?? suggestPlanId(plan.name, entries.map((e) => e.id)), plan };
+
+    const lines = [`Es gibt bereits einen Plan „${conflict.name}“.`];
+    if (conflict.id === runningPlanId()) lines.push(runningWarning);
+    const choice = await openDialog({
+      title: 'Plan mit gleichem Namen',
+      lines,
+      actions: [
+        { label: 'Umbenennen', value: 'rename' },
+        { label: 'Überschreiben', value: 'overwrite', variant: 'danger' },
+      ],
+      focusValue: 'rename',
+    });
+    if (choice === 'overwrite') return { id: conflict.id, plan };
+    if (choice === 'rename') {
+      const renamed = { ...plan, name: uniquePlanName(plan.name, entries.map((e) => e.name)) };
+      return { id: ownId ?? suggestPlanId(renamed.name, entries.map((e) => e.id)), plan: renamed };
+    }
+    return null;
+  }
+
   const files = {
     list: existing,
 
     read: (planId) => platform.plans.read(planId),
 
     /**
-     * Speichert einen Plan. Ohne `planId` (neuer Plan) wird eine ID aus dem Namen gebildet.
-     * @returns {Promise<string|null>} ID oder null bei Fehler
+     * Speichert einen Plan aus dem Editor. Ohne `planId` (neuer Plan) wird eine
+     * ID aus dem Namen gebildet; bei gleichem Namen wie ein anderer Plan wird
+     * nachgefragt.
+     * @returns {Promise<{ id: string, plan: object } | null>}
      */
     async save(planId, plan) {
-      try {
-        const id = planId ?? suggestPlanId(plan.name, (await existing()).map((e) => e.id));
-        await platform.plans.write(id, toStorable(plan));
-        return id;
-      } catch (error) {
-        await messageDialog({ title: 'Speichern fehlgeschlagen', lines: [error.message] });
-        return null;
-      }
+      const target = await resolveTarget(plan, planId);
+      if (!target) return null;
+      return (await write(target.id, target.plan)) ? target : null;
     },
 
     /** „Unter neuem Namen speichern“ (8.2). @returns {Promise<{ id, plan }|null>} */
@@ -64,11 +100,7 @@ export function createPlanFiles({ platform, store, showBanner }) {
         confirmLabel: 'Speichern',
       });
       if (name === null || name.trim() === '') return null;
-      const entries = await existing();
-      const renamed = { ...plan, name: name.trim() };
-      const id = suggestPlanId(renamed.name, entries.map((e) => e.id));
-      const saved = await files.save(id, renamed);
-      return saved ? { id: saved, plan: renamed } : null;
+      return files.save(null, { ...plan, name: name.trim() });
     },
 
     /** Löschen mit Bestätigung; beim Plan des laufenden Turniers nur nach Warnung (8.3). */
@@ -88,8 +120,8 @@ export function createPlanFiles({ platform, store, showBanner }) {
 
     /**
      * Import (8.1): Nur nicht als Plan lesbare Dateien werden abgelehnt; Pläne
-     * mit Validierungsfehlern werden importiert und in der Liste gekennzeichnet.
-     * Bei gleichem Namen: Umbenennen (Standard), Überschreiben, Abbrechen.
+     * mit Validierungsfehlern werden unverändert importiert und in der Liste
+     * gekennzeichnet. Bei gleichem Namen: Umbenennen (Standard), Überschreiben, Abbrechen.
      * @returns {Promise<string|null>} ID des importierten Plans
      */
     async importPlan() {
@@ -116,30 +148,11 @@ export function createPlanFiles({ platform, store, showBanner }) {
         return null;
       }
       if (typeof plan.name !== 'string' || plan.name.trim() === '') {
-        plan.name = picked.fileName.replace(/\.json$/i, '');
+        plan.name = picked.fileName.replace(/.json$/i, '');
       }
-
-      const entries = await existing();
-      const conflict = entries.find((e) => e.name.toLowerCase() === plan.name.toLowerCase());
-      if (!conflict) return files.save(null, plan);
-
-      const lines = [`Es gibt bereits einen Plan „${conflict.name}“.`];
-      if (conflict.id === runningPlanId()) lines.push(runningWarning);
-      const choice = await openDialog({
-        title: 'Plan mit gleichem Namen',
-        lines,
-        actions: [
-          { label: 'Umbenennen', value: 'rename' },
-          { label: 'Überschreiben', value: 'overwrite', variant: 'danger' },
-        ],
-        focusValue: 'rename',
-      });
-      if (choice === 'overwrite') return files.save(conflict.id, plan);
-      if (choice === 'rename') {
-        const renamed = { ...plan, name: uniquePlanName(plan.name, entries.map((e) => e.name)) };
-        return files.save(null, renamed);
-      }
-      return null;
+      const target = await resolveTarget(plan);
+      if (!target) return null;
+      return (await write(target.id, target.plan, { raw: true })) ? target.id : null;
     },
 
     async exportPlan(planId) {

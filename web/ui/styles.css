@@ -459,3 +459,26 @@ button.danger { border-color: var(--danger); }
 .volume-slider { width: min(24rem, 50vw); height: var(--touch); }
 .volume-value { min-width: 4rem; font-variant-numeric: tabular-nums; }
 .settings-warning { margin: 0; color: var(--warning); font-weight: 600; }
+
+/* ---------------------------------------- Korrekturen nach dem Abgleich */
+
+/* Banner liegen über der Ansicht (oben rechts, über der Blockliste) und
+   verschieben die große Taste während des Spiels nicht (10.1). */
+.banners {
+  position: fixed;
+  top: 4.75rem;
+  right: 1rem;
+  z-index: 15;
+  width: min(28rem, calc(100vw - 2rem));
+  gap: 0.4rem;
+}
+.banner {
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* Hauptzeit: Ziffernhöhe ≥ 20 % der Fensterhöhe (10); Ziffern sind ca. 0,72 × Schriftgröße. */
+.main-time { font-size: 30vh; }
+
+.settings-view { padding-bottom: 9rem; }
+.bar-undo { min-height: 80px; font-weight: 600; border-color: var(--accent); }

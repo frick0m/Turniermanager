@@ -158,6 +158,7 @@ export function validatePlan(plan, { running = false } = {}) {
   // Zeitliche Prüfungen: Nur bei strukturell fehlerfreiem Plan sinnvoll.
   const schedule = computeSchedule(plan);
   const last = schedule.blocks.length - 1;
+  let afterMidnightReported = false;
   schedule.blocks.forEach((entry, index) => {
     const block = plan.blocks[index];
     const label = `Block ${index + 1}`;
@@ -167,8 +168,10 @@ export function validatePlan(plan, { running = false } = {}) {
       else error(message, block.id);
     }
     // Turniere gehen nicht über Mitternacht (14) – auch kein einzelner Block.
-    if (index !== last && entry.endMs > schedule.dayEndMs) {
+    // Gemeldet wird nur der erste betroffene Block.
+    if (index !== last && !afterMidnightReported && entry.endMs > schedule.dayEndMs) {
       error(`${label} („${block.name}“) endet nach Mitternacht.`, block.id);
+      afterMidnightReported = true;
     }
     if (index === 0 || !block.fixedStart) return;
     const previousEnd = schedule.blocks[index - 1].endMs;
@@ -178,7 +181,7 @@ export function validatePlan(plan, { running = false } = {}) {
       hints.push({ blockId: block.id, message: `Vor ${label} („${block.name}“) liegt eine Lücke von ${Math.round((entry.startMs - previousEnd) / 60000)} min.` });
     }
   });
-  if (schedule.endMs > schedule.dayEndMs) {
+  if (!afterMidnightReported && schedule.endMs > schedule.dayEndMs) {
     error('Das geplante Turnierende liegt nach Mitternacht.');
   }
 

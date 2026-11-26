@@ -58,7 +58,7 @@ npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # portable Windows-EXE (ab Phase 5 relevant)
 ```
 
-Stand Phase 3: `npm test` → 318 Tests bestanden; `npm run test:smoke` → 62 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche und hörbarer Signaltöne).
+Stand Phase 3: `npm test` → 332 Tests bestanden; `npm run test:smoke` → 69 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche und hörbarer Signaltöne).
 
 ---
 

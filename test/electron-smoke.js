@@ -129,7 +129,32 @@ async function runUiFlow(contents) {
   await u.waitForText('block-name', 'Spiel 1');
   check(await u.text('status-label') === 'Wartet auf Pfiff', 'Spielblock startet nicht automatisch', await u.text('status-label'));
   check(await u.text('main-time') === '24:00', 'Restzeit = Spieldauer 24:00', await u.text('main-time'));
+  const digitShare = await u.js(`(() => {
+    const el = document.querySelector('[data-testid="main-time"]');
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const canvas = document.createElement('canvas').getContext('2d');
+    const style = getComputedStyle(el);
+    canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const m = canvas.measureText('0123456789');
+    return (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / window.innerHeight;
+  })()`);
+  check(digitShare >= 0.2, 'Hauptzeit: Ziffernhöhe mindestens 20 % der Fensterhöhe (10)', digitShare.toFixed(3));
+
   check(await u.visible('undo'), 'Rückgängig nach Blockwechsel angeboten');
+
+  // „für alle folgenden Spiele übernehmen“ (4.4, 4.12): zunächst aus, Wert angezeigt, setzt die Vorgabe.
+  check(!(await u.js("document.querySelector('[data-testid=\"duration-all\"]').checked")), 'Häkchen „für alle folgenden Spiele“ zunächst aus');
+  check(/übernehmen \(24:00\)/.test(await u.js("document.querySelector('[data-testid=\"duration-all\"]').parentElement.textContent")), 'Häkchen zeigt den Wert');
+  await u.click('duration-all');
+  await wait(100);
+  check(/^Ab jetzt alle Spiele: 24 min/.test(await u.text('defaults-text')), 'Anhaken setzt die Vorgabe', await u.text('defaults-text'));
+  await u.click('duration-all');
+  await wait(100);
+  check(await u.visible('defaults-text'), 'Abhaken hebt die Vorgabe nicht auf');
+  await u.click('defaults-clear');
+  await wait(100);
+  check(!(await u.visible('defaults-text')), '„Vorgabe aufheben“ hebt sie auf');
 
   await u.key('Space');
   check(await u.text('status-label') === 'Läuft', 'Leertaste startet den Spieltimer', await u.text('status-label'));
@@ -201,6 +226,7 @@ async function runUiFlow(contents) {
   await u.click('open-settings');
   await wait(150);
   check(await u.visible('settings-view'), 'Einstellungen geöffnet');
+  check(await u.js("document.querySelector('[data-testid=\"settings-view\"] [data-testid=\"control-bar\"]').checkVisibility()"), 'Steuerleiste auch in den Einstellungen');
   check(await u.js("document.querySelector('[data-testid=\"sound-lineChange\"]').value") === 'buzzer-low', 'Standardton Reihenwechsel: Hupe tief');
   check(await u.js("document.querySelector('[data-testid=\"sound-end\"]').value") === 'horn', 'Standardton Endsignal: Zweiklang-Horn');
   await u.click('test-end');
@@ -228,7 +254,7 @@ async function runUiFlow(contents) {
   await wait(150);
   await u.click('dialog-confirm');
   await wait(150);
-  check(await u.dialogOpen() && await u.focusedTestid() === 'dialog-save', 'Speicher-Rückfrage bei nicht gespeicherten Korrekturen');
+  check(await u.dialogOpen() && await u.focusedTestid() === 'dialog-cancel', 'Speicher-Rückfrage, Fokus auf „Abbrechen“ (10.1)');
   await u.click('dialog-save');
   await wait(300);
   check(await u.visible('plan-picker'), 'Turnier beendet, Planauswahl sichtbar');

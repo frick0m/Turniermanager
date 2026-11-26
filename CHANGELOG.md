@@ -32,10 +32,24 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Signaltöne per Klangsynthese (keine Tondateien im Build), im Audiosystem vorausgeplant; vier eingebaute Klänge, eigene Tondatei wählbar (wird ins App-Datenverzeichnis kopiert), Rückfall auf den Standardton.
   - Optisches Doppel („WECHSEL“ gelb, „ENDE“ rot), eigene Signal-Lautstärke, Testton, Warnungen bei gleichem Ton für beide Signale, bei blockiertem Ton und bei Wechsel des Audio-Ausgabegeräts.
 
+### Geändert (Abgleich mit der Spezifikation)
+- „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.
+- Speicher-Rückfrage mit Fokus auf „Abbrechen“; Sync-Hinweis nennt die passende Aktion.
+- Rückgängig auch in der festen Steuerleiste; Steuerleiste auch in den Einstellungen.
+- Banner schweben über der Ansicht; Hauptzeit größer (≥ 20 % der Fensterhöhe).
+- Import speichert unverändert; Namenskonflikt-Rückfrage auch bei „Neuer Plan“ und „Speichern unter“.
+- Warnung zum Ausgabegerät nur bei Änderungen der Audio-Ausgänge; gleicher Ton auch bei zweimal gewählter Datei erkannt.
+- Code nach 11.4 aufgeräumt: `clockBlocks.js`, `correction.js`, `blockTypes.js`; typabhängige Regeln in `blockKinds.js`.
+
 ### Hinzugefügt (vorgezogen aus Phase 4)
 - Technisches Protokoll im App-Datenverzeichnis (`logs/turniermanager.log`, 2 × 512 KB) mit Fehlern, Diagnosen der Signalausgabe und Bedienaktionen, ohne Turnierinhalte.
 
 ### Korrigiert
+- Absturz der Anzeige nach Startzeit-Korrektur mit Mitverschieben fester Uhrzeiten aus dem Turniertag; die Render-Schleife fängt Fehler jetzt ab.
+- „Turnier zurücksetzen – mit den Korrekturen von heute“ scheiterte stumm, wenn die Kopie eine feste Uhrzeit vor dem Start enthielt.
+- Laufzeitvorgabe blieb angezeigt, obwohl ihr Ankerblock per Plankorrektur gelöscht wurde (jetzt nicht mehr löschbar).
+- Pausen-Endsignal nach verlängernder Plankorrektur nicht wieder scharf; Sync auf 00:00 mit gleichzeitigem Nachhol-Buzzer; „übersprungen“ nach verworfenem Besuch; Mitternachtsprüfung nur für das Turnierende.
+- Korrektur nach oben genau auf eine übersprungene Marke öffnet sie wieder (Spezifikation 5.5 ergänzt).
 - Vor dem Anpfiff bzw. pausiert genau auf eine Marke gestellt (z. B. 23:00), blieb diese Marke stumm; sie ertönt jetzt beim Start bzw. Weiter, „Nächster Wechsel“ zeigt „in 0:00“.
 - Nach erneutem Laden oder Zurücksetzen eines Turniers blieben Buzzer und Aufblinken teilweise aus: Die Signal-Kennungen wiederholten sich (Durchläufe begannen jedes Mal bei 1) und galten als schon gespielt. Kennungen sind jetzt je Turnier eindeutig.
 - Ton und Aufblinken konnten versetzt sein, weil Töne bis zu 24 Minuten im Voraus im Audiosystem eingeplant wurden und Audio-Uhr und Systemuhr auseinanderliefen. Töne werden jetzt erst 1 s vorher mit frischem Abgleich eingeplant.

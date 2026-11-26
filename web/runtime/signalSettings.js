@@ -40,11 +40,17 @@ export function normalizeSignalSettings(raw) {
   };
 }
 
-const choiceId = (choice) => (choice.type === 'builtin' ? `builtin:${choice.id}` : `file:${choice.fileId}`);
-
-/** Gleicher Ton für beide Signale? Dann warnt die App (5.8, 12). */
+/**
+ * Gleicher Ton für beide Signale? Dann warnt die App (5.8, 12). Eigene Dateien
+ * gelten auch dann als gleich, wenn dieselbe Datei zweimal gewählt wurde
+ * (gleicher Dateiname, jede Wahl erzeugt eine eigene Kopie).
+ */
 export function sameSoundForBoth(settings) {
-  return choiceId(settings.lineChange) === choiceId(settings.end);
+  const a = settings.lineChange;
+  const b = settings.end;
+  if (a.type !== b.type) return false;
+  if (a.type === 'builtin') return a.id === b.id;
+  return a.fileId === b.fileId || a.name.toLowerCase() === b.name.toLowerCase();
 }
 
 export function soundLabel(choice) {

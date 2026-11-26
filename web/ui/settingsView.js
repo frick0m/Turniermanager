@@ -4,7 +4,9 @@
 
 import { BUILTIN_SOUNDS } from '../audio/sounds.js';
 import { SIGNAL_KINDS, SIGNAL_LABELS, sameSoundForBoth } from '../runtime/signalSettings.js';
+import * as q from '../core/queries.js';
 import { button, el, setHidden, setText } from './dom.js';
+import { createControlBar } from './controlBar.js';
 
 const FILE_VALUE = 'file';
 
@@ -12,9 +14,12 @@ const FILE_VALUE = 'file';
  * @param {object} deps
  * @param {ReturnType<import('../audio/signalController.js').createSignalController>} deps.signals
  * @param {(message: string) => void} deps.showHint
+ * @param {ReturnType<import('./actions.js').createActions>} deps.actions
  * @param {() => void} deps.onClose
  */
-export function createSettingsView({ signals, showHint, onClose }) {
+export function createSettingsView({ signals, actions, showHint, onClose }) {
+  // Feste Steuerleiste: Hauptzeit, Start/Pause/Weiter und Sync bleiben auch hier bedienbar.
+  const controlBar = createControlBar(actions);
   const volumeInput = el('input', {
     class: 'volume-slider',
     attrs: { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Lautstärke der Signale' },
@@ -83,5 +88,16 @@ export function createSettingsView({ signals, showHint, onClose }) {
     setHidden(warning, !sameSoundForBoth(settings));
   }
 
-  return { root, open: render };
+  root.append(controlBar.root);
+
+  return {
+    root,
+    open: render,
+    /** Steuerleiste nur bei laufendem Turnier. */
+    render(state, now) {
+      const running = q.hasTournament(state);
+      setHidden(controlBar.root, !running);
+      if (running) controlBar.render(state, now);
+    },
+  };
 }

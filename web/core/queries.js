@@ -150,6 +150,11 @@ export function activeBlockInfo(state) {
   };
 }
 
+/** ID des aktiven Durchlaufs oder null (z. B. um Bedienzustände je Spiel zurückzusetzen). */
+export function activeRunId(state) {
+  return state.tournament?.activeRunId ?? null;
+}
+
 /** Folgeblock: { index, id, name, type } oder null beim letzten Block. */
 export function nextBlockInfo(state) {
   const t = state.tournament;
@@ -195,7 +200,9 @@ const HINTS = Object.freeze({
   clockBlock: 'Kein Spiel aktiv – erst „Weiter zu …“ / „Nächster Block“',
   finished: 'Spiel abgelaufen – erst „Nächster Block“ oder Restzeit korrigieren',
   zeroRemaining: 'Restzeit 00:00 – erst Spieldauer oder Restzeit einstellen',
-  syncNotRunning: 'Sync nur bei laufendem Spiel – erst „Weiter“',
+  syncStopped: 'Sync nur bei laufendem Spiel – erst „Start“',
+  syncPaused: 'Sync nur bei laufendem Spiel – erst „Weiter“',
+  syncFinished: 'Sync nur bei laufendem Spiel – das Spiel ist abgelaufen',
   syncClockBlock: 'Sync nur bei laufendem Spiel',
   correctionClockBlock: 'Zeitkorrektur nur in Spielblöcken',
 });
@@ -242,7 +249,12 @@ export function primaryButton(state, mono) {
 export function syncAvailability(state, mono) {
   const clock = gameClock(state, mono);
   if (!clock) return { available: false, hint: state.tournament ? HINTS.syncClockBlock : HINTS.noTournament };
-  if (clock.status !== TimerStatus.RUNNING) return { available: false, hint: HINTS.syncNotRunning };
+  const notRunning = {
+    [TimerStatus.STOPPED]: HINTS.syncStopped,
+    [TimerStatus.PAUSED]: HINTS.syncPaused,
+    [TimerStatus.FINISHED]: HINTS.syncFinished,
+  };
+  if (clock.status !== TimerStatus.RUNNING) return { available: false, hint: notRunning[clock.status] };
   return { available: true, hint: null };
 }
 

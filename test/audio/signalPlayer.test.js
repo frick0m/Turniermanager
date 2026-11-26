@@ -211,6 +211,14 @@ describe('Signal-Einstellungen (5.8)', () => {
     assert.equal(normalizeSignalSettings({ volume: 'x' }).volume, 1);
   });
 
+  it('dieselbe Datei zweimal gewählt (zwei Kopien) gilt als gleicher Ton', () => {
+    const settings = normalizeSignalSettings({
+      lineChange: { type: 'file', fileId: 'signal-a.wav', name: 'Hupe.wav' },
+      end: { type: 'file', fileId: 'signal-b.wav', name: 'hupe.WAV' },
+    });
+    assert.equal(sameSoundForBoth(settings), true);
+  });
+
   it('gleicher Ton für beide Signale wird erkannt', () => {
     const same = normalizeSignalSettings({
       lineChange: { type: 'file', fileId: 'signal-1', name: 'hupe.wav' },

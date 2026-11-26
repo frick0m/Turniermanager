@@ -220,13 +220,14 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
     durationField.value = String(block.durationMinutes ?? '');
 
     let typeSpecific = el('span', { class: 'row-extra' });
-    if (block.type === BlockType.GAME) {
+    const fields = edit.editorFieldsOf(block);
+    if (fields.interval) {
       typeSpecific = selectField({
         options: intervalOptions(block.intervalSeconds), value: intervalValue(block.intervalSeconds),
         label: 'Reihenzeit', testid: `row-interval-${index}`,
         onChange: (value) => update(edit.updateBlock(draft, index, { intervalSeconds: parseIntervalValue(value) })),
       });
-    } else if (block.type === BlockType.PAUSE) {
+    } else if (fields.endSignal) {
       typeSpecific = checkboxField({
         checked: block.endSignal ?? true, label: 'Endsignal', testid: `row-endsignal-${index}`,
         onChange: (checked) => update(edit.updateBlock(draft, index, { endSignal: checked })),
@@ -343,10 +344,13 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
 
   // ---------------------------------------------------------- Aktionen
   async function save() {
-    const id = await planFiles.save(planId, draft);
-    if (!id) return;
-    planId = id;
+    const result = await planFiles.save(planId, draft);
+    if (!result) return;
+    const renamed = result.plan.name !== draft.name;
+    planId = result.id;
+    draft = result.plan;
     savedJson = JSON.stringify(draft);
+    if (renamed) buildInfo();
     refreshDerived();
     const { errors } = validatePlan(draft);
     showHint(errors.length > 0 ? 'Gespeichert – der Plan enthält noch Fehler und kann so nicht geladen werden' : 'Gespeichert');

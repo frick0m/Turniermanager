@@ -13,7 +13,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuch
   - Bereits dauerhaft gespeichert werden **Plandateien** (seit Phase 2, `electron/planStore.js`) und **eigene Dateien** wie Signaltöne (seit Phase 3, `electron/userFiles.js`).
   - Latenzmessung der Signale und Ducking der Musik folgen in Phase 5.
   - „Neu beginnen / Fortsetzen“ nach einem Neustart fehlt, weil es keine Wiederherstellung gibt (Phase 4). `actions.askToSaveCorrections()` und `checkPlanDate()` sind dafür wiederverwendbar.
-- **Vor dem Weiterarbeiten `Doc/Offene-Punkte.md` lesen:** bestätigte Fehler aus dem Abgleich mit der Spezifikation (zuerst beheben), offene Fragen an den Nutzer (A–C) und Kleinigkeiten.
+- **`Doc/Offene-Punkte.md`** hält die Entscheidungen des Nutzers fest: B (Kurzeingabe „45“ = 45:00) und C (gesperrt = Blöcke mit irgendeinem Durchlauf) sind bewusst so belassen und notiert. Alle Befunde aus dem Spezifikationsabgleich sind behoben (Tests in `test/core/specReview.test.js`).
 - **Reihenfolge der Plattformen: strikt Windows → Linux → Android.** Die Android-Erkundung findet erst zu Beginn von Phase 6 statt (11.5 Nr. 12). Bis dahin darf `web/` keinen Electron-spezifischen Code enthalten und nur Standard-Web-APIs nutzen, die auch eine Android-WebView bietet. Alles Plattformspezifische gehört nach `electron/` bzw. in den Electron-Adapter.
 - Eine frühere Umsetzung nach Spezifikation v1.3 (`main/`, `src/`, `state.json`) ist nicht Teil dieses Repositorys und wird nicht übernommen (11.5 Nr. 15).
 - `AGENTS.md` ist die Anleitung für andere KI-Werkzeuge mit demselben Inhalt (englisch). Wenn sich Architektur, Befehle oder Stand ändern, `CLAUDE.md`, `AGENTS.md` und `Doc/Doku.md` gemeinsam pflegen.
@@ -41,11 +41,13 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - `web/` ist zugleich `webDir` für Capacitor und über `app://local/` die Quelle für Electron.
   - `core/`: reiner Kern, unter Node testbar.
     - `machine.js`: Zustandsautomat, ordnet Ereignisse den Operationen zu, Rückgängig.
-    - `tournament.js`: Turnierkopie, Durchläufe, Blockwechsel, Sprünge, Übersprungen, Laufzeitvorgabe, Einstiegsblock, „Pause anpassen“ (`moveClockBlockEnd`), Plankorrektur (`validateCorrection`/`applyCorrection` mit gesperrten Blöcken), Vergleich mit der Plandatei (`reference`, `hasUnsavedCorrections`, `planForSaving`).
-    - `planEditing.js`: reine Bearbeitungsschritte des Planeditors (Blöcke anlegen, verschieben, Typwechsel mit Standardwerten, Plan-ID aus Namen).
+    - `tournament.js`: Turnierkopie, Vergleich mit der Plandatei (`reference`, `hasUnsavedCorrections`, `planForSaving`, `resetSource`), Durchläufe, Blockwechsel, Sprünge, Übersprungen, Einstiegsblock, Spieluhr-Operationen mit Buzzer-Marken, Laufzeitvorgabe. Gemeinsame Helfer (`activeRun`, `replaceRun`, `defaultCovers` …) exportiert sie für die beiden folgenden Module.
+    - `clockBlocks.js`: Uhrzeitblöcke – Countdown-Ziel (`nextBlockTarget`), „Pause anpassen“ (`moveClockBlockEnd`, liefert neue Konflikte als `warnings`), Pausen-Endsignal (`checkClockBlockEnd`, `disarmIfOverdue`, `rearmIfPositive`).
+    - `correction.js`: Plankorrektur – `lockedBlockIds`, `validateCorrection` (Mitverschieben aus dem Tag heraus und Löschen des Vorgabe-Ankerblocks sind Fehler), `applyCorrection`, `needsShiftQuestion`.
+    - `planEditing.js`: reine Bearbeitungsschritte des Planeditors (Blöcke anlegen, verschieben, Typwechsel mit Standardwerten, Plan-ID aus Namen, `editorFieldsOf`).
     - `marks.js`: Buzzer-Marken (`markValues`, `crossMarks` mit den Modi `elapse`, `catchUp` und `silent`, `nextOpenMark`). Ein Spieldurchlauf trägt `game.marks = { sounded, skipped }` und `game.endCount`, ein Uhrzeitblock-Durchlauf `run.clock = { endArmed, endCount }`.
     - `gameTimer.js`: Spieluhr mit Anker (Start, Pause, Weiter, Korrektur, Sync, 00:00).
-    - `blockKinds.js`: Strategie-Objekte je Blockart; `kindOf(block)` statt Abfragen auf den Typ.
+    - `blockKinds.js`: Strategie-Objekte je Blockart; `kindOf(block)`/`kindOfType(type)` statt Abfragen auf den Typ. Enthält auch Planprüfung (`validateFields`), Normalisierung (`normalizeFields`) und Editor-Standardwerte (`defaultFields`, `defaultDuration`, `defaultName`, `editorFields`). `blockTypes.js` hält Typen, Grenzen und Plan-Standardwerte ohne weitere Abhängigkeiten.
     - `plan.js` (Validierung nach §8), `schedule.js` (geplante Zeiten), `time.js` (Einheiten, Grenzen, Aufrundung, Zeitfeld-Eingabe), `ticks.js` (Takt-Lücken), `events.js`, `state.js` (inkl. `RUNTIME_SCHEMA_VERSION`).
     - `queries.js`: die einzige Lesestelle für Oberfläche und Effekte, z. B. `gameClock`, `clockCountdown`, `nextBlockTiming`, `scheduleDeviation`, `spaceAction`, `primaryButton`, `nextBlockRequirement`, `jumpRequirement`, `blockList`, `undoRemainingMs`, `correctionContext`, `checkCorrection`. Zeitabhängige Abfragen erhalten `mono` (Spieluhr) bzw. `wall` (Zeitplan) oder `now = { mono, wall }`.
   - `runtime/`: verbindet Kern, Zeit und Effekte. Enthält `store.js` (stempelt Ereignisse, ruft `reduce`, benachrichtigt, startet Effekte), `effects.js` (Effekt-Schicht), `clock.js` (`systemClock`, `createManualClock` für Tests), `ticker.js` (Takt alle 50 ms) und `samplePlans.js` (Beispielplan beim ersten Start anlegen).
@@ -89,7 +91,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Jedes Ereignis trägt `at: { mono, wall }`. Auch der Takt ist ein Ereignis (`tick`).
 - Der Kern fragt nie selbst die Zeit ab und verändert den übergebenen Zustand nie.
 - Unbekannte Ereignisse und Ereignisse ohne Zeitstempel werfen einen Fehler. Nicht ausführbare Aktionen (z. B. Start bei laufendem Timer) ändern nichts. Die Oberfläche fragt die Verfügbarkeit vorher über `queries.js` ab und zeigt sonst einen optischen Hinweis.
-- Neue Ereignisse: Typ in `events.js`, Handler in `machine.js`, Logik in `tournament.js` bzw. `gameTimer.js`.
+- Neue Ereignisse: Typ in `events.js`, Handler in `machine.js`, Logik in `tournament.js`, `clockBlocks.js`, `correction.js` bzw. `gameTimer.js`.
 - Vor jedem Ereignis schreibt `passTime` die Zeit fort: Takt-Lücken (Stillstand pausiert rückdatiert), Erreichen von 00:00 und Ablauf der Rückgängig-Frist.
 - Die Restzeit wird aus **Ankerwert und Ankerzeit** abgeleitet (`remainingAt(timer, mono)`) und nie aufsummiert. Ein Countdown per `setInterval` ist verboten.
 - **Rückgängig:** `state.undo` hält den Turnierstand vor dem Blockwechsel. Weil der Stand die Anker der Spieluhr enthält, läuft ein damals laufender Timer nach dem Rückgängig automatisch korrekt weiter. Jede Änderung am Turnier außer Takt und Rückgängig beendet die Frist. Ein abgelehnter Blockwechsel setzt keine neue Frist.
@@ -98,7 +100,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - `tournament.reference` ist der Inhalt der Plandatei beim Laden, `null` wenn sie fehlte.
   - Eine Datumsanpassung aus der Ladeprüfung gilt nicht als Korrektur. Verglichen und gespeichert wird mit dem Datum der Datei, außer `dateCorrected` ist gesetzt.
   - „Pause anpassen“ und „Korrektur übernehmen“ ändern nur die Kopie. Die Plandatei wird während des Turniers nie geschrieben, nur in der Speicher-Rückfrage beim Beenden.
-- **Gesperrt in der Plankorrektur** sind Blöcke mit irgendeinem Durchlauf und der aktive Spielblock. Beim aktiven Uhrzeitblock ist nur die Dauer änderbar. Bis einschließlich des aktiven Blocks bleibt die Reihenfolge fest. Fehler in gesperrten Blöcken blockieren die Übernahme nicht. Im laufenden Turnier ist eine feste Uhrzeit vor dem Start nur eine Warnung (`validatePlan(plan, { running: true })`).
+- **Gesperrt in der Plankorrektur** sind Blöcke mit irgendeinem Durchlauf und der aktive Spielblock (Entscheidung C: bewusst so). Beim aktiven Uhrzeitblock ist nur die Dauer änderbar. Der Ankerblock einer Laufzeitvorgabe ist nicht löschbar. Eine Korrektur, die den Countdown des aktiven Pausenblocks wieder positiv macht, schaltet das Endsignal wieder scharf. Bis einschließlich des aktiven Blocks bleibt die Reihenfolge fest. Fehler in gesperrten Blöcken blockieren die Übernahme nicht. Im laufenden Turnier ist eine feste Uhrzeit vor dem Start nur eine Warnung (`validatePlan(plan, { running: true })`).
 - Das Verhalten je Blockart steckt in den Strategie-Objekten von `blockKinds.js`. Keine `if (block.type === …)` außerhalb davon.
 - Die Oberfläche liest den Zustand nur über `queries.js` (Gesetz von Demeter).
 
@@ -160,6 +162,13 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - Zeitfelder lesen `MM:SS`. Bei reinen Ziffern gelten bis zu zwei als Minuten („20“ = 20:00), bei mehr Ziffern die letzten zwei als Sekunden („1730“ = 17:30).
   - Relative Korrekturen sind nach oben bei 180:00 begrenzt.
   - Nur „für alle folgenden“ anzuhaken ohne geänderten Wert setzt eine korrigierte Restzeit nicht zurück.
+- Auslegungen nach dem Spezifikationsabgleich:
+  - „für alle folgenden Spiele übernehmen“ ist je Spiel zunächst aus, gilt nur für Änderungen, solange es angehakt ist, und zeigt den Wert. Abhaken hebt eine Vorgabe nicht auf (dafür „Vorgabe aufheben“).
+  - Korrektur nach oben genau auf eine still übersprungene Marke öffnet sie wieder (Entscheidung A, Spezifikation 5.5).
+  - Sync auf 00:00 löst nur das Endsignal aus, keinen zusätzlichen Nachhol-Buzzer.
+  - Kein Block darf nach Mitternacht enden (gemeldet wird der erste betroffene Block).
+  - Import speichert den Plan unverändert; Editor-Speichern normalisiert. Namenskonflikt-Rückfrage bei Import, „Neuer Plan“ und „Speichern unter“.
+  - Banner schweben oben rechts über der Ansicht; die Render-Schleife fängt Fehler ab (einmaliger Banner, Protokoll).
 - Auslegungen in Phase 2:
   - Plan-IDs sind Dateinamen, die aus dem Turniernamen gebildet werden (`suggestPlanId`, ohne Rücksicht auf Groß- und Kleinschreibung eindeutig).
   - Ein Namenskonflikt beim Import richtet sich nach dem Turniernamen. „Umbenennen“ hängt „(2)“ an und ist der vorausgewählte Knopf.
