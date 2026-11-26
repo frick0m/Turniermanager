@@ -1,14 +1,14 @@
 # AGENTS.md
 
-Offline, open-source (MIT) timing app for ice-hockey tournaments (youth tournaments with signalled line changes). The authoritative spec is `Turniermanager_Spezifikation_v1.4.md` (German).
+Offline, open-source (MIT) timing app for ice-hockey tournaments (youth tournaments with signalled line changes). The authoritative spec is `Turniermanager_Spezifikation_v1.5.md` (German).
 
-**Status:** No code yet. Development starts with Phase 0 (foundations, spec §13). An earlier implementation of spec 1.3 (`main/` + `src/`, CommonJS/globals, `state.json`) is **not** part of this repository and is not migrated (§11.5 no. 15) — build the target structure below from scratch.
+**Status:** No code yet. Development starts with Phase 0 (foundations, spec §13). Platform order is strictly Windows → Linux → Android; the Android exploration (§11.5 no. 12) happens at the start of Phase 6, so `web/` must stay free of Electron-specific code and use only standard web APIs available in an Android WebView. An earlier implementation of spec 1.3 (`main/` + `src/`, CommonJS/globals, `state.json`) is **not** part of this repository and is not migrated (§11.5 no. 15) — build the target structure below from scratch.
 
 ## Commands
 
 None yet — there is no `package.json`. Add the commands here once Phase 0 sets up the project (planned: `node:test` for the core, electron-builder for builds).
 
-## Architecture (spec 1.4 §11, decisions in §11.5)
+## Architecture (spec §11, decisions in §11.5)
 
 - Platforms by priority: Windows 10/11 x64 (portable EXE) → Linux (AppImage + `.deb`) → Android (signed APK, sideloaded). Electron (current version, **pinned exactly**, no `^`, Node ≥ 24.15) for desktop, **Capacitor** for Android, one shared web core. Single app instance.
 - Layout: `web/` (= Capacitor `webDir`, served to Electron via an `app://` protocol, not `file://`) with `core/`, `ui/`, `platform/{contract,memory,electron,capacitor}.js`, `main.js` (the only place that picks the adapter), `assets/{icon,plans}`; `electron/` (main process, `preload.cjs`, SQLite, IPC); `android/` (Capacitor project, checked in); `test/`. `ASSETS/` is git-ignored dev material.
@@ -22,7 +22,7 @@ None yet — there is no `package.json`. Add the commands here once Phase 0 sets
 - **Platform contract first** (Phase 0): topics `plans`, `runtime`, `settings`, `media`, `system`; `memory` adapter for browser dev/tests; one contract test runs against all adapters. Android-specific folder/file/audio-device access via a small own Capacitor plugin (SAF, `AudioDeviceCallback`).
 - Custom signal sounds are copied into app data on selection. Technical error log: rotating file (2 × 512 KB), no tournament content. Updates are manual; no auto-update.
 
-## Domain rules (spec 1.4)
+## Domain rules (spec)
 
 - **The stadium scoreboard is the time master.** There is no interface to it; the operator mirrors it by hand (Start on the referee's whistle, Pause/Weiter, corrections, Sync). The buzzer exists so line changes (Reihenwechsel) happen in sync with the scoreboard.
 - **Game blocks** (`normal` only): own timer, status `stopped`/`running`/`paused`/`finished`. Activating one stops music and leaves the timer `stopped` — it **never starts automatically**. While `stopped`, the operator sets **game duration** (own input field; resets remaining time and marks) and **line-change interval** (15–300 s or off) for this run, each optionally (separate checkboxes) as a **runtime default for all following games**: anchored at the block where it was set, applies to that and all later game blocks without a started run, always wins over plan values, plan and schedule unchanged; shown, persisted, revocable (revoking resets a waiting game only if it still has the default values). Corrections only ever change remaining time, never game duration. After Start both are fixed, changeable only via "Block neu starten" (new run, confirmation only when `running`/`paused`, undoable, keeps the previous run's values). Joining a running game: keep duration, correct remaining time in `stopped`, press Start when the scoreboard hits that value. No overtime. Plans carry tournament defaults (game minutes, interval; fallback 24/60) that the editor copies into new game blocks.
@@ -39,7 +39,7 @@ None yet — there is no `package.json`. Add the commands here once Phase 0 sets
 - **Restore:** a running game timer comes back `paused` with the interruption duration shown; Standby (desktop) and app-to-background (Android) pause it; resume never continues automatically. Keep system/display awake while a tournament runs.
 - **Plan format:** see spec §8 (`formatVersion`, `name`, `plannedStart`, optional defaults, `blocks` in array order with optional `fixedStart`). The JSON format is **not final** — settle it with the plan editor (Phase 2).
 
-## Code quality (spec 1.4 §11.4)
+## Code quality (spec §11.4)
 
 SOLID + Law of Demeter, applied pragmatically to vanilla JS:
 - **SRP:** one job per module (game clock, buzzer marks, schedule, plan validation, runs, state machine). UI renders and forwards input — no domain logic there.
@@ -51,11 +51,11 @@ SOLID + Law of Demeter, applied pragmatically to vanilla JS:
 - Every domain rule in the core gets a test (game duration, interval, runtime default, buzzer marks, rounding, catch-up rule, Sync, corrections incl. `stopped`, Endsignal, undo, jump, restart block, Einstiegsblock, tournament copy/plan correction, restore).
 - Abstract only where real variants exist (platforms, block kinds); prefer clarity over extra layers.
 
-## Tests (planned, spec 1.4 §11)
+## Tests (planned, spec §11)
 
 Core tests with `node:test` and fake time (no framework, no Electron); UI end-to-end in a browser against the `memory` adapter (e.g. Playwright as devDependency); one contract test for all platform adapters; Electron smoke test incl. `node:sqlite`; manual Android checklist; a latency measurement mode for signals.
 
-## Open source and assets (spec 1.4 §1.2)
+## Open source and assets (spec §1.2)
 
 - MIT-licensed, intended for GitHub. Keep everything **club-neutral**: no club names, logos or colours in code, docs, sample data or commit messages. Club-specific branding only via settings (optional own logo, spec §10.2) and user plans.
 - **No third-party copyrighted content in the repo.** `ASSETS/` is local dev material only and is git-ignored (sample music etc.) — never reference it from code or builds.

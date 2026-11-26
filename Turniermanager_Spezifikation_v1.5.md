@@ -1,4 +1,4 @@
-# Turniermanager – Projektspezifikation 1.4
+# Turniermanager – Projektspezifikation 1.5
 
 **Stand:** November 2026  
 **Lizenz:** Open Source (MIT), Veröffentlichung auf GitHub vorgesehen  
@@ -6,6 +6,13 @@
 **Technologie:** Gemeinsamer Web-Kern (Vanilla JavaScript, HTML, CSS); Electron für Windows und Linux, Capacitor für Android
 
 ---
+
+## Änderungen gegenüber 1.4
+
+| Bereich | Änderung | Abschnitt |
+|---|---|---|
+| Umsetzungsreihenfolge | Plattformen werden strikt nacheinander umgesetzt: Windows, dann Linux, dann Android | 11.5, 13 |
+| Android-Erkundung | Aus Phase 0 an den Anfang von Phase 6 verschoben; bis dahin sichert die plattformneutrale Gestaltung von `web/` die Android-Tauglichkeit ab | 11.5 Nr. 12, 13 |
 
 ## Änderungen gegenüber 1.3
 
@@ -890,7 +897,7 @@ Ergänzend gilt:
 | 9 | **Speichermodell:** Abbild des gesamten Laufzeitzustands bei jeder relevanten Änderung und ≥ 1×/s bei laufendem Spieltimer; höchstens ein Schreibvorgang gleichzeitig, der neueste Stand gewinnt. Gespeichert werden Restzeit und Speicherzeitpunkt (reale Zeit). Unter Android wird beim Wechsel in den Hintergrund sofort gespeichert. | Einfach und ausreichend; ein Ereignisprotokoll ist nicht nötig (14). |
 | 10 | **Versionierung:** Das Laufzeitschema trägt eine Versionsnummer (`PRAGMA user_version` und im gespeicherten Zustand); Migrationen liegen im gemeinsamen Code. Trifft eine ältere Programmversion auf neuere Daten, schreibt sie nicht und zeigt eine Meldung. Pläne haben ihre eigene `formatVersion`. | Manuelle Updates (11.3) dürfen keine Daten zerstören (12). |
 | 11 | **Plattformschnittstelle zuerst:** Der Vertrag (nach Themen: Pläne, Laufzeitdaten, Geräteeinstellungen, Medien, System) und die Speicher-Implementierung entstehen vor Phase 1. Ein gemeinsamer Vertragstest läuft gegen alle Implementierungen. Die Implementierung wird an genau einer Stelle (Einstiegspunkt) gewählt. | Kein Umbau der Oberfläche in Phase 4; Austauschbarkeit ist geprüft (11.4 L). |
-| 12 | **Android-Erkundung zu Beginn:** Eine halbtägige Probe-App klärt vor Phase 1, ob ES-Module, Sicherheitsrichtlinie (CSP), Plugins, SQLite und Audio in der Capacitor-WebView wie geplant zusammenspielen. | Die gewählte Architektur hängt davon ab; ein spätes Scheitern wäre teuer. |
+| 12 | **Android-Erkundung zu Beginn von Phase 6:** Eine halbtägige Probe-App klärt, ob ES-Module, Sicherheitsrichtlinie (CSP), Plugins, SQLite und Audio in der Capacitor-WebView wie geplant zusammenspielen. Bis dahin gilt: `web/` enthält keinen Electron-spezifischen Code und nutzt nur Standard-Web-APIs, die auch eine Android-WebView bietet; alles Plattformspezifische liegt in `electron/` bzw. im Electron-Adapter der Plattformschnittstelle. | Schwerpunkt ist Windows, Android kommt zuletzt (13). Eine Probe vor Phase 1 würde Android vorziehen; das Risiko eines späten Scheiterns wird durch die strikte Plattformschnittstelle (Nr. 11) begrenzt und betrifft dann im Wesentlichen nur den Capacitor-Adapter. |
 | 13 | **Android-Dateizugriff:** Musikordner, Plan-Import/-Export und Erkennung des Audio-Ausgabegeräts über ein kleines eigenes Capacitor-Plugin (Storage Access Framework, `AudioDeviceCallback`). Desktop: Ordner- bzw. Dateidialoge von Electron, Gerätewechsel über `devicechange`. | Die Capacitor-Standardplugins decken Ordnerzugriff und Gerätewechsel nicht ab. |
 | 14 | **Ordnerstruktur:** `web/` (Kern, Oberfläche, Plattform-Implementierungen, App-Symbol, Beispielplan; zugleich Web-Verzeichnis für Capacitor), `electron/` (Hauptprozess, Preload, Datenbank), `android/` (Capacitor-Projekt), `test/`. `ASSETS/` bleibt lokales Entwicklungsmaterial außerhalb der Versionsverwaltung. | Capacitor braucht genau ein Web-Verzeichnis; Electron-Hülle und Oberfläche bleiben getrennt. |
 | 15 | **Altdaten:** Keine Übernahme von Plänen und Zuständen aus Version 1.3; neue Pläne liegen in einem eigenen Unterverzeichnis. | Es gibt nur den Beispielplan; eine Migration lohnt nicht. |
@@ -944,7 +951,6 @@ Ergänzend gilt:
 - Ordnerstruktur, ES-Module, `app://`-Protokoll, Sandbox, Einzelinstanz (11.5)
 - Plattformschnittstelle als Vertrag, Speicher-Implementierung und Vertragstest
 - Kern-Gerüst (Zustandsautomat, Ereignisse mit Zeitstempeln, Effekt-Schicht) und Teststruktur mit `node:test`
-- Android-Erkundung (11.5 Nr. 12)
 
 ### Phase 1 – Spieltimer und Blocksteuerung
 - Turnierplan laden und als Liste anzeigen
@@ -1003,6 +1009,7 @@ Ergänzend gilt:
 
 ### Phase 6 – Linux- und Android-Build
 - Linux-Build (AppImage, `.deb`) erstellen und testen
+- Android-Erkundung (11.5 Nr. 12) als erster Android-Schritt, Ergebnisse vor der eigentlichen Android-Umsetzung einarbeiten
 - Capacitor-Hülle für Android mit Implementierung der Plattformschnittstelle (inkl. eigenem Plugin für Ordnerzugriff, Dateiauswahl und Audiogerät)
 - SQLite unter Android
 - Hintergrundwechsel pausiert Spieltimer und stoppt Musik

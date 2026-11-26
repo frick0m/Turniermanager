@@ -6,8 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuchs, Reihenwechsel auf Signal). Es gibt keine Mannschaften, Ergebnisse, Tabellen und keine Cloud.
 
-- **Maßgebliche Quelle ist `Turniermanager_Spezifikation_v1.4.md`.** Bei Fragen zum fachlichen Verhalten zuerst dort nachlesen. Die Abschnittsnummern (z. B. 4.7, 5.5, 11.5) eignen sich als Referenz in Code-Kommentaren und Tests.
+- **Maßgebliche Quelle ist `Turniermanager_Spezifikation_v1.5.md`.** Bei Fragen zum fachlichen Verhalten zuerst dort nachlesen. Die Abschnittsnummern (z. B. 4.7, 5.5, 11.5) eignen sich als Referenz in Code-Kommentaren und Tests.
 - Im Repository liegt **noch kein Code**: kein `package.json`, keine Tests, keine Build-Skripte. Die Entwicklung beginnt mit Phase 0 (Spezifikation, Abschnitt 13).
+- **Reihenfolge der Plattformen: strikt Windows → Linux → Android.** Die Android-Erkundung findet erst zu Beginn von Phase 6 statt (11.5 Nr. 12). Bis dahin darf `web/` keinen Electron-spezifischen Code enthalten und nur Standard-Web-APIs nutzen, die auch eine Android-WebView bietet. Alles Plattformspezifische gehört nach `electron/` bzw. in den Electron-Adapter.
 - Eine frühere Umsetzung nach Spezifikation v1.3 (`main/`, `src/`, `state.json`) ist nicht Teil dieses Repositorys und wird nicht übernommen (11.5 Nr. 15).
 - `AGENTS.md` ist die Anleitung für andere KI-Werkzeuge mit demselben Inhalt (englisch). `Doc/Doku.md` führt den Phasenstand. Wenn sich Architektur, Befehle oder Stand ändern, alle drei Dateien mitpflegen.
 - Erst nach Phase 0 lassen sich Befehle für Build, Start und Tests in diese Datei eintragen. Vorgesehen sind `node:test` für den Kern, Browser-E2E-Tests gegen den Speicher-Adapter, ein Electron-Smoke-Test und electron-builder.
