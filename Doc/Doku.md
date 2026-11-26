@@ -10,9 +10,9 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Neustart nach Spezifikation 1.4 (aktuell 1.5). Es gibt noch **keinen Code**. Eine frühere Umsetzung nach Spezifikation 1.3 wird nicht übernommen (Spezifikation 11.5 Nr. 15).
+Phase 0 (Grundlagen) ist abgeschlossen. Nächster Schritt: **Phase 1 – Spieltimer und Blocksteuerung** (Spezifikation 13).
 
-Nächster Schritt: **Phase 0 – Grundlagen** (Spezifikation 13).
+Die App startet, zeigt aber noch keine Turnierfunktionen, sondern nur Kopfzeile, Uhrzeit und den Status des Takts.
 
 ---
 
@@ -20,7 +20,7 @@ Nächster Schritt: **Phase 0 – Grundlagen** (Spezifikation 13).
 
 | Phase | Inhalt | Stand |
 |-------|--------|-------|
-| 0 – Grundlagen | Electron exakt festgelegt, Ordnerstruktur, ES-Module, `app://`, Sandbox, Einzelinstanz; Plattformschnittstelle mit Speicher-Implementierung und Vertragstest; Kern-Gerüst (Zustandsautomat, Effekte), Teststruktur mit `node:test` | offen |
+| 0 – Grundlagen | Electron exakt festgelegt, Ordnerstruktur, ES-Module, `app://`, Sandbox, Einzelinstanz; Plattformschnittstelle mit Speicher-Implementierung und Vertragstest; Kern-Gerüst (Zustandsautomat, Effekte), Teststruktur mit `node:test` | erledigt |
 | 1 – Spieltimer und Blocksteuerung | Plan laden, Spielblöcke, Start/Pause/Weiter, Korrektur, Sync, Nächster Block, Durchläufe, Springen, Block neu starten, Rückgängig | offen |
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | offen |
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | offen |
@@ -30,19 +30,50 @@ Nächster Schritt: **Phase 0 – Grundlagen** (Spezifikation 13).
 
 ---
 
-## Geplante Projekt-Struktur (Spezifikation 11.5 Nr. 14)
+## Umgebung
+
+| Baustein | Version |
+|----------|---------|
+| Betriebssystem | Windows 11 |
+| Node.js (lokal, für Tests) | 22.22 |
+| Electron (exakt festgelegt) | 45.5.0 – enthält Node 24.22 und `node:sqlite` (SQLite 3.54) |
+| electron-builder (exakt festgelegt) | 26.18.0 |
+
+Es gibt keine Laufzeit-Abhängigkeiten; beide Pakete sind reine Entwicklungswerkzeuge.
+
+---
+
+## Befehle
+
+```bash
+npm install          # einmalig: Abhängigkeiten installieren
+npm start            # App starten (Electron)
+npm run dev:web      # Oberfläche im Browser: http://localhost:5173 (Daten nur im Arbeitsspeicher)
+npm test             # alle Node-Tests
+npm run test:smoke   # Smoke-Test der echten Electron-App
+npm run dist         # portable Windows-EXE (ab Phase 5 relevant)
+```
+
+Stand Phase 0: `npm test` → 80 Tests bestanden; `npm run test:smoke` → 13 Prüfungen bestanden.
+
+---
+
+## Projekt-Struktur
 
 ```
-├─ web/            # Kern, Oberfläche, Plattform-Implementierungen, App-Symbol, Beispielplan
-│                  # (zugleich Web-Verzeichnis für Capacitor)
-├─ electron/       # Hauptprozess, preload.cjs, SQLite, IPC
-├─ android/        # Capacitor-Projekt
-├─ test/           # Kern-, Vertrags-, E2E- und Smoke-Tests
-├─ Doc/            # Dokumentation (diese Datei, später Kurzanleitung)
-└─ ASSETS/         # Lokales Entwicklungsmaterial – nicht im Repository, nicht im Build
+├─ web/                  # gemeinsamer Web-Kern (zugleich Web-Verzeichnis für Capacitor)
+│  ├─ core/              # Fachlogik als reiner Zustandsautomat, unter Node testbar
+│  ├─ runtime/           # Store, Effekt-Schicht, Zeitquelle, Prüftakt
+│  ├─ platform/          # Plattformschnittstelle: Vertrag, memory, electron
+│  ├─ ui/                # Oberfläche (HTML/CSS/JS, ohne Fachlogik)
+│  ├─ index.html
+│  └─ main.js            # Einstiegspunkt, wählt die Plattform-Implementierung
+├─ electron/             # Hauptprozess, app://-Protokoll, IPC, preload.cjs
+├─ scripts/              # Entwicklungsserver (nicht im Build)
+├─ test/                 # Tests (Kern, Laufzeit, Vertrag, app://, Smoke-Test)
+├─ Doc/                  # Dokumentation
+└─ ASSETS/               # lokales Entwicklungsmaterial – nicht im Repository, nicht im Build
 ```
-
-Befehle für Installation, Start, Tests und Build werden hier ergänzt, sobald Phase 0 das Projekt aufgesetzt hat.
 
 ---
 
@@ -50,3 +81,4 @@ Befehle für Installation, Start, Tests und Build werden hier ergänzt, sobald P
 
 - `ASSETS/` enthält urheberrechtlich geschütztes Material (Musik, Logos, Fremd-Sounds) und ist per `.gitignore` ausgeschlossen. Es darf weder ins Repository noch in einen Build.
 - Das Projekt ist vereinsneutral: keine Vereinsnamen, -logos oder -farben in Code, Doku oder Beispielplänen.
+- Die Electron-Anbindung von Plänen, Laufzeitdaten und Einstellungen folgt in Phase 4, die von Musik, Logo und eigenen Signaltönen in Phase 5. Bis dahin liegen diese Daten nur im Arbeitsspeicher und gehen beim Beenden verloren.

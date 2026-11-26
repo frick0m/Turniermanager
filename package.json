@@ -1,0 +1,33 @@
+{
+  "name": "turniermanager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline-Zeitsteuerung für Eishockey-Turniere mit Reihenwechsel-Signal",
+  "license": "MIT",
+  "author": "frick0m",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev:web": "node scripts/serve-web.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:smoke": "electron test/electron-smoke.js",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "io.github.frick0m.turniermanager",
+    "productName": "Turniermanager",
+    "files": [
+      "web/**",
+      "electron/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}

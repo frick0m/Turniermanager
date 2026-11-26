@@ -2,16 +2,23 @@
 
 Offline, open-source (MIT) timing app for ice-hockey tournaments (youth tournaments with signalled line changes). The authoritative spec is `Turniermanager_Spezifikation_v1.5.md` (German).
 
-**Status:** No code yet. Development starts with Phase 0 (foundations, spec §13). Platform order is strictly Windows → Linux → Android; the Android exploration (§11.5 no. 12) happens at the start of Phase 6, so `web/` must stay free of Electron-specific code and use only standard web APIs available in an Android WebView. An earlier implementation of spec 1.3 (`main/` + `src/`, CommonJS/globals, `state.json`) is **not** part of this repository and is not migrated (§11.5 no. 15) — build the target structure below from scratch.
+**Status:** Phase 0 (foundations, spec §13) is done; next is Phase 1 (game timer and block control). Phase progress is tracked in `Doc/Doku.md`. Platform order is strictly Windows → Linux → Android; the Android exploration (§11.5 no. 12) happens at the start of Phase 6, so `web/` must stay free of Electron-specific code and use only standard web APIs available in an Android WebView. An earlier implementation of spec 1.3 (`main/` + `src/`, CommonJS/globals, `state.json`) is **not** part of this repository and is not migrated (§11.5 no. 15) — build the target structure below from scratch.
 
 ## Commands
 
-None yet — there is no `package.json`. Add the commands here once Phase 0 sets up the project (planned: `node:test` for the core, electron-builder for builds).
+- `npm start` — run the app in Electron
+- `npm run dev:web` — UI in a browser with the `memory` platform at http://localhost:5173 (ES modules don't load from `file://`)
+- `npm test` — all Node tests (`test/**/*.test.js`, `node:test`, no Electron)
+- `node --test test/core/machine.test.js` — single test file; `--test-name-pattern="…"` filters by name
+- `npm run test:smoke` — Electron smoke test: launches the real app, checks security prefs, `app://`, preload bridge, ticking core, `node:sqlite`; exit code 0 = pass
+- `npm run dist` — electron-builder → portable Windows EXE
+- No lint, no build step. Local Node is 22; Electron 45.5.0 (pinned) ships Node 24.22 with `node:sqlite`. `npm audit` reports moderate `minimatch` issues inside electron-builder (build tool only, suggested "fix" is a downgrade) — intentionally not applied.
 
 ## Architecture (spec §11, decisions in §11.5)
 
 - Platforms by priority: Windows 10/11 x64 (portable EXE) → Linux (AppImage + `.deb`) → Android (signed APK, sideloaded). Electron (current version, **pinned exactly**, no `^`, Node ≥ 24.15) for desktop, **Capacitor** for Android, one shared web core. Single app instance.
-- Layout: `web/` (= Capacitor `webDir`, served to Electron via an `app://` protocol, not `file://`) with `core/`, `ui/`, `platform/{contract,memory,electron,capacitor}.js`, `main.js` (the only place that picks the adapter), `assets/{icon,plans}`; `electron/` (main process, `preload.cjs`, SQLite, IPC); `android/` (Capacitor project, checked in); `test/`. `ASSETS/` is git-ignored dev material.
+- Layout: `web/` (= Capacitor `webDir`, served to Electron as `app://local/…`, not `file://`) with `core/` (pure: `machine.js` reducer, `events.js`, `state.js` incl. `RUNTIME_SCHEMA_VERSION`, `ticks.js` gap detection, `queries.js`), `runtime/` (`store.js` stamps events/reduces/notifies/runs effects, `effects.js`, `clock.js` incl. `createManualClock` for tests, `ticker.js` 50 ms), `platform/` (`contract.js`, `memory.js` with `simulate` hooks, `electron.js`; `capacitor.js` in Phase 6), `ui/`, `main.js` (the only place that picks the adapter and wires everything), later `assets/{icon,plans}`; `electron/` (`main.js` window/single instance/`app://`, `app-protocol.js` path resolution without Electron import → unit-testable, `ipc.js`, `preload.cjs` exposing `window.tmBridge`); `scripts/serve-web.js` (dev server, not built); `android/` (Phase 6, Capacitor project, checked in); `test/` mirrors `web/`. `ASSETS/` is git-ignored dev material.
+- **Platform contract** (`web/platform/contract.js`): promises returning copies; errors are `PlatformError` with `code`; a cancelled dialog is `{ status: 'cancelled' }`, not an error. When adding a method, update contract, all adapters and `test/platform/contract.js` (shared suite: `defineContractTests(name, () => ({ platform, controls }))`) together. **Electron adapter status:** only `system` goes through the bridge; `plans`/`runtime`/`settings`/`media` use an interim in-memory store until Phase 4 (SQLite, plan files) and Phase 5 (media).
 - **ES modules without a bundler:** relative imports with `.js` extension, no bare package specifiers in `core/`/`ui/`; Capacitor plugins via `window.Capacitor.Plugins` inside the Capacitor adapter only. Preload stays CommonJS (`preload.cjs`). Renderer: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `backgroundThrottling: false`, autoplay without gesture. OS access only through the preload API.
 - **Core = pure state machine:** `(state, event) → (state, effects)`. Every event carries `{mono, wall}` (`performance.now()`, `Date.now()`); the tick (~50 ms) is an event too. Remaining time is derived from an anchor (value + mono time), never accumulated. Per-block-kind behaviour as strategy objects (game vs. clock block). UI reads only via query functions.
 - **Effects:** edge effects (play signal) are deduplicated by key; level effects (music allowed, keep awake, needs save) are reconciled target vs. actual. Effects run isolated after the state update; failures become banners and never stop the timer.
@@ -51,9 +58,11 @@ SOLID + Law of Demeter, applied pragmatically to vanilla JS:
 - Every domain rule in the core gets a test (game duration, interval, runtime default, buzzer marks, rounding, catch-up rule, Sync, corrections incl. `stopped`, Endsignal, undo, jump, restart block, Einstiegsblock, tournament copy/plan correction, restore).
 - Abstract only where real variants exist (platforms, block kinds); prefer clarity over extra layers.
 
-## Tests (planned, spec §11)
+## Tests (spec §11)
 
-Core tests with `node:test` and fake time (no framework, no Electron); UI end-to-end in a browser against the `memory` adapter (e.g. Playwright as devDependency); one contract test for all platform adapters; Electron smoke test incl. `node:sqlite`; manual Android checklist; a latency measurement mode for signals.
+- In place: core/runtime tests with `node:test` and fake time (`createManualClock` or hand-built events; no framework, no Electron); shared platform contract test run against `memory` and `electron` (fake bridge); `app://` path-resolution tests; Electron smoke test (`test/electron-smoke.js`, not matched by `npm test`).
+- Planned: UI end-to-end in a browser against the `memory` adapter (e.g. Playwright as devDependency); manual Android checklist; a latency measurement mode for signals.
+- Test names and comments are German.
 
 ## Open source and assets (spec §1.2)
 

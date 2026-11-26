@@ -1,0 +1,82 @@
+/* Grundstil – dunkel, gut lesbar aus Entfernung (Spezifikation 10). */
+
+:root {
+  --bg: #111418;
+  --surface: #1b2027;
+  --text: #f2f4f7;
+  --muted: #9aa4b2;
+  --warn-bg: #5c3b00;
+  --warn-text: #ffe2a8;
+  font-family: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#app {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  min-height: 100%;
+}
+
+.app-header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--surface);
+}
+
+.app-title { margin: 0; font-size: 1.5rem; }
+.app-info { color: var(--muted); }
+
+.banners { display: grid; gap: 0.25rem; }
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 1.1rem;
+}
+
+.banner-close {
+  min-width: 64px;
+  min-height: 64px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 2rem;
+  cursor: pointer;
+}
+
+.app-main {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 1rem;
+}
+
+.wall-clock {
+  font-size: 20vh;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.phase-hint { color: var(--muted); }
+
+.app-footer {
+  padding: 0.5rem 1.25rem;
+  color: var(--muted);
+  background: var(--surface);
+}
