@@ -1,0 +1,13 @@
+# Einheitliche LF-Zeilenenden im Repository (Windows, Linux, Android)
+* text=auto eol=lf
+
+# Binärdateien
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.jks binary
+*.keystore binary

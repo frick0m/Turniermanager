@@ -1,0 +1,48 @@
+# Lokales Entwicklungsmaterial (urheberrechtlich geschützt, nie ins Repository – Spezifikation 1.2)
+ASSETS/
+
+# Node / Electron
+node_modules/
+dist/
+out/
+*.tgz
+npm-debug.log*
+
+# Laufzeit- und Testdaten
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Android / Capacitor (Projekt selbst wird eingecheckt, Build-Ausgaben nicht)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+.idea/
+*.iml
+
+# Signaturschlüssel – niemals einchecken (Spezifikation 11.3)
+*.jks
+*.keystore
+keystore.properties
+
+# Test-Ausgaben
+test-results/
+playwright-report/
+coverage/
+
+# Umgebung / lokale Einstellungen
+.env
+.env.*
+.claude/settings.local.json
+
+# Betriebssystem
+Thumbs.db
+desktop.ini
+.DS_Store
