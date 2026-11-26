@@ -7,7 +7,7 @@ import {
 } from '../../web/runtime/signalSettings.js';
 
 /** Nachgebildeter Audio-Kontext: Audio-Zeit = monotone Zeit / 1000 + 100 s, Ausgabelatenz 20 ms. */
-function createFake({ state = 'running' } = {}) {
+function createFake({ state = 'running', lookaheadMs = Infinity } = {}) {
   const clock = { mono: 5000 };
   const sources = [];
   const ctx = {
@@ -31,14 +31,32 @@ function createFake({ state = 'running' } = {}) {
     async resume() { ctx.state = 'running'; },
   };
   const problems = [];
+  const timers = { list: new Map(), nextId: 1 };
   const player = createSignalPlayer({
     createContext: () => ctx,
     monoNow: () => clock.mono,
     onProblem: (p) => problems.push(p),
+    lookaheadMs,
+    timers: {
+      setTimeout(fn, ms) { const id = timers.nextId++; timers.list.set(id, { fn, ms }); return id; },
+      clearTimeout(id) { timers.list.delete(id); },
+    },
   });
   player.setBuffer('lineChange', { name: 'buzzer' });
   player.setBuffer('end', { name: 'horn' });
-  return { player, ctx, clock, sources, problems };
+  /** Lässt die Zeit bis `mono` laufen und führt fällige Timer aus. */
+  function advanceTo(mono) {
+    const start = clock.mono;
+    for (const [id, t] of [...timers.list]) {
+      if (start + t.ms <= mono) {
+        timers.list.delete(id);
+        clock.mono = start + t.ms;
+        t.fn();
+      }
+    }
+    clock.mono = mono;
+  }
+  return { player, ctx, clock, sources, problems, timers, advanceTo };
 }
 
 describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
@@ -146,6 +164,36 @@ describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
     player.setVolume(1.5);
     player.setVolume(-1);
     assert.doesNotThrow(() => player.setVolume(0.4));
+  });
+});
+
+describe('Kurze Vorausplanung (Uhren laufen nicht auseinander)', () => {
+  it('weit entfernte Signale werden erst 1 s vorher im Audiosystem eingeplant', () => {
+    const { player, sources, timers, advanceTo } = createFake({ lookaheadMs: 1000 });
+    player.schedule({ kind: 'end', key: 'e', atMono: 5000 + 24 * 60_000 });
+    assert.equal(sources.length, 0);
+    assert.equal([...timers.list.values()][0].ms, 24 * 60_000 - 1000);
+    advanceTo(5000 + 24 * 60_000 - 1000);
+    assert.equal(sources.length, 1);
+    assert.ok(Math.abs(sources[0].startedAt - ((5000 + 24 * 60_000) / 1000 + 100 - 0.02)) < 1e-9);
+  });
+
+  it('nahe Signale sofort; Abbruch vor dem Einplanen räumt den Timer ab', () => {
+    const { player, sources, timers } = createFake({ lookaheadMs: 1000 });
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 5500 });
+    assert.equal(sources.length, 1);
+    player.schedule({ kind: 'lineChange', key: 'b', atMono: 60_000 });
+    assert.equal(timers.list.size, 1);
+    player.schedule(null);
+    assert.equal(timers.list.size, 0);
+  });
+
+  it('Nachhol-Buzzer für ein noch nicht eingeplantes Signal spielt sofort', () => {
+    const { player, sources, timers } = createFake({ lookaheadMs: 1000 });
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 30_000 });
+    assert.equal(player.play('lineChange', 'a'), true);
+    assert.equal(timers.list.size, 0);
+    assert.equal(sources.length, 1);
   });
 });
 

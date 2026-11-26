@@ -53,6 +53,9 @@ export const DefaultField = Object.freeze({
  */
 export function createTournament({ planId, plan, reference = null, dateCorrected = false }, at) {
   const tournament = {
+    // Eindeutig je Laden bzw. Zurücksetzen: Durchlauf-IDs und damit die
+    // Signal-Schlüssel wiederholen sich nie, auch nicht im nächsten Turnier.
+    id: `t${Math.round(at.wall).toString(36)}${Math.round(at.mono).toString(36)}`,
     planId,
     plan: structuredClone(plan),
     reference: reference ? structuredClone(reference) : null,
@@ -152,7 +155,7 @@ function addRun(tournament, index, mode, previous, at) {
   const block = blockAt(tournament, index);
   const kind = kindOf(block);
   const base = {
-    id: `run-${tournament.nextRunNumber}`,
+    id: `${tournament.id}-r${tournament.nextRunNumber}`,
     number: tournament.nextRunNumber,
     blockId: block.id,
     kind: mode === ActivationMode.CONTINUE ? RunKind.CONTINUED : RunKind.NEW,

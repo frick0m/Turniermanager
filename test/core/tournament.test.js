@@ -32,7 +32,7 @@ describe('Plan laden (4.2)', () => {
     const targets = q.levelTargets(d.state);
     assert.equal(targets.keepAwake, true);
     assert.equal(targets.musicAllowed, true);
-    assert.match(targets.signal, /^end|end:run-1:1|/, 'Endsignal der Vorbereitung vorausgeplant');
+    assert.match(targets.signal, /^end\|end:t\w+-r1:1\|\d+(\.\d+)?$/, 'Endsignal der Vorbereitung vorausgeplant');
   });
 
   it('die Turnierkopie ist unabhängig vom übergebenen Plan', () => {

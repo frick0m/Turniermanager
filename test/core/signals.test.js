@@ -51,7 +51,7 @@ describe('Buzzer im Spiel (5.4, 5.5)', () => {
     d.advance(50);
     const [signal] = d.takeSignals();
     assert.equal(signal.kind, 'lineChange');
-    assert.equal(signal.key, `buzzer:run-2:${mmss(23)}`);
+    assert.match(signal.key, new RegExp(`^buzzer:t\\w+-r2:${mmss(23)}$`));
     assert.deepEqual(next(d), { markMs: mmss(22), inMs: MIN });
 
     d.dispatch(E.REMAINING_ADJUST, { deltaMs: 30 * SEC }).advance(40 * SEC);
@@ -260,13 +260,37 @@ describe('Rückgängig mit Buzzer-Marken (4.7)', () => {
   });
 });
 
+describe('Eindeutige Signal-Schlüssel (11.5 Nr. 5)', () => {
+  function buzzerKeyAfterLoad(d) {
+    d.load().dispatch(E.BLOCK_NEXT).dispatch(E.GAME_START).advance(MIN);
+    return d.takeSignals().find((s) => s.kind === 'lineChange').key;
+  }
+
+  it('nach Beenden und erneutem Laden wiederholen sich keine Schlüssel', () => {
+    const d = createDriver();
+    const first = buzzerKeyAfterLoad(d);
+    d.dispatch(E.TOURNAMENT_END).advance(SEC);
+    const second = buzzerKeyAfterLoad(d);
+    assert.notEqual(first, second, 'sonst hält die Effekt-Schicht den Buzzer für schon gespielt');
+  });
+
+  it('Rückgängig behält die Schlüssel des wiederhergestellten Durchlaufs', () => {
+    const d = atGame1().dispatch(E.GAME_START).advance(30 * SEC).dispatch(E.BLOCK_NEXT).dispatch(E.UNDO).advance(30 * SEC);
+    const [signal] = d.takeSignals();
+    assert.match(signal.key, /-r2:/);
+  });
+});
+
 describe('Vorausplanung des nächsten Signals (11.5 Nr. 7)', () => {
   it('nächste Marke bzw. 00:00 bei laufendem Timer, nichts bei pausiertem', () => {
     const d = atGame1();
     assert.equal(q.upcomingSignal(d.state), null);
     d.dispatch(E.GAME_START);
     const start = d.mono;
-    assert.deepEqual(q.upcomingSignal(d.state), { kind: 'lineChange', key: `buzzer:run-2:${mmss(23)}`, atMono: start + MIN });
+    const upcoming = q.upcomingSignal(d.state);
+    assert.equal(upcoming.kind, 'lineChange');
+    assert.match(upcoming.key, new RegExp(`-r2:${mmss(23)}$`));
+    assert.equal(upcoming.atMono, start + MIN);
     d.dispatch(E.GAME_PAUSE);
     assert.equal(q.upcomingSignal(d.state), null);
   });

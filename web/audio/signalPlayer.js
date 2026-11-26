@@ -13,6 +13,10 @@
 //   (currentTime ≥ Startzeit), nicht die Uhr: Wegen der Ausgabelatenz rendert
 //   das Audiosystem einen Ton schon vor seinem hörbaren Zeitpunkt. Ein
 //   begonnener Ton wird nie mehr abgebrochen (sonst klingt er abgehackt).
+// - Eingeplant wird erst kurz vor dem Zeitpunkt (`lookaheadMs`, Standard 1 s) mit
+//   frischem Abgleich zwischen Audio-Uhr und monotoner Uhr. Bei weiter Planung
+//   (Endsignal 24 min voraus) könnten beide Uhren sonst auseinanderlaufen und
+//   Ton und optisches Doppel versetzt erscheinen.
 // - Ist der Audio-Kontext nicht aktiv, meldet der Player das (Banner); das
 //   optische Doppel übernimmt die Oberfläche (12).
 
@@ -28,14 +32,18 @@ const STARTED_MARGIN_S = 0.005;
  * @param {() => AudioContext} deps.createContext
  * @param {() => number} [deps.monoNow] monotone Zeit in ms
  * @param {(problem: string) => void} [deps.onProblem]
+ * @param {number} [deps.lookaheadMs] so lange vor dem Zeitpunkt wird im Audiosystem eingeplant
+ * @param {{ setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }} [deps.timers]
  */
-export function createSignalPlayer({ createContext, monoNow = () => performance.now(), onProblem = () => {} }) {
+export function createSignalPlayer({
+  createContext, monoNow = () => performance.now(), onProblem = () => {}, lookaheadMs = 1000, timers = globalThis,
+}) {
   let ctx = null;
   let output = null;
   let volume = 1;
   const buffers = { lineChange: null, end: null };
   const played = new Set(); // Schlüssel bereits begonnener bzw. gespielter Signale
-  let pending = null; // vorausgeplant: { kind, key, atMono, source, when }
+  let pending = null; // vorausgeplant: { kind, key, atMono, source, when, timer }
 
   function context() {
     if (!ctx) {
@@ -92,6 +100,7 @@ export function createSignalPlayer({ createContext, monoNow = () => performance.
   /** Vormerkung verwerfen; ein bereits begonnener Ton läuft zu Ende und gilt als gespielt. */
   function dropPending() {
     if (!pending) return;
+    if (pending.timer !== null) timers.clearTimeout(pending.timer);
     if (pendingHasStarted()) {
       remember(pending.key);
     } else {
@@ -104,15 +113,28 @@ export function createSignalPlayer({ createContext, monoNow = () => performance.
     pending = null;
   }
 
+  /** Startet die Vormerkung im Audiosystem (frischer Abgleich der Uhren). */
+  function startPending() {
+    const started = start(pending.kind, pending.atMono);
+    pending.source = started?.source ?? null;
+    pending.when = started?.when ?? null;
+  }
+
   function plan(target) {
-    const started = start(target.kind, target.atMono);
     pending = {
-      kind: target.kind,
-      key: target.key,
-      atMono: target.atMono,
-      source: started?.source ?? null,
-      when: started?.when ?? null,
+      kind: target.kind, key: target.key, atMono: target.atMono, source: null, when: null, timer: null,
     };
+    const delay = target.atMono - monoNow() - lookaheadMs;
+    if (delay <= 0) {
+      startPending();
+      return;
+    }
+    const planned = pending;
+    pending.timer = timers.setTimeout(() => {
+      if (pending !== planned) return;
+      pending.timer = null;
+      startPending();
+    }, delay);
   }
 
   return {
@@ -123,9 +145,9 @@ export function createSignalPlayer({ createContext, monoNow = () => performance.
     setBuffer(kind, buffer) {
       buffers[kind] = buffer;
       if (pending?.kind === kind && !pendingHasStarted()) {
-        const target = pending;
+        const { key, atMono } = pending;
         dropPending();
-        plan(target);
+        plan({ kind, key, atMono });
       }
     },
 

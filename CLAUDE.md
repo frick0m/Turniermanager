@@ -55,6 +55,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
       - Ob ein geplanter Ton begonnen hat, entscheidet die Audio-Zeit (`currentTime ≥ when`), nicht die Uhr: Wegen der Ausgabelatenz rendert das Audiosystem früher. Begonnene Töne werden nie gestoppt, sonst klingen sie abgehackt.
       - `play` für ein nur vorgemerktes Signal spielt sofort und verwirft die Vormerkung (Nachhol-Buzzer kurz vor der Marke).
       - Verschiebungen unter 20 ms planen nicht neu.
+      - Eingeplant wird erst `lookaheadMs` (1 s) vorher mit frischem Uhrenabgleich. Weit vorausgeplante Töne (Endsignal 24 min) liefen sonst gegenüber Systemuhr und optischem Doppel auseinander.
     - `signalOutput.js`: Ton und optisches Doppel gemeinsam. Vorausgeplante Signale blinken per Timer genau zum Zeitpunkt des Tons; das Ereignis vom Kern blinkt dank Schlüssel nicht erneut.
     - `signalController.js`: Einstellungen laden, Klänge rendern bzw. eigene Dateien dekodieren, Rückfall auf den Standardton.
   - `runtime/signalSettings.js`: Geräteeinstellung `signals` (Lautstärke, Ton je Signal, Erkennung „gleicher Ton“).
@@ -135,6 +136,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Jede Blockaktivierung erzeugt einen **Durchlauf**. Er wird beim Verlassen festgeschrieben und ist danach unveränderlich. Ein nie gestarteter Spieldurchlauf wird verworfen. Rückgängig ist nur einstufig, gilt 10 Sekunden und wird nicht gespeichert (4.1, 4.7).
 - **Signale (Phase 3):**
   - Der Kern liefert Signale als Ereignis-Effekt `{ type: 'signal', key, payload: { kind, key } }`. Schlüssel sind `buzzer:<runId>:<markeMs>` und `end:<runId>:<Zähler>`.
+  - **Schlüssel müssen über die ganze Laufzeit der App eindeutig sein.** Effekt-Schicht, Player und optisches Doppel merken sich gespielte Schlüssel. Deshalb enthält die Durchlauf-ID die Turnier-ID (`<tournament.id>-r<n>`, neu bei jedem Laden bzw. Zurücksetzen). Früher begann sie bei jedem Turnier mit `run-1`, und Buzzer blieben nach erneutem Laden stumm.
   - Zusätzlich liefert `levelTargets(state).signal` das nächste vorauszuplanende Signal als Text `Art|Schlüssel|atMono` (`parseSignalTarget`). Der Player plant es im Audiosystem voraus.
   - Löst später der Kern dasselbe Signal per Takt aus, verhindert der Schlüssel ein Doppel; ein Nachhol-Buzzer ohne Vorausplanung spielt sofort.
   - Das optische Doppel kommt aus dem Ereignis-Effekt.
