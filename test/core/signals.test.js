@@ -108,9 +108,38 @@ describe('Buzzer im Spiel (5.4, 5.5)', () => {
 
   it('Korrektur in paused oder finished überspringt still', () => {
     const d = atGame1().dispatch(E.GAME_START).advance(50 * SEC).dispatch(E.GAME_PAUSE);
-    d.dispatch(E.REMAINING_ADJUST, { deltaMs: -10 * SEC });
+    d.dispatch(E.REMAINING_ADJUST, { deltaMs: -11 * SEC });
     assert.deepEqual(d.takeSignals(), []);
     assert.equal(next(d).markMs, mmss(22));
+  });
+
+  it('vor dem Anpfiff genau auf eine Marke gestellt: Buzzer beim Start', () => {
+    // Ablauf aus der Praxis: Spiel 1 wartet, 6 × −10 s auf 23:00, dann Start.
+    const d = atGame1();
+    for (let i = 0; i < 6; i += 1) d.dispatch(E.REMAINING_ADJUST, { deltaMs: -10 * SEC });
+    assert.deepEqual(d.takeSignals(), []);
+    assert.deepEqual(next(d), { markMs: mmss(23), inMs: 0 }, '„Nächster Wechsel: 23:00 (in 0:00)“');
+    d.dispatch(E.GAME_START);
+    assert.equal(q.upcomingSignal(d.state).atMono, d.mono, 'Ton sofort zum Start vorausgeplant');
+    d.advance(50);
+    assert.deepEqual(kinds(d.takeSignals()), [`lineChange:${mmss(23)}`]);
+    assert.equal(next(d).markMs, mmss(22));
+  });
+
+  it('pausiert genau auf eine Marke gestellt: Buzzer bei „Weiter“', () => {
+    const d = atGame1().dispatch(E.GAME_START).advance(50 * SEC).dispatch(E.GAME_PAUSE);
+    d.dispatch(E.REMAINING_ADJUST, { deltaMs: -10 * SEC });
+    assert.deepEqual(d.takeSignals(), []);
+    assert.deepEqual(next(d), { markMs: mmss(23), inMs: 0 });
+    d.dispatch(E.GAME_RESUME).advance(50);
+    assert.deepEqual(kinds(d.takeSignals()), [`lineChange:${mmss(23)}`]);
+  });
+
+  it('genau getroffene Marke ertönt nur einmal, auch nach erneuter Korrektur', () => {
+    const d = atGame1().dispatch(E.REMAINING_SET, { remainingMs: mmss(23) }).dispatch(E.GAME_START).advance(SEC);
+    d.takeSignals();
+    d.dispatch(E.REMAINING_SET, { remainingMs: mmss(23) }).advance(SEC);
+    assert.deepEqual(d.takeSignals(), []);
   });
 
   it('Änderung der Spieldauer setzt alle Marken zurück; Reihenzeit „aus“ = keine Marken', () => {

@@ -58,7 +58,7 @@ npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # portable Windows-EXE (ab Phase 5 relevant)
 ```
 
-Stand Phase 3: `npm test` → 313 Tests bestanden; `npm run test:smoke` → 62 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche und hörbarer Signaltöne).
+Stand Phase 3: `npm test` → 318 Tests bestanden; `npm run test:smoke` → 62 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche und hörbarer Signaltöne).
 
 ---
 
@@ -92,6 +92,10 @@ Stand Phase 3: `npm test` → 313 Tests bestanden; `npm run test:smoke` → 62 P
 | Shift + ↑ / ↓ | Restzeit +10 s / −10 s |
 
 Die Tasten wirken immer, auch wenn ein Zeitfeld ausgewählt ist. In Dialogen sind sie gesperrt; Dialoge werden mit Enter (gewählte Schaltfläche), Escape (Abbrechen) oder per Tippen bedient.
+
+## Technisches Protokoll
+
+Die App schreibt ein technisches Protokoll nach `%APPDATA%\Turniermanager\logs\turniermanager.log` (höchstens 2 × 512 KB): Fehler, jede Entscheidung der Signalausgabe (eingeplant, gespielt, verworfen, Aufblinken) und jede Bedienaktion mit Status und Restzeit. Turnier- und Planinhalte stehen nicht darin. Bei Problemen mit Signalen ist diese Datei die erste Anlaufstelle.
 
 ## Hinweise
 

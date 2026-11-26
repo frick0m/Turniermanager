@@ -6,7 +6,8 @@ import { createMemoryPlatform } from './platform/memory.js';
 import { createElectronPlatform } from './platform/electron.js';
 import { EffectType, reduce } from './core/machine.js';
 import { createInitialState } from './core/state.js';
-import { levelTargets, parseSignalTarget } from './core/queries.js';
+import { gameClock, levelTargets, parseSignalTarget } from './core/queries.js';
+import { EventType } from './core/events.js';
 import { createSignalController } from './audio/signalController.js';
 import { createSignalOutput } from './audio/signalOutput.js';
 import { createSignalPlayer } from './audio/signalPlayer.js';
@@ -36,8 +37,14 @@ let showBanner = (message) => console.error(message);
 let flashSignal = () => {};
 
 // --- Signale (5.8, 11.5 Nr. 7)
+// Diagnose der Signalausgabe ins technische Protokoll (11.5 Nr. 16), ohne Turnierinhalte.
+const signalDiagnostic = (message) => {
+  platform.system.logError({ source: 'signal', level: 'info', message }).catch(() => {});
+};
+
 const player = createSignalPlayer({
   createContext: () => new AudioContext({ latencyHint: 'interactive' }),
+  onDiagnostic: signalDiagnostic,
   onProblem: () => showBanner(
     'Ton ist blockiert – Signale werden nur optisch angezeigt. Bitte einmal auf die Oberfläche tippen.',
     'audio-suspended',
@@ -45,7 +52,7 @@ const player = createSignalPlayer({
 });
 const signals = createSignalController({ platform, player, onWarning: (message, id) => showBanner(message, id) });
 // Ton und optisches Doppel gemeinsam: vorausgeplante Signale blinken zum Zeitpunkt des Tons.
-const signalOutput = createSignalOutput({ player, flash: (kind) => flashSignal(kind) });
+const signalOutput = createSignalOutput({ player, flash: (kind) => flashSignal(kind), onDiagnostic: signalDiagnostic });
 
 const effects = createEffectRunner({
   handlers: {
@@ -71,7 +78,22 @@ const store = createStore({
   levelTargets,
 });
 
-const ui = mountApp(document.getElementById('app'), { platform, store, clock: systemClock, signals });
+// Bedienaktionen ins technische Protokoll (ohne Plan- und Turnierinhalte),
+// damit sich Abläufe rund um Signale nachvollziehen lassen.
+const CONTENT_EVENTS = new Set([EventType.TOURNAMENT_LOAD, EventType.CORRECTION_APPLY]);
+const loggedStore = {
+  ...store,
+  dispatch(type, payload) {
+    const state = store.dispatch(type, payload);
+    const details = payload && !CONTENT_EVENTS.has(type) ? ` ${JSON.stringify(payload)}` : '';
+    const clock = gameClock(state, performance.now());
+    const timer = clock ? ` → ${clock.status} Restzeit=${(clock.remainingMs / 1000).toFixed(3)}s` : '';
+    signalDiagnostic(`Aktion ${type}${details}${timer}`);
+    return state;
+  },
+};
+
+const ui = mountApp(document.getElementById('app'), { platform, store: loggedStore, clock: systemClock, signals });
 showBanner = ui.showBanner;
 flashSignal = ui.flashSignal;
 

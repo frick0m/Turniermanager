@@ -48,7 +48,8 @@
 //
 // system – Systemfunktionen (9.2, 11.5 Nr. 16)
 //   getInfo()              → { appVersion, platform }  (platform: 'memory' | 'electron' | 'capacitor')
-//   logError(entry)        → technisches Fehlerprotokoll; entry: { source, message, stack? }
+//   logError(entry)        → technisches Protokoll; entry: { source, message, stack?, level? }
+//                            level: 'error' (Standard) oder 'info' (Diagnose, z. B. Signalausgabe)
 //   setKeepAwake(on)       → System und Bildschirm wach halten ein/aus
 //   onLifecycle(cb)        → Abmeldefunktion; cb(event) mit event aus LifecycleEvent
 //   onAudioOutputChange(cb)→ Abmeldefunktion; cb() bei Wechsel/Wegfall des Ausgabegeräts

@@ -32,7 +32,11 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Signaltöne per Klangsynthese (keine Tondateien im Build), im Audiosystem vorausgeplant; vier eingebaute Klänge, eigene Tondatei wählbar (wird ins App-Datenverzeichnis kopiert), Rückfall auf den Standardton.
   - Optisches Doppel („WECHSEL“ gelb, „ENDE“ rot), eigene Signal-Lautstärke, Testton, Warnungen bei gleichem Ton für beide Signale, bei blockiertem Ton und bei Wechsel des Audio-Ausgabegeräts.
 
+### Hinzugefügt (vorgezogen aus Phase 4)
+- Technisches Protokoll im App-Datenverzeichnis (`logs/turniermanager.log`, 2 × 512 KB) mit Fehlern, Diagnosen der Signalausgabe und Bedienaktionen, ohne Turnierinhalte.
+
 ### Korrigiert
+- Vor dem Anpfiff bzw. pausiert genau auf eine Marke gestellt (z. B. 23:00), blieb diese Marke stumm; sie ertönt jetzt beim Start bzw. Weiter, „Nächster Wechsel“ zeigt „in 0:00“.
 - Nach erneutem Laden oder Zurücksetzen eines Turniers blieben Buzzer und Aufblinken teilweise aus: Die Signal-Kennungen wiederholten sich (Durchläufe begannen jedes Mal bei 1) und galten als schon gespielt. Kennungen sind jetzt je Turnier eindeutig.
 - Ton und Aufblinken konnten versetzt sein, weil Töne bis zu 24 Minuten im Voraus im Audiosystem eingeplant wurden und Audio-Uhr und Systemuhr auseinanderliefen. Töne werden jetzt erst 1 s vorher mit frischem Abgleich eingeplant.
 - Nachhol-Buzzer nach Korrektur oder Sync kurz vor einer Marke blieb stumm (nur das Aufblinken erschien), weil der vorgemerkte Ton gleich danach storniert wurde.

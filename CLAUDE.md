@@ -73,6 +73,8 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - `main.js`: Fenster, Einzelinstanz, Protokoll `app://`.
   - `app-protocol.js`: Pfadauflösung ohne Electron-Import, deshalb testbar.
   - `planStore.js`: Plandateien in `userData/turnierplaene/`, atomares Schreiben, Dialoge werden übergeben, deshalb testbar.
+  - `logFile.js`: technisches Protokoll `userData/logs/turniermanager.log`, rotiert auf `.1` ab 512 KB (11.5 Nr. 16). `system.logError({ source, message, level })` schreibt hinein; `level: 'info'` steht für Diagnosen. `web/main.js` protokolliert jede Signal-Entscheidung des Players bzw. der Signalausgabe und jede Bedienaktion mit Status und Restzeit (Quelle `signal`), ohne Plan- und Turnierinhalte.
+    - **Bei gemeldeten Signal-Problemen zuerst diese Datei lesen** (unter Windows `%APPDATA%\Turniermanager\logs\turniermanager.log`).
   - `userFiles.js`: eigene Dateien (Signaltöne, später Logo) werden nach `userData/dateien/` kopiert. Das Protokoll liefert sie unter `app://local/user-files/<id>` aus (`resolveUserFilePath`, nur direkt im Ordner).
   - `ipc.js`: IPC-Handler. Jede Antwort ist ein **Umschlag** `{ ok, value } | { ok: false, code, message }`, weil Fehlerklassen IPC nicht überstehen; `web/platform/electron.js` macht daraus wieder `PlatformError`.
   - `preload.cjs`: stellt `window.tmBridge` mit `system`, `plans` und `media` (nur `importUserFile`, `getUserFileUrl`) bereit.
@@ -143,6 +145,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - `advanceTime(t, fromMono, toMono)` lässt Marken ertönen. Korrekturen und Sync laufen über `correctActiveGame` mit Nachhol-Regel bzw. still übersprungen. Rückgängig nutzt `advanceTime(..., { replay: true })`: Nachhol-Regel, kein Endsignal.
   - Pausen-Endsignal: `checkClockBlockEnd` feuert nur bei kontinuierlichem Überschreiten (keine Takt-Lücke). Scharf geschaltet wird es beim Aktivieren (wenn noch nicht überfällig) und durch „Pause anpassen“ (`moveClockBlockEnd(..., wall)`).
   - Spezifikation 1.5 korrigiert das Beispiel in 5.4: Bei 20:00 und 90 s ist die letzte Marke 00:30.
+  - Eine **genau getroffene Marke** zählt bei Zeitablauf und Nachhol-Regel als erreicht. Bei einer Korrektur in stopped, paused oder finished ist sie dagegen nicht überschritten: Sie bleibt offen und ertönt beim Start bzw. bei „Weiter“ (Klarstellung in 5.5). `nextOpenMark` schließt deshalb die Marke auf der Restzeit ein.
 - Takt-Lücken (`web/core/ticks.js`, 11.5 Nr. 8) zählen nie als normaler Zeitablauf: `stall` bedeutet mehr als 2 s monotone Zeit zwischen zwei Takten (Standby oder Hintergrund), `wallJump` bedeutet, dass reale und monotone Zeit um mehr als 2 s auseinanderlaufen (Systemuhr verstellt).
 - Jede fachliche Regel des Kerns braucht automatisierte Tests mit simulierter Zeit (`createManualClock` oder direkt erzeugte Ereignisse) (11.4). Die Liste der zu testenden Regeln steht dort.
 - Feste Tasten (`ui/keyboard.js`): Leertaste, `S`, `↑`/`↓`, `Shift`+`↑`/`↓`.

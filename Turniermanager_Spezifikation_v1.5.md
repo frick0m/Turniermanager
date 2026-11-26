@@ -14,6 +14,8 @@
 | Umsetzungsreihenfolge | Plattformen werden strikt nacheinander umgesetzt: Windows, dann Linux, dann Android | 11.5, 13 |
 | Android-Erkundung | Aus Phase 0 an den Anfang von Phase 6 verschoben; bis dahin sichert die plattformneutrale Gestaltung von `web/` die Android-Tauglichkeit ab | 11.5 Nr. 12, 13 |
 | Buzzer-Beispiel | Rechenfehler im Beispiel korrigiert: Bei 20:00 und 90 s ist die letzte Marke 00:30, nicht 01:00 | 5.4 |
+| Genau getroffene Marke | Klarstellung: Wird die Restzeit in `stopped`/`paused`/`finished` genau auf eine Marke korrigiert, bleibt sie offen und ertönt bei Start bzw. Weiter | 5.5 |
+| Technisches Protokoll | Vorgezogen aus Phase 4, ergänzt um Diagnosen der Signalausgabe und Bedienaktionen (ohne Turnierinhalte) | 11.5 Nr. 16, 13 |
 
 ## Änderungen gegenüber 1.3
 
@@ -390,7 +392,7 @@ Jede Marke ist in einem von drei Zuständen: **offen**, **ertönt** oder **still
   - Liegt die zuletzt überschrittene Marke **höchstens 5 Sekunden** über der neuen Restzeit (einschließlich genau getroffen), ertönt der Buzzer **sofort einmal**; die Marke ist danach ertönt.
   - Alle übrigen überschrittenen Marken sind still übersprungen.
   - Es ertönt dabei höchstens ein Buzzer.
-- **Korrektur in `stopped`, `paused` oder `finished`:** Überschrittene offene Marken sind still übersprungen (z. B. beim Einstieg in ein laufendes Spiel, 4.4). „Nächster Wechsel“ zeigt damit sofort die richtige Marke.
+- **Korrektur in `stopped`, `paused` oder `finished`:** Überschrittene offene Marken sind still übersprungen (z. B. beim Einstieg in ein laufendes Spiel, 4.4). „Nächster Wechsel“ zeigt damit sofort die richtige Marke. Eine genau getroffene Marke (Restzeit = Markenwert) ist nicht überschritten: Sie bleibt offen und ertönt bei Start bzw. Weiter sofort; „Nächster Wechsel“ zeigt sie mit „in 0:00“.
 - **Korrektur nach oben:** Still übersprungene Marken, die wieder unterhalb der neuen Restzeit liegen, werden wieder **offen** und ertönen, wenn die Restzeit sie erreicht. So gehen bei einer zu weit nach unten geratenen und dann zurückgenommenen Korrektur (z. B. Tippfehler 7:30 statt 17:30) keine Buzzer verloren.
 - Eine Änderung der Spieldauer (4.4) setzt alle Marken auf offen zurück.
 - **Pause:** Restzeit und Buzzer-Fortschaltung stehen still. Bei „Weiter“ geht es an derselben Stelle weiter.

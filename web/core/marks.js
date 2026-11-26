@@ -48,16 +48,25 @@ export function openMarks(game) {
     .filter((value) => markState(game.marks, value) === MarkState.OPEN);
 }
 
-/** Nächste offene Marke unterhalb der Restzeit oder null (5.6). */
+/**
+ * Nächste offene Marke bei der Restzeit oder darunter, sonst null (5.6).
+ * Eine offene Marke genau auf der Restzeit (z. B. im Status stopped genau auf
+ * 23:00 gestellt) ist die nächste: Sie ertönt beim Start bzw. bei „Weiter“.
+ */
 export function nextOpenMark(game, remainingMs) {
-  return openMarks(game).find((value) => value < remainingMs) ?? null;
+  return openMarks(game).find((value) => value <= remainingMs) ?? null;
 }
 
 /**
  * Marken nach einem Wechsel der Restzeit von `from` auf `to` (5.5).
- * - Nach unten: überschrittene offene Marken (to ≤ Marke < from) ertönen bzw.
- *   werden still übersprungen, je nach `mode`. Es ertönt höchstens eine Marke:
- *   die zuletzt überschrittene (die niedrigste).
+ * - Nach unten: überschrittene offene Marken ertönen bzw. werden still
+ *   übersprungen, je nach `mode`. Es ertönt höchstens eine Marke: die zuletzt
+ *   überschrittene (die niedrigste).
+ * - Eine genau getroffene Marke (Marke = to) zählt bei Zeitablauf und
+ *   Nachhol-Regel als erreicht. Bei einer Korrektur in stopped, paused oder
+ *   finished ist sie dagegen nicht überschritten und bleibt offen: Wer vor dem
+ *   Anpfiff genau auf 23:00 stellt und beim Sprung der Tafel auf 23:00 startet,
+ *   hört den Buzzer beim Start.
  * - Nach oben (nur Korrekturen): still übersprungene Marken, die wieder unter
  *   der neuen Restzeit liegen, sind wieder offen. Ertönte bleiben ertönt.
  * @returns {{ marks: { sounded: number[], skipped: number[] }, soundedMark: number|null }}
@@ -67,7 +76,8 @@ export function crossMarks(game, from, to, mode) {
   if (to > from) {
     return { marks: { ...marks, skipped: marks.skipped.filter((value) => value >= to) }, soundedMark: null };
   }
-  const crossed = openMarks(game).filter((value) => value >= to && value < from);
+  const reached = (value) => value > to || (value === to && mode !== CrossingMode.SILENT);
+  const crossed = openMarks(game).filter((value) => value <= from && reached(value));
   if (crossed.length === 0) return { marks, soundedMark: null };
 
   const lowest = Math.min(...crossed);
@@ -88,11 +98,12 @@ export function crossMarks(game, from, to, mode) {
 /**
  * Marken für neu eingestellte Werte im Status stopped (4.4): Eine geänderte
  * Spieldauer setzt alle Marken zurück; Marken über einer bereits korrigierten
- * Restzeit gelten als still übersprungen (Einstieg in ein laufendes Spiel).
+ * Restzeit gelten als still übersprungen (Einstieg in ein laufendes Spiel),
+ * eine Marke genau auf der Restzeit bleibt offen.
  */
 export function marksForWaitingGame(durationMs, intervalSeconds, remainingMs) {
   return {
     sounded: [],
-    skipped: markValues(durationMs, intervalSeconds).filter((value) => value >= remainingMs),
+    skipped: markValues(durationMs, intervalSeconds).filter((value) => value > remainingMs),
   };
 }

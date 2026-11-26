@@ -34,9 +34,11 @@ const STARTED_MARGIN_S = 0.005;
  * @param {(problem: string) => void} [deps.onProblem]
  * @param {number} [deps.lookaheadMs] so lange vor dem Zeitpunkt wird im Audiosystem eingeplant
  * @param {{ setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }} [deps.timers]
+ * @param {(message: string) => void} [deps.onDiagnostic] Diagnose für das technische Protokoll
  */
 export function createSignalPlayer({
   createContext, monoNow = () => performance.now(), onProblem = () => {}, lookaheadMs = 1000, timers = globalThis,
+  onDiagnostic = () => {},
 }) {
   let ctx = null;
   let output = null;
@@ -71,8 +73,22 @@ export function createSignalPlayer({
     return Math.max(time, audio.currentTime);
   }
 
+  const diag = (message) => {
+    try {
+      onDiagnostic(message);
+    } catch {
+      // Diagnose darf nie stören
+    }
+  };
+  const audioState = () => {
+    const audio = context();
+    const latency = Number.isFinite(audio.outputLatency) ? ` latenz=${Math.round(audio.outputLatency * 1000)}ms` : '';
+    return `audio=${audio.state} t=${audio.currentTime.toFixed(3)}${latency}`;
+  };
+
   function checkRunning() {
     if (context().state !== 'running') {
+      diag(`Audio nicht aktiv (${audioState()})`);
       onProblem('suspended');
       return false;
     }
@@ -103,12 +119,14 @@ export function createSignalPlayer({
     if (pending.timer !== null) timers.clearTimeout(pending.timer);
     if (pendingHasStarted()) {
       remember(pending.key);
+      diag(`läuft weiter ${pending.key}`);
     } else {
       try {
         pending.source?.stop();
       } catch {
         // schon beendet
       }
+      diag(`verworfen ${pending.key}${pending.source ? ' (gestoppt)' : ''}`);
     }
     pending = null;
   }
@@ -118,6 +136,9 @@ export function createSignalPlayer({
     const started = start(pending.kind, pending.atMono);
     pending.source = started?.source ?? null;
     pending.when = started?.when ?? null;
+    diag(started
+      ? `eingeplant ${pending.key} in ${Math.round(pending.atMono - monoNow())}ms start=${started.when.toFixed(3)} ${audioState()}`
+      : `vorgemerkt ohne Klang ${pending.key}`);
   }
 
   function plan(target) {
@@ -125,6 +146,7 @@ export function createSignalPlayer({
       kind: target.kind, key: target.key, atMono: target.atMono, source: null, when: null, timer: null,
     };
     const delay = target.atMono - monoNow() - lookaheadMs;
+    diag(`geplant ${target.key} in ${Math.round(target.atMono - monoNow())}ms`);
     if (delay <= 0) {
       startPending();
       return;
@@ -190,18 +212,24 @@ export function createSignalPlayer({
      * @returns {boolean} gespielt
      */
     play(kind, key) {
-      if (played.has(key)) return false;
+      if (played.has(key)) {
+        diag(`Kern-Signal ${key}: schon gespielt`);
+        return false;
+      }
       if (pending?.key === key) {
         if (pendingHasStarted()) {
           remember(key);
           pending = null;
+          diag(`Kern-Signal ${key}: läuft bereits (vorausgeplant)`);
           return false;
         }
         dropPending();
       }
       remember(key);
       if (!checkRunning()) return false;
-      return start(kind, null) !== null;
+      const started = start(kind, null);
+      diag(`Kern-Signal ${key}: sofort gespielt${started ? '' : ' – KEIN KLANG GELADEN'} ${audioState()}`);
+      return started !== null;
     },
 
     /** Testton (5.8). */

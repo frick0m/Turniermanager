@@ -13,6 +13,7 @@ import path from 'node:path';
 import { PlatformErrorCode } from '../web/platform/contract.js';
 import { PLANS_DIRECTORY, createPlanStore } from './planStore.js';
 import { USER_FILES_DIRECTORY, createUserFileStore } from './userFiles.js';
+import { LOG_DIRECTORY, createLogFile } from './logFile.js';
 
 let keepAwakeBlockerId = null;
 
@@ -52,11 +53,16 @@ const parentWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.get
 export function registerIpcHandlers() {
   handle('system:getInfo', () => ({ appVersion: app.getVersion(), platform: 'electron' }));
 
+  // Technisches Protokoll: rotierende Logdatei im App-Datenverzeichnis (11.5 Nr. 16).
+  const logFile = createLogFile(path.join(app.getPath('userData'), LOG_DIRECTORY));
+  logFile.append(`[info] [app] Start, Version ${app.getVersion()}, Electron ${process.versions.electron}`);
   handle('system:logError', (entry) => {
-    // Phase 4: rotierende Logdatei im App-Datenverzeichnis (11.5 Nr. 16).
+    const level = entry?.level === 'info' ? 'info' : 'error';
     const source = typeof entry?.source === 'string' ? entry.source : 'unbekannt';
     const message = typeof entry?.message === 'string' ? entry.message : String(entry);
-    console.error(`[${source}] ${message}`);
+    const stack = level === 'error' && typeof entry?.stack === 'string' ? ` | ${entry.stack}` : '';
+    if (level === 'error') console.error(`[${source}] ${message}`);
+    return logFile.append(`[${level}] [${source}] ${message}${stack}`);
   });
 
   handle('system:setKeepAwake', (on) => setKeepAwake(Boolean(on)));
