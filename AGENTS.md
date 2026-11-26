@@ -4,6 +4,8 @@ Offline, open-source (MIT) timing app for ice-hockey tournaments (youth tourname
 
 **Status:** Phases 0–3 (foundations; game timer and block control; schedule, tournament flow and plan editor; signals, spec §13) are done; next is Phase 4 (persistence and robustness). Phase progress is tracked in `Doc/Doku.md`. Deliberate gaps until later phases: runtime state and device settings (incl. signal sounds/volume) are in memory only in Electron (Phase 4: SQLite) — **plan files** (since Phase 2, `electron/planStore.js`, `userData/turnierplaene/`) and **user files** such as own signal sounds (since Phase 3, `electron/userFiles.js`, `userData/dateien/`, served as `app://local/user-files/<id>`) are already persisted; latency measurement and music ducking come in Phase 5; no restore / "Neu beginnen" after restart yet (Phase 4; reuse `actions.askToSaveCorrections()` and `checkPlanDate()`). Platform order is strictly Windows → Linux → Android; the Android exploration (§11.5 no. 12) happens at the start of Phase 6, so `web/` must stay free of Electron-specific code and use only standard web APIs available in an Android WebView. An earlier implementation of spec 1.3 (`main/` + `src/`, CommonJS/globals, `state.json`) is **not** part of this repository and is not migrated (§11.5 no. 15) — build the target structure below from scratch.
 
+**Before continuing, read `Doc/Offene-Punkte.md`** (confirmed bugs from the spec review to fix first, open questions A–C for the user, minor items).
+
 ## Commands
 
 - `npm start` — run the app in Electron

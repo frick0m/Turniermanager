@@ -13,6 +13,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuch
   - Bereits dauerhaft gespeichert werden **Plandateien** (seit Phase 2, `electron/planStore.js`) und **eigene Dateien** wie Signaltöne (seit Phase 3, `electron/userFiles.js`).
   - Latenzmessung der Signale und Ducking der Musik folgen in Phase 5.
   - „Neu beginnen / Fortsetzen“ nach einem Neustart fehlt, weil es keine Wiederherstellung gibt (Phase 4). `actions.askToSaveCorrections()` und `checkPlanDate()` sind dafür wiederverwendbar.
+- **Vor dem Weiterarbeiten `Doc/Offene-Punkte.md` lesen:** bestätigte Fehler aus dem Abgleich mit der Spezifikation (zuerst beheben), offene Fragen an den Nutzer (A–C) und Kleinigkeiten.
 - **Reihenfolge der Plattformen: strikt Windows → Linux → Android.** Die Android-Erkundung findet erst zu Beginn von Phase 6 statt (11.5 Nr. 12). Bis dahin darf `web/` keinen Electron-spezifischen Code enthalten und nur Standard-Web-APIs nutzen, die auch eine Android-WebView bietet. Alles Plattformspezifische gehört nach `electron/` bzw. in den Electron-Adapter.
 - Eine frühere Umsetzung nach Spezifikation v1.3 (`main/`, `src/`, `state.json`) ist nicht Teil dieses Repositorys und wird nicht übernommen (11.5 Nr. 15).
 - `AGENTS.md` ist die Anleitung für andere KI-Werkzeuge mit demselben Inhalt (englisch). Wenn sich Architektur, Befehle oder Stand ändern, `CLAUDE.md`, `AGENTS.md` und `Doc/Doku.md` gemeinsam pflegen.
