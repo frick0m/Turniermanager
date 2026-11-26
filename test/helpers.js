@@ -42,6 +42,7 @@ export function createDriver({ mono = 1000, wall = new Date(2026, 10, 21, 9, 0).
   let state = createInitialState();
   let now = { mono, wall };
   let effects = [];
+  let signals = [];
 
   const driver = {
     get state() { return state; },
@@ -49,10 +50,18 @@ export function createDriver({ mono = 1000, wall = new Date(2026, 10, 21, 9, 0).
     get mono() { return now.mono; },
     get effects() { return effects; },
 
+    /** Seit dem letzten Aufruf ausgelöste Signale ({ kind, key }) – danach geleert. */
+    takeSignals() {
+      const taken = signals;
+      signals = [];
+      return taken;
+    },
+
     dispatch(type, payload) {
       const result = reduce(state, createEvent(type, now, payload));
       state = result.state;
       effects = result.effects;
+      signals.push(...effects.filter((e) => e.type === 'signal').map((e) => ({ ...e.payload, mono: now.mono })));
       return driver;
     },
 

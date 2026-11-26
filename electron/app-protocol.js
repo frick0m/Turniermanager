@@ -7,6 +7,9 @@ export const APP_SCHEME = 'app';
 export const APP_HOST = 'local';
 export const APP_ENTRY_URL = `${APP_SCHEME}://${APP_HOST}/index.html`;
 
+/** Eigene Dateien aus dem App-Datenverzeichnis (userFiles.js) liegen unter diesem Pfad. */
+export const USER_FILES_PREFIX = '/user-files/';
+
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -18,6 +21,14 @@ const MIME_TYPES = Object.freeze({
   '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.flac': 'audio/flac',
+  '.webm': 'audio/webm',
 });
 
 /**
@@ -50,6 +61,37 @@ export function resolveAppPath(webRoot, requestUrl) {
   const relative = path.relative(root, resolved);
   if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return null;
   return resolved;
+}
+
+/**
+ * Bildet `app://local/user-files/<Name>` auf eine Datei direkt im Ordner der
+ * eigenen Dateien ab. Liefert null für alles andere (keine Unterordner, kein Verlassen).
+ */
+export function resolveUserFilePath(userFilesRoot, requestUrl) {
+  let url;
+  try {
+    url = new URL(requestUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== `${APP_SCHEME}:` || url.host !== APP_HOST || !url.pathname.startsWith(USER_FILES_PREFIX)) return null;
+  let name;
+  try {
+    name = decodeURIComponent(url.pathname.slice(USER_FILES_PREFIX.length));
+  } catch {
+    return null;
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || name.includes('..')) return null;
+  return path.join(path.resolve(userFilesRoot), name);
+}
+
+/** Gehört die Anfrage zu den eigenen Dateien? */
+export function isUserFileRequest(requestUrl) {
+  try {
+    return new URL(requestUrl).pathname.startsWith(USER_FILES_PREFIX);
+  } catch {
+    return false;
+  }
 }
 
 /** MIME-Typ anhand der Dateiendung; unbekannte Endungen gelten als Binärdaten. */

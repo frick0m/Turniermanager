@@ -412,3 +412,50 @@ button.danger { border-color: var(--danger); }
 .dialog-input { width: 100%; margin-top: 0.5rem; }
 .row-actions { display: flex; gap: 0.4rem; margin-left: auto; }
 .row-name { flex: 1 1 9rem; min-width: 9rem; }
+
+/* ------------------------------------------------- Phase 3: Signale */
+
+.line-change { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Optisches Doppel (5.8): Reihenwechsel gelb pulsierend, Endsignal rot und länger. */
+.signal-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+}
+.signal-flash-label {
+  font-size: 18vh;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #111418;
+}
+.signal-flash.active[data-kind="lineChange"] {
+  background: rgba(250, 204, 21, 0.85);
+  animation: flash-line 1.2s ease-out;
+}
+.signal-flash.active[data-kind="end"] {
+  background: rgba(220, 38, 38, 0.9);
+  animation: flash-end 2.6s ease-out;
+}
+.signal-flash.active[data-kind="end"] .signal-flash-label { color: #fff; }
+@keyframes flash-line {
+  0%, 30%, 60% { opacity: 1; }
+  15%, 45% { opacity: 0.2; }
+  100% { opacity: 0; }
+}
+@keyframes flash-end {
+  0%, 20%, 40%, 60% { opacity: 1; }
+  10%, 30%, 50% { opacity: 0.3; }
+  100% { opacity: 0; }
+}
+
+/* Einstellungen */
+.settings-view { display: grid; gap: 1rem; padding: 1rem 1.25rem; }
+.settings-panel { display: grid; gap: 0.75rem; }
+.volume-slider { width: min(24rem, 50vw); height: var(--touch); }
+.volume-value { min-width: 4rem; font-variant-numeric: tabular-nums; }
+.settings-warning { margin: 0; color: var(--warning); font-weight: 600; }

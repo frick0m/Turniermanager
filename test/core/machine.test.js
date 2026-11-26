@@ -51,6 +51,6 @@ describe('Zustandsautomat (11.5 Nr. 4)', () => {
   });
 
   it('ohne Turnier: kein Wachhalten, Musik erlaubt (7, 9.2)', () => {
-    assert.deepEqual(levelTargets(createInitialState()), { keepAwake: false, musicAllowed: true });
+    assert.deepEqual(levelTargets(createInitialState()), { keepAwake: false, musicAllowed: true, signal: null });
   });
 });

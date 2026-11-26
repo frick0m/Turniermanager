@@ -47,7 +47,7 @@ function createStore() {
 defineContractTests('electron mit Plandateien', () => {
   const files = createStore();
   const interim = createMemoryPlatform({ platformName: 'electron' });
-  const bridge = createFakeBridge(files.store);
+  const bridge = createFakeBridge(files.store, interim.media);
   const mediaDevices = new EventTarget();
   return {
     platform: createElectronPlatform(bridge, { interim, mediaDevices }),

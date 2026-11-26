@@ -32,7 +32,7 @@ describe('Laufzeit-Store', () => {
     store.dispatch(EventType.TICK);
     assert.deepEqual(log, [
       ['notify'],
-      ['effects', [], { keepAwake: false, musicAllowed: true }],
+      ['effects', [], { keepAwake: false, musicAllowed: true, signal: null }],
     ]);
   });
 

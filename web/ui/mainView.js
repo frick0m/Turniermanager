@@ -6,7 +6,7 @@ import { INTERVAL_MAX_S, INTERVAL_MIN_S, MINUTE_MS } from '../core/time.js';
 import { button, el, setDisabled, setFieldValue, setHidden, setText, timeField } from './dom.js';
 import {
   blockTypeLabel, formatCountdown, formatDeviation, formatDuration, formatGameClock, formatInterval,
-  formatMinutes, formatTimeOfDay, timerStatusLabel,
+  formatMinutes, formatShortSpan, formatTimeOfDay, timerStatusLabel,
 } from './format.js';
 
 const INTERVAL_CHOICES = [15, 20, 30, 40, 45, 50, 60, 70, 75, 80, 90, 100, 105, 120, 150, 180, 210, 240, 270, 300];
@@ -29,6 +29,7 @@ export function createMainView(actions) {
   // --- Hauptzeit
   const mainTime = el('div', { class: 'main-time', dataset: { testid: 'main-time' } });
   const gameInfo = el('div', { class: 'game-info', dataset: { testid: 'game-info' } });
+  const lineChange = el('div', { class: 'line-change', dataset: { testid: 'next-line-change' } });
   const deviationHint = el('p', { class: 'deviation-hint' });
   const clockBlockInfo = el('p', { class: 'clock-block-info' });
   const plannedLabel = el('span', { class: 'planned-label', dataset: { testid: 'planned-start' } });
@@ -143,6 +144,7 @@ export function createMainView(actions) {
     el('div', { class: 'block-head' }, [typeBadge, blockName, statusLabel, plannedLabel]),
     mainTime,
     gameInfo,
+    lineChange,
     clockBlockInfo,
     scheduleLine,
     defaultsPanel,
@@ -227,6 +229,15 @@ export function createMainView(actions) {
       setText(deviationHint, '');
     }
     setHidden(deviationHint, !clock?.remainingDiffersFromDuration);
+
+    // Nächster Reihenwechsel (5.6)
+    setHidden(lineChange, !clock);
+    if (clock) {
+      const nextChange = q.nextLineChange(state, mono);
+      setText(lineChange, nextChange
+        ? `Nächster Wechsel: ${formatGameClock(nextChange.markMs)} (in ${formatShortSpan(nextChange.inMs)})`
+        : 'Nächster Wechsel: –');
+    }
 
     setHidden(clockBlockInfo, Boolean(clock));
     setText(clockBlockInfo, countdown?.name

@@ -15,7 +15,7 @@ function createSubject() {
   const interim = createMemoryPlatform({ platformName: 'electron' });
   // Pläne liegen hinter der Brücke; für den Test genügt dort eine Speicher-Ablage.
   const planBackend = createMemoryPlatform();
-  const bridge = createFakeBridge(planBackend.plans);
+  const bridge = createFakeBridge(planBackend.plans, planBackend.media);
   const mediaDevices = new EventTarget();
   const platform = createElectronPlatform(bridge, { interim, mediaDevices });
   return {

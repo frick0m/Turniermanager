@@ -4,9 +4,11 @@
 import { assertImplementsContract } from './platform/contract.js';
 import { createMemoryPlatform } from './platform/memory.js';
 import { createElectronPlatform } from './platform/electron.js';
-import { reduce } from './core/machine.js';
+import { EffectType, reduce } from './core/machine.js';
 import { createInitialState } from './core/state.js';
-import { levelTargets } from './core/queries.js';
+import { levelTargets, parseSignalTarget } from './core/queries.js';
+import { createSignalController } from './audio/signalController.js';
+import { createSignalPlayer } from './audio/signalPlayer.js';
 import { systemClock } from './runtime/clock.js';
 import { createEffectRunner } from './runtime/effects.js';
 import { ensureSamplePlans } from './runtime/samplePlans.js';
@@ -30,11 +32,28 @@ const platform = assertImplementsContract(selectPlatform());
 
 // Die Oberfläche entsteht nach dem Store; bis dahin landen Meldungen in der Konsole.
 let showBanner = (message) => console.error(message);
+let flashSignal = () => {};
+
+// --- Signale (5.8, 11.5 Nr. 7)
+const player = createSignalPlayer({
+  createContext: () => new AudioContext({ latencyHint: 'interactive' }),
+  onProblem: () => showBanner(
+    'Ton ist blockiert – Signale werden nur optisch angezeigt. Bitte einmal auf die Oberfläche tippen.',
+    'audio-suspended',
+  ),
+});
+const signals = createSignalController({ platform, player, onWarning: (message, id) => showBanner(message, id) });
 
 const effects = createEffectRunner({
-  handlers: {},
+  handlers: {
+    [EffectType.SIGNAL]: ({ kind, key }) => {
+      flashSignal(kind);
+      player.play(kind, key);
+    },
+  },
   levels: {
     keepAwake: (on) => platform.system.setKeepAwake(on),
+    signal: (target) => player.schedule(parseSignalTarget(target)),
     // Phase 5: Musiksteuerung reagiert auf musicAllowed (7).
     musicAllowed: () => {},
   },
@@ -52,11 +71,32 @@ const store = createStore({
   levelTargets,
 });
 
-const ui = mountApp(document.getElementById('app'), { platform, store, clock: systemClock });
+const ui = mountApp(document.getElementById('app'), { platform, store, clock: systemClock, signals });
 showBanner = ui.showBanner;
+flashSignal = ui.flashSignal;
 
 window.addEventListener('error', (event) => logError('ui', event.error ?? event.message));
 window.addEventListener('unhandledrejection', (event) => logError('ui', event.reason));
+
+// Audio-Kontext bei jeder Nutzeraktion und nach Rückkehr wieder aktivieren (11.5 Nr. 7).
+const resumeAudio = () => player.resume().catch(() => {});
+window.addEventListener('pointerdown', resumeAudio, true);
+window.addEventListener('keydown', resumeAudio, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeAudio(); });
+
+// Wechsel oder Wegfall des Audio-Ausgabegeräts (5.8, 12).
+platform.system.onAudioOutputChange(() => showBanner(
+  'Audio-Ausgabegerät wurde gewechselt oder entfernt – Verbindung zur Lautsprecheranlage prüfen. Signale werden weiterhin auch optisch angezeigt.',
+  'audio-output',
+));
+
+// Signaltöne vor dem ersten Takt bereitstellen, damit kein Signal ohne Klang geplant wird.
+try {
+  await signals.load();
+  document.body.dataset.signalsReady = 'true';
+} catch (error) {
+  showBanner(`Signaltöne konnten nicht vorbereitet werden: ${logError('signals', error)}`);
+}
 
 createTicker(store).start();
 

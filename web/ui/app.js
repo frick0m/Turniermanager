@@ -7,23 +7,32 @@ import { createActions } from './actions.js';
 import { createBlockListView } from './blockListView.js';
 import { button, el, setHidden, setText } from './dom.js';
 import { createEditorView } from './editorView.js';
+import { createFlash } from './flash.js';
 import { formatWallClock } from './format.js';
 import { installFixedKeys } from './keyboard.js';
 import { createMainView } from './mainView.js';
 import { createPlanFiles } from './planFiles.js';
 import { createPlanPicker } from './planPicker.js';
+import { createSettingsView } from './settingsView.js';
 
 const HINT_DURATION_MS = 2500;
 
 /**
  * @param {HTMLElement} root
- * @param {{ platform: object, store: object, clock: { now(): {mono:number, wall:number} } }} deps
+ * @param {object} deps
+ * @param {object} deps.platform
+ * @param {object} deps.store
+ * @param {{ now(): {mono:number, wall:number} }} deps.clock
+ * @param {ReturnType<import('../audio/signalController.js').createSignalController>} deps.signals
  */
-export function mountApp(root, { platform, store, clock }) {
+export function mountApp(root, { platform, store, clock, signals }) {
   // --- Banner: ungefragte Meldungen, nie modal (10.1)
   const banners = el('div', { class: 'banners', attrs: { role: 'status', 'aria-live': 'polite' }, dataset: { testid: 'banners' } });
-  function showBanner(message) {
+  /** Ungefragte Meldung; mit `id` ersetzt sie eine bestehende gleicher Kennung statt sich zu stapeln. */
+  function showBanner(message, id = null) {
+    if (id) banners.querySelector(`[data-banner-id="${id}"]`)?.remove();
     const banner = el('div', { class: 'banner' }, [el('span', { text: message })]);
+    if (id) banner.dataset.bannerId = id;
     banner.append(button('×', () => banner.remove(), { class: 'banner-close', title: 'Meldung schließen' }));
     banners.append(banner);
   }
@@ -44,7 +53,9 @@ export function mountApp(root, { platform, store, clock }) {
   const planFiles = createPlanFiles({ platform, store, showBanner });
 
   // --- Ansichten
-  let view = 'main'; // 'main' | 'editor'
+  let view = 'main'; // 'main' | 'editor' | 'settings'
+  const flash = createFlash();
+  const settingsView = createSettingsView({ signals, showHint, onClose: () => { view = 'main'; } });
   let pickerRequested = false;
 
   const mainView = createMainView(actions);
@@ -87,6 +98,7 @@ export function mountApp(root, { platform, store, clock }) {
   const plansButton = button('Pläne', () => togglePicker(), { class: 'header-button', testid: 'show-plans' });
   const resetButton = button('Turnier zurücksetzen', () => actions.resetTournament(), { class: 'header-button danger', testid: 'reset-tournament' });
   const endButton = button('Turnier beenden', () => actions.endTournament(), { class: 'header-button danger', testid: 'end-tournament' });
+  const settingsButton = button('Einstellungen', () => { settingsView.open(); view = 'settings'; }, { class: 'header-button', testid: 'open-settings' });
   const header = el('header', { class: 'app-header' }, [
     el('h1', { class: 'app-title', text: 'Turniermanager' }),
     tournamentLabel,
@@ -96,6 +108,7 @@ export function mountApp(root, { platform, store, clock }) {
     plansButton,
     resetButton,
     endButton,
+    settingsButton,
     versionInfo,
   ]);
 
@@ -104,7 +117,7 @@ export function mountApp(root, { platform, store, clock }) {
     if (pickerRequested) picker.refresh();
   }
 
-  root.replaceChildren(header, banners, hint, picker.root, tournamentView, editor.root);
+  root.replaceChildren(header, banners, hint, picker.root, tournamentView, editor.root, settingsView.root, flash.root);
 
   installFixedKeys({
     space: () => actions.space(),
@@ -131,18 +144,22 @@ export function mountApp(root, { platform, store, clock }) {
     }
 
     const inEditor = view === 'editor';
+    const inSettings = view === 'settings';
     setText(wallClock, formatWallClock(now.wall));
     setText(tournamentLabel, q.tournamentName(state) ?? '');
-    for (const node of [correctButton, plansButton, resetButton, endButton]) setHidden(node, !loaded || inEditor);
+    const elsewhere = inEditor || inSettings;
+    for (const node of [correctButton, plansButton, resetButton, endButton]) setHidden(node, !loaded || elsewhere);
+    setHidden(settingsButton, elsewhere);
     setText(plansButton, pickerRequested ? 'Pläne ausblenden' : 'Pläne');
-    setHidden(picker.root, inEditor || (loaded && !pickerRequested));
-    setHidden(tournamentView, inEditor || !loaded);
+    setHidden(picker.root, elsewhere || (loaded && !pickerRequested));
+    setHidden(tournamentView, elsewhere || !loaded);
     setHidden(editor.root, !inEditor);
+    setHidden(settingsView.root, !inSettings);
     root.dataset.view = view;
 
     if (inEditor) {
       editor.render(state, now);
-    } else if (loaded) {
+    } else if (loaded && !inSettings) {
       mainView.render(state, now);
       blockListView.render(state, now.wall);
     }
@@ -151,6 +168,8 @@ export function mountApp(root, { platform, store, clock }) {
 
   return {
     showBanner,
+    /** Optisches Doppel eines Signals (5.8). */
+    flashSignal: (kind) => flash.show(kind),
     /** Startet die Darstellung (nach dem Bereitstellen der Pläne). */
     async start() {
       await picker.refresh();

@@ -11,7 +11,20 @@ import {
   computeSchedule, entryBlockIndex, minutesToTimeOfDay, timeOfDayToMinutes,
 } from './schedule.js';
 import * as timer from './gameTimer.js';
+import {
+  CrossingMode, crossMarks, emptyMarks, marksForWaitingGame,
+} from './marks.js';
 import { MINUTE_MS, isValidGameDuration, isValidInterval } from './time.js';
+
+/** Signalarten (5.4, 5.7). */
+export const SignalKind = Object.freeze({
+  LINE_CHANGE: 'lineChange',
+  END: 'end',
+});
+
+/** Schlüssel schützen jedes Signal vor Doppelausführung (11.5 Nr. 5). */
+export const lineChangeSignal = (runId, markMs) => ({ kind: SignalKind.LINE_CHANGE, key: `buzzer:${runId}:${markMs}` });
+export const endSignal = (runId, count) => ({ kind: SignalKind.END, key: `end:${runId}:${count}` });
 
 export const ActivationMode = Object.freeze({
   NEW: 'new',
@@ -152,6 +165,13 @@ function addRun(tournament, index, mode, previous, at) {
   else if (mode === ActivationMode.RESTART) run = kind.createRun(base, kind.settingsOf(previous));
   else run = kind.createRun(base, effectiveSettings(tournament, index));
 
+  if (!kind.hasGameTimer) {
+    // Endsignal nur, wenn der Countdown bei Aktivierung noch nicht abgelaufen ist (5.7).
+    const schedule = computeSchedule(tournament.plan);
+    const targetMs = index + 1 < blockCount(tournament) ? schedule.blocks[index + 1].startMs : schedule.endMs;
+    run = { ...run, clock: { endArmed: kind.endSignalEnabled(block) && at.wall < targetMs, endCount: 0 } };
+  }
+
   return {
     ...tournament,
     runs: [...tournament.runs, run],
@@ -234,16 +254,28 @@ export function restartActiveBlock(tournament, at) {
 
 // --------------------------------------------------------------- Spieluhr
 
-function updateActiveGame(tournament, update) {
-  const run = activeRun(tournament);
-  if (!run?.game) return tournament;
-  const game = update(run.game);
-  if (game === run.game) return tournament;
-  const everStarted = game.everStarted || game.timer.status === timer.TimerStatus.RUNNING;
-  const updated = { ...run, game: { ...game, everStarted } };
-  return { ...tournament, runs: tournament.runs.map((r) => (r.id === run.id ? updated : r)) };
+function replaceRun(tournament, run) {
+  return { ...tournament, runs: tournament.runs.map((r) => (r.id === run.id ? run : r)) };
 }
 
+/**
+ * Ändert den aktiven Spieldurchlauf. `change(game, run)` liefert { game, signals }.
+ * @returns {{ tournament: object, signals: Array<{kind:string, key:string}> }}
+ */
+function changeActiveGame(tournament, change) {
+  const run = activeRun(tournament);
+  if (!run?.game) return { tournament, signals: [] };
+  const { game, signals = [] } = change(run.game, run);
+  if (game === run.game) return { tournament, signals };
+  const everStarted = game.everStarted || game.timer.status === timer.TimerStatus.RUNNING;
+  return { tournament: replaceRun(tournament, { ...run, game: { ...game, everStarted } }), signals };
+}
+
+function updateActiveGame(tournament, update) {
+  return changeActiveGame(tournament, (game) => ({ game: update(game) })).tournament;
+}
+
+/** Timer-Änderung ohne Wirkung auf Marken (Start, Pause, Weiter). */
 function updateActiveTimer(tournament, update) {
   return updateActiveGame(tournament, (game) => {
     const next = update(game.timer);
@@ -251,37 +283,100 @@ function updateActiveTimer(tournament, update) {
   });
 }
 
+/**
+ * Restzeit-Änderung durch Korrektur oder Sync mit Wirkung auf die Marken (5.5):
+ * bei laufendem Timer Nachhol-Regel, sonst still übersprungen; nach oben
+ * werden übersprungene Marken wieder offen.
+ */
+function correctActiveGame(tournament, at, changeTimer) {
+  return changeActiveGame(tournament, (game, run) => {
+    const from = timer.remainingAt(game.timer, at.mono);
+    const wasRunning = game.timer.status === timer.TimerStatus.RUNNING;
+    const { timer: next, reachedZero = false } = changeTimer(game.timer);
+    if (next === game.timer) return { game };
+    const to = timer.remainingAt(next, at.mono);
+    const crossing = crossMarks(game, from, to, wasRunning ? CrossingMode.CATCH_UP : CrossingMode.SILENT);
+    const signals = crossing.soundedMark === null ? [] : [lineChangeSignal(run.id, crossing.soundedMark)];
+    let { endCount } = game;
+    if (reachedZero) {
+      endCount += 1;
+      signals.push(endSignal(run.id, endCount));
+    }
+    return { game: { ...game, timer: next, marks: crossing.marks, endCount }, signals };
+  });
+}
+
 export const startGame = (t, at) => updateActiveTimer(t, (tm) => timer.start(tm, at.mono));
 export const pauseGame = (t, at) => updateActiveTimer(t, (tm) => timer.pause(tm, at.mono));
 export const resumeGame = (t, at) => updateActiveTimer(t, (tm) => timer.resume(tm, at.mono));
-export const adjustRemaining = (t, deltaMs, at) => updateActiveTimer(t, (tm) => timer.adjustBy(tm, deltaMs, at.mono));
-export const setRemaining = (t, remainingMs, at) => updateActiveTimer(t, (tm) => timer.setRemaining(tm, remainingMs, at.mono));
 
-/** Sync (5.3). @returns {{ tournament, reachedZero }} */
-export function syncGame(tournament, at) {
-  let reachedZero = false;
-  const next = updateActiveTimer(tournament, (tm) => {
-    const result = timer.sync(tm, at.mono);
-    reachedZero = result.reachedZero;
-    return result.timer;
-  });
-  return { tournament: next, reachedZero };
-}
+/** Relative Korrektur (5.2). Korrektur auf 00:00 beendet ohne Endsignal. @returns {{ tournament, signals }} */
+export const adjustRemaining = (t, deltaMs, at) => correctActiveGame(t, at, (tm) => ({ timer: timer.adjustBy(tm, deltaMs, at.mono) }));
 
-/** Zeitablauf bis `mono`. @returns {{ tournament, reachedZero }} */
-export function advanceTime(tournament, mono) {
-  let reachedZero = false;
-  const next = updateActiveTimer(tournament, (tm) => {
-    const result = timer.advance(tm, mono);
-    reachedZero = result.reachedZero;
-    return result.timer;
+/** Absolute Korrektur, gültig ab `at` (5.2). @returns {{ tournament, signals }} */
+export const setRemaining = (t, remainingMs, at) => correctActiveGame(t, at, (tm) => ({ timer: timer.setRemaining(tm, remainingMs, at.mono) }));
+
+/** Sync (5.3); Sync auf 00:00 löst das Endsignal aus. @returns {{ tournament, signals }} */
+export const syncGame = (t, at) => correctActiveGame(t, at, (tm) => timer.sync(tm, at.mono));
+
+/**
+ * Zeitablauf von `fromMono` bis `toMono` (5.5, 5.7): erreichte offene Marken
+ * ertönen, bei 00:00 folgt das Endsignal.
+ * Mit `replay` (Rückgängig, 4.7) gilt stattdessen die Nachhol-Regel und es gibt kein Endsignal.
+ * @returns {{ tournament, signals }}
+ */
+export function advanceTime(tournament, fromMono, toMono, { replay = false } = {}) {
+  return changeActiveGame(tournament, (game, run) => {
+    if (game.timer.status !== timer.TimerStatus.RUNNING) return { game };
+    const start = fromMono === null ? game.timer.anchorMono : Math.max(fromMono, game.timer.anchorMono);
+    const from = timer.remainingAt(game.timer, start);
+    const { timer: next, reachedZero } = timer.advance(game.timer, toMono);
+    const to = timer.remainingAt(next, toMono);
+    const crossing = crossMarks(game, from, to, replay ? CrossingMode.CATCH_UP : CrossingMode.ELAPSE);
+    if (next === game.timer && crossing.marks === game.marks) return { game };
+    const signals = crossing.soundedMark === null ? [] : [lineChangeSignal(run.id, crossing.soundedMark)];
+    let { endCount } = game;
+    if (reachedZero && !replay) {
+      endCount += 1;
+      signals.push(endSignal(run.id, endCount));
+    }
+    return { game: { ...game, timer: next, marks: crossing.marks, endCount }, signals };
   });
-  return { tournament: next, reachedZero };
 }
 
 /** Pausiert einen laufenden Spieltimer rückdatiert auf `mono` (Takt-Lücke, 11.5 Nr. 8). */
 export function pauseGameAt(tournament, mono) {
   return updateActiveTimer(tournament, (tm) => timer.pauseAt(tm, mono));
+}
+
+// ------------------------------------------- Endsignal im Pausenblock (5.7)
+
+/**
+ * Prüft, ob der Countdown des aktiven Uhrzeitblocks 00:00 erreicht hat. Das
+ * Endsignal ertönt nur, wenn der Countdown bei laufender App kontinuierlich
+ * über 00:00 läuft (`continuous`: keine Takt-Lücke, kein Uhrzeitsprung) und das
+ * Endsignal für den Block eingeschaltet ist. Danach ist es nicht mehr scharf.
+ * @returns {{ tournament, signals }}
+ */
+export function checkClockBlockEnd(tournament, previousWall, wall, continuous) {
+  const run = activeRun(tournament);
+  if (!run?.clock?.endArmed) return { tournament, signals: [] };
+  const { targetMs } = nextBlockTarget(tournament);
+  if (wall < targetMs) return { tournament, signals: [] };
+  const block = activeBlock(tournament);
+  const fire = continuous && previousWall !== null && previousWall < targetMs && kindOf(block).endSignalEnabled(block);
+  const endCount = run.clock.endCount + (fire ? 1 : 0);
+  return {
+    tournament: replaceRun(tournament, { ...run, clock: { endArmed: false, endCount } }),
+    signals: fire ? [endSignal(run.id, endCount)] : [],
+  };
+}
+
+/** Ein bereits abgelaufener Countdown löst kein Endsignal mehr aus (z. B. nach Rückgängig, 5.7). */
+export function disarmIfOverdue(tournament, wall) {
+  const run = activeRun(tournament);
+  if (!run?.clock?.endArmed || wall < nextBlockTarget(tournament).targetMs) return tournament;
+  return replaceRun(tournament, { ...run, clock: { ...run.clock, endArmed: false } });
 }
 
 // --------------------------------------------- Spieldauer, Reihenzeit, Vorgabe
@@ -307,7 +402,9 @@ export function setGameDuration(tournament, durationMs, applyToFollowing) {
   // Unveränderte Spieldauer (z. B. nur „für alle folgenden“ angehakt) lässt
   // eine bereits korrigierte Restzeit stehen.
   const next = updateWaitingGame(tournament, (game) => (
-    game.durationMs === durationMs ? game : { ...game, durationMs, timer: timer.createTimer(durationMs) }
+    game.durationMs === durationMs
+      ? game
+      : { ...game, durationMs, timer: timer.createTimer(durationMs), marks: emptyMarks() }
   ));
   if (!applyToFollowing) return next;
   return withDefault(next, DefaultField.DURATION, { anchorBlockId: activeBlock(next).id, durationMs });
@@ -319,7 +416,11 @@ export function setGameInterval(tournament, intervalSeconds, applyToFollowing) {
   const run = activeRun(tournament);
   if (run?.game?.timer.status !== timer.TimerStatus.STOPPED) return tournament;
   const next = updateWaitingGame(tournament, (game) => (
-    game.intervalSeconds === intervalSeconds ? game : { ...game, intervalSeconds }
+    game.intervalSeconds === intervalSeconds ? game : {
+      ...game,
+      intervalSeconds,
+      marks: marksForWaitingGame(game.durationMs, intervalSeconds, game.timer.remainingMs),
+    }
   ));
   if (!applyToFollowing) return next;
   return withDefault(next, DefaultField.INTERVAL, { anchorBlockId: activeBlock(next).id, intervalSeconds });
@@ -340,10 +441,14 @@ export function clearDefault(tournament, field) {
   const plan = planSettings(activeBlock(tournament));
   return updateWaitingGame(cleared, (game) => {
     if (field === DefaultField.DURATION && game.durationMs === entry.durationMs) {
-      return { ...game, durationMs: plan.durationMs, timer: timer.createTimer(plan.durationMs) };
+      return { ...game, durationMs: plan.durationMs, timer: timer.createTimer(plan.durationMs), marks: emptyMarks() };
     }
     if (field === DefaultField.INTERVAL && game.intervalSeconds === entry.intervalSeconds) {
-      return { ...game, intervalSeconds: plan.intervalSeconds };
+      return {
+        ...game,
+        intervalSeconds: plan.intervalSeconds,
+        marks: marksForWaitingGame(game.durationMs, plan.intervalSeconds, game.timer.remainingMs),
+      };
     }
     return game;
   });
@@ -374,7 +479,7 @@ function replaceBlock(plan, index, block) {
  * Folgeblock eine feste Uhrzeit, wird diese verschoben. Wirkt auf die Turnierkopie.
  * @returns {{ tournament: object } | { error: string }}
  */
-export function moveClockBlockEnd(tournament, targetMs) {
+export function moveClockBlockEnd(tournament, targetMs, wall = null) {
   const block = activeBlock(tournament);
   if (kindOf(block).hasGameTimer) return { error: 'Nur in Pausen- und Penaltyblöcken möglich' };
   const { targetMs: currentTarget, nextIndex } = nextBlockTarget(tournament);
@@ -396,7 +501,14 @@ export function moveClockBlockEnd(tournament, targetMs) {
 
   const { errors } = validatePlan(plan, { running: true });
   if (errors.length > 0) return { error: errors[0].message };
-  return { tournament: { ...tournament, plan } };
+  let moved = { ...tournament, plan };
+  // Wird ein überfälliger Countdown wieder positiv, ist das Endsignal erneut scharf (4.3, 5.7).
+  const run = activeRun(moved);
+  if (wall !== null && run.clock && !run.clock.endArmed && kindOf(block).endSignalEnabled(block)
+      && nextBlockTarget(moved).targetMs > wall) {
+    moved = replaceRun(moved, { ...run, clock: { ...run.clock, endArmed: true } });
+  }
+  return { tournament: moved };
 }
 
 // ------------------------------------------------------ Plankorrektur (8.3)

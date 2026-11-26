@@ -6,8 +6,9 @@
 // Uhrzeitblöcke (`pause`, `penalty`): kein eigener Timer; Countdown nach der
 // Uhrzeit (Phase 2). Sie unterscheiden sich nur bei Musik und Endsignal.
 
-import { BlockType } from './plan.js';
+import { BlockType, blockEndSignal } from './plan.js';
 import * as timer from './gameTimer.js';
+import { emptyMarks } from './marks.js';
 
 /** Status eines Blocks in der Blockliste nach Abschluss seines letzten Durchlaufs (6.3). */
 export const CompletionStatus = Object.freeze({
@@ -19,11 +20,18 @@ const gameKind = Object.freeze({
   hasGameTimer: true,
   musicAllowed: false,
 
+  /** Endsignal bei 00:00 (5.7). */
+  endSignalEnabled() {
+    return true;
+  },
+
   /** Neuer Durchlauf mit den gegebenen Werten, Status `stopped` (4.4). */
   createRun(base, { durationMs, intervalSeconds }) {
     return {
       ...base,
-      game: { durationMs, intervalSeconds, everStarted: false, timer: timer.createTimer(durationMs) },
+      game: {
+        durationMs, intervalSeconds, everStarted: false, timer: timer.createTimer(durationMs), marks: emptyMarks(), endCount: 0,
+      },
     };
   },
 
@@ -36,6 +44,9 @@ const gameKind = Object.freeze({
         intervalSeconds: previous.game.intervalSeconds,
         everStarted: false,
         timer: timer.continueFrom(previous.game.timer),
+        // Zustände der Buzzer-Marken werden übernommen (4.6).
+        marks: structuredClone(previous.game.marks),
+        endCount: 0,
       },
     };
   },
@@ -72,10 +83,14 @@ const gameKind = Object.freeze({
   },
 });
 
-function clockKind({ musicAllowed }) {
+function clockKind({ musicAllowed, endSignal }) {
   return Object.freeze({
     hasGameTimer: false,
     musicAllowed,
+    /** Pausenblock: je Block abschaltbar (Standard an); Penaltyblock: nie (5.7). */
+    endSignalEnabled(block) {
+      return endSignal && blockEndSignal(block);
+    },
     createRun(base) {
       return { ...base, game: null };
     },
@@ -105,8 +120,8 @@ function clockKind({ musicAllowed }) {
 
 const KINDS = Object.freeze({
   [BlockType.GAME]: gameKind,
-  [BlockType.PAUSE]: clockKind({ musicAllowed: true }),
-  [BlockType.PENALTY]: clockKind({ musicAllowed: false }),
+  [BlockType.PAUSE]: clockKind({ musicAllowed: true, endSignal: true }),
+  [BlockType.PENALTY]: clockKind({ musicAllowed: false, endSignal: false }),
 });
 
 export function kindOf(block) {

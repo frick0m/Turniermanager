@@ -25,3 +25,12 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Zeit bis zum nächsten Block bzw. Turnierende, Zeitplanabweichung mit Prognose-Kennzeichnung, überfälliger nächster Block in der Blockliste.
   - Plankorrektur im laufenden Turnier über die Turnierkopie mit gesperrten Blöcken, fester Steuerleiste und Frage zum Mitverschieben fester Uhrzeiten.
   - Turnier zurücksetzen (Quelle nur bei Unterschied) und Turnier beenden mit geprüfter Speicher-Rückfrage.
+- Phase 3 – Signale:
+  - Reihenwechsel-Buzzer an festen Restzeit-Marken ab Spieldauer; Markenzustände offen/ertönt/still übersprungen; Nachhol-Regel (bis 5 s) bei Korrektur, Sync und Rückgängig; Korrektur nach oben öffnet übersprungene Marken wieder.
+  - Endsignal bei 00:00 im Spielblock (auch per Sync, erneut nach hinzugefügter Zeit) und – je Block abschaltbar – im Pausenblock; keines bei manueller Korrektur, Uhrzeitsprung, Standby, Plankorrektur, Rückgängig oder bereits überfälligem Block.
+  - Anzeige „Nächster Wechsel: MM:SS (in M:SS)“.
+  - Signaltöne per Klangsynthese (keine Tondateien im Build), im Audiosystem vorausgeplant; vier eingebaute Klänge, eigene Tondatei wählbar (wird ins App-Datenverzeichnis kopiert), Rückfall auf den Standardton.
+  - Optisches Doppel („WECHSEL“ gelb, „ENDE“ rot), eigene Signal-Lautstärke, Testton, Warnungen bei gleichem Ton für beide Signale, bei blockiertem Ton und bei Wechsel des Audio-Ausgabegeräts.
+
+### Korrigiert
+- Spezifikation 5.4: Beispiel „20:00 mit 90 s“ endet bei 00:30, nicht bei 01:00.

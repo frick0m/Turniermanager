@@ -10,13 +10,13 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Phasen 0 bis 2 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor). Nächster Schritt: **Phase 3 – Signale** (Spezifikation 13).
+Phasen 0 bis 3 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale). Nächster Schritt: **Phase 4 – Persistenz, Plattformschicht und Robustheit** (Spezifikation 13).
 
-Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen, Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage.
+Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen, Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal mit optischem Doppel, wählbaren Tönen und Testton.
 
 Noch nicht enthalten:
-- Reihenwechsel-Buzzer und Endsignal (Phase 3)
-- Speichern des Turnierstands: Nach dem Schließen ist das laufende Turnier weg (Phase 4). **Turnierpläne** werden dagegen bereits dauerhaft gespeichert (Ordner `turnierplaene` im App-Datenverzeichnis, unter Windows `%APPDATA%Turniermanager	urnierplaene`).
+- Latenzmessung der Signale und Musik (Phase 5)
+- Speichern des Turnierstands und der Geräteeinstellungen: Nach dem Schließen sind das laufende Turnier sowie Signal-Lautstärke und Tonwahl weg (Phase 4). **Turnierpläne** werden dagegen bereits dauerhaft gespeichert (Ordner `turnierplaene` im App-Datenverzeichnis, unter Windows `%APPDATA%Turniermanager	urnierplaene`).
 
 ---
 
@@ -27,7 +27,7 @@ Noch nicht enthalten:
 | 0 – Grundlagen | Electron exakt festgelegt, Ordnerstruktur, ES-Module, `app://`, Sandbox, Einzelinstanz; Plattformschnittstelle mit Speicher-Implementierung und Vertragstest; Kern-Gerüst (Zustandsautomat, Effekte), Teststruktur mit `node:test` | erledigt |
 | 1 – Spieltimer und Blocksteuerung | Plan laden, Spielblöcke, Start/Pause/Weiter, Korrektur, Sync, Nächster Block, Durchläufe, Springen, Block neu starten, Rückgängig | erledigt |
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | erledigt (Plandateien bereits dauerhaft gespeichert) |
-| 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | offen |
+| 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | offen |
 | 5 – Musik, Oberfläche, Windows-Build | Musik/Playlist, Logo, Touch-Oberfläche, Portable EXE, Latenzmessung, Checkliste, Abnahmetest mit Stadionuhr | offen |
 | 6 – Linux- und Android-Build | AppImage/`.deb`, Android-Erkundung, Capacitor-Hülle, signierte APK | offen |
@@ -58,7 +58,7 @@ npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # portable Windows-EXE (ab Phase 5 relevant)
 ```
 
-Stand Phase 2: `npm test` → 258 Tests bestanden; `npm run test:smoke` → 49 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche).
+Stand Phase 3: `npm test` → 303 Tests bestanden; `npm run test:smoke` → 62 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche und hörbarer Signaltöne).
 
 ---
 

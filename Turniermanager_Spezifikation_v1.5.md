@@ -13,6 +13,7 @@
 |---|---|---|
 | Umsetzungsreihenfolge | Plattformen werden strikt nacheinander umgesetzt: Windows, dann Linux, dann Android | 11.5, 13 |
 | Android-Erkundung | Aus Phase 0 an den Anfang von Phase 6 verschoben; bis dahin sichert die plattformneutrale Gestaltung von `web/` die Android-Tauglichkeit ab | 11.5 Nr. 12, 13 |
+| Buzzer-Beispiel | Rechenfehler im Beispiel korrigiert: Bei 20:00 und 90 s ist die letzte Marke 00:30, nicht 01:00 | 5.4 |
 
 ## Änderungen gegenüber 1.3
 
@@ -373,7 +374,7 @@ Die Buzzer hängen an **festen Restzeit-Marken**, gezählt von der Spieldauer de
 Beispiele:
 - Spieldauer 24:00, Reihenzeit 60 s → Marken bei 23:00, 22:00, 21:00 … 01:00 und 00:00.
 - Spieldauer 24:00, Reihenzeit 90 s → 22:30, 21:00, 19:30 … 01:30, 00:00.
-- Spieldauer 20:00 (verkürzt), Reihenzeit 90 s → 18:30, 17:00, 15:30 … 01:00.
+- Spieldauer 20:00 (verkürzt), Reihenzeit 90 s → 18:30, 17:00, 15:30 … 02:00, 00:30.
 
 Ein Buzzer ertönt genau in dem Moment, in dem die Restzeit den Markenwert exakt erreicht, also wenn die Anzeige auf diesen Wert springt (5.1).
 

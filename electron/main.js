@@ -5,8 +5,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { APP_ENTRY_URL, APP_SCHEME, mimeTypeFor, resolveAppPath } from './app-protocol.js';
+import {
+  APP_ENTRY_URL, APP_SCHEME, isUserFileRequest, mimeTypeFor, resolveAppPath, resolveUserFilePath,
+} from './app-protocol.js';
 import { registerIpcHandlers } from './ipc.js';
+import { USER_FILES_DIRECTORY } from './userFiles.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.join(here, '..', 'web');
@@ -46,8 +49,11 @@ function start() {
 }
 
 function registerAppProtocol() {
+  const userFilesRoot = path.join(app.getPath('userData'), USER_FILES_DIRECTORY);
   protocol.handle(APP_SCHEME, async (request) => {
-    const filePath = resolveAppPath(WEB_ROOT, request.url);
+    const filePath = isUserFileRequest(request.url)
+      ? resolveUserFilePath(userFilesRoot, request.url)
+      : resolveAppPath(WEB_ROOT, request.url);
     if (!filePath) return new Response('Nicht gefunden', { status: 404 });
     try {
       const body = await readFile(filePath);

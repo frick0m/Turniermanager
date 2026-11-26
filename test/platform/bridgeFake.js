@@ -20,8 +20,9 @@ export function envelope(target) {
 
 /**
  * @param {object} plans Implementierung des Themas `plans` (memory oder Plandatei-Ablage)
+ * @param {object} [media] Implementierung von importUserFile/getUserFileUrl
  */
-export function createFakeBridge(plans) {
+export function createFakeBridge(plans, media = null) {
   const lifecycleListeners = new Set();
   const calls = [];
   const system = envelope({
@@ -40,5 +41,6 @@ export function createFakeBridge(plans) {
     },
     system,
     plans: envelope(plans),
+    media: media ? envelope({ importUserFile: media.importUserFile, getUserFileUrl: media.getUserFileUrl }) : null,
   };
 }

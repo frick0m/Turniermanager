@@ -4,6 +4,7 @@
 
 import { CompletionStatus, kindOf } from './blockKinds.js';
 import { TimerStatus, remainingAt } from './gameTimer.js';
+import { nextOpenMark } from './marks.js';
 import { computeSchedule, isPlanForOtherDay } from './schedule.js';
 import { UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
@@ -56,12 +57,71 @@ export function tournamentPlanId(state) {
 
 /**
  * Soll-Werte der Zustands-Effekte (11.5 Nr. 5).
- * Wachhalten, solange ein Turnier läuft (9.2); Musik nur ohne Turnier oder im Pausenblock (7).
+ * - keepAwake: solange ein Turnier läuft (9.2)
+ * - musicAllowed: ohne Turnier oder im Pausenblock (7)
+ * - signal: nächstes vorauszuplanendes Signal als Text `Art|Schlüssel|monotone Zeit` oder null (11.5 Nr. 7)
  */
 export function levelTargets(state) {
   const t = state.tournament;
-  if (!t) return { keepAwake: false, musicAllowed: true };
-  return { keepAwake: true, musicAllowed: kindOf(tm.activeBlock(t)).musicAllowed };
+  if (!t) return { keepAwake: false, musicAllowed: true, signal: null };
+  const upcoming = upcomingSignal(state);
+  return {
+    keepAwake: true,
+    musicAllowed: kindOf(tm.activeBlock(t)).musicAllowed,
+    signal: upcoming ? `${upcoming.kind}|${upcoming.key}|${upcoming.atMono}` : null,
+  };
+}
+
+/** Liest den Soll-Wert `signal` aus levelTargets wieder als Objekt. */
+export function parseSignalTarget(text) {
+  if (!text) return null;
+  const [kind, key, atMono] = text.split('|');
+  return { kind, key, atMono: Number(atMono) };
+}
+
+// Pausen-Countdown nach der Uhrzeit: monotoner Zeitpunkt auf 10 ms gerundet,
+// damit kleine Schwankungen zwischen Uhrzeit und monotoner Zeit kein
+// ständiges Neuplanen auslösen.
+const CLOCK_SIGNAL_GRID_MS = 10;
+
+/**
+ * Nächstes Signal, das im Audiosystem vorausgeplant werden kann (11.5 Nr. 7):
+ * nächste offene Buzzer-Marke bzw. 00:00 bei laufendem Spieltimer, oder das
+ * Endsignal eines scharfen Pausen-Countdowns. { kind, key, atMono } oder null.
+ */
+export function upcomingSignal(state) {
+  const t = state.tournament;
+  if (!t) return null;
+  const run = tm.activeRun(t);
+  const block = tm.activeBlock(t);
+  if (run?.game) {
+    const { timer } = run.game;
+    if (timer.status !== TimerStatus.RUNNING) return null;
+    const mark = nextOpenMark(run.game, timer.remainingMs);
+    if (mark !== null) {
+      return { ...tm.lineChangeSignal(run.id, mark), atMono: timer.anchorMono + (timer.remainingMs - mark) };
+    }
+    return { ...tm.endSignal(run.id, run.game.endCount + 1), atMono: timer.anchorMono + timer.remainingMs };
+  }
+  if (run?.clock?.endArmed && kindOf(block).endSignalEnabled(block) && state.ticks.last) {
+    const { targetMs } = tm.nextBlockTarget(t);
+    const offset = state.ticks.last.wall - state.ticks.last.mono;
+    const atMono = Math.round((targetMs - offset) / CLOCK_SIGNAL_GRID_MS) * CLOCK_SIGNAL_GRID_MS;
+    return { ...tm.endSignal(run.id, run.clock.endCount + 1), atMono };
+  }
+  return null;
+}
+
+/**
+ * Nächster Reihenwechsel (5.6): nächste offene Marke unterhalb der Restzeit
+ * und Countdown dorthin. { markMs, inMs } oder null („–“).
+ */
+export function nextLineChange(state, mono) {
+  const game = activeGame(state);
+  if (!game) return null;
+  const remaining = remainingAt(game.timer, mono);
+  const mark = nextOpenMark(game, remaining);
+  return mark === null ? null : { markMs: mark, inMs: remaining - mark };
 }
 
 // --------------------------------------------------------- Aktiver Block

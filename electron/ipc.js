@@ -3,14 +3,16 @@
 // weil Fehlerklassen IPC nicht überstehen; der Electron-Adapter macht daraus
 // wieder PlatformError.
 //
-// Stand: Themen `system` und `plans` (Plandateien seit Phase 2).
-// Laufzeitdaten (SQLite) und Einstellungen folgen in Phase 4, Medien in Phase 5.
+// Stand: Themen `system`, `plans` (Plandateien seit Phase 2) und aus `media` die
+// eigenen Dateien (Signaltöne seit Phase 3). Laufzeitdaten (SQLite) und
+// Einstellungen folgen in Phase 4, Musik in Phase 5.
 
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, powerSaveBlocker } from 'electron';
 import path from 'node:path';
 
 import { PlatformErrorCode } from '../web/platform/contract.js';
 import { PLANS_DIRECTORY, createPlanStore } from './planStore.js';
+import { USER_FILES_DIRECTORY, createUserFileStore } from './userFiles.js';
 
 let keepAwakeBlockerId = null;
 
@@ -69,6 +71,12 @@ export function registerIpcHandlers() {
   handle('plans:remove', (id) => plans.remove(id));
   handle('plans:importFile', () => plans.importFile());
   handle('plans:exportFile', (id) => plans.exportFile(id));
+
+  const userFiles = createUserFileStore(path.join(app.getPath('userData'), USER_FILES_DIRECTORY), {
+    showOpenDialog: (options) => dialog.showOpenDialog(parentWindow(), options),
+  });
+  handle('media:importUserFile', (kind) => userFiles.importUserFile(kind));
+  handle('media:getUserFileUrl', (fileId) => userFiles.getUserFileUrl(fileId));
 
   powerMonitor.on('suspend', () => sendLifecycle('suspend'));
   powerMonitor.on('resume', () => sendLifecycle('resume'));

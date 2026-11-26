@@ -29,7 +29,10 @@ describe('Plan laden (4.2)', () => {
     assert.equal(q.tournamentName(d.state), 'Beispielturnier');
     assert.equal(q.activeBlockInfo(d.state).id, 'prep');
     assert.equal(clock(d), null);
-    assert.deepEqual(q.levelTargets(d.state), { keepAwake: true, musicAllowed: true });
+    const targets = q.levelTargets(d.state);
+    assert.equal(targets.keepAwake, true);
+    assert.equal(targets.musicAllowed, true);
+    assert.match(targets.signal, /^end|end:run-1:1|/, 'Endsignal der Vorbereitung vorausgeplant');
   });
 
   it('die Turnierkopie ist unabhängig vom übergebenen Plan', () => {
@@ -46,7 +49,7 @@ describe('Plan laden (4.2)', () => {
   it('Turnier beenden: kein Turnier, Musik erlaubt, kein Wachhalten', () => {
     const d = createDriver().load().dispatch(E.TOURNAMENT_END);
     assert.equal(q.hasTournament(d.state), false);
-    assert.deepEqual(q.levelTargets(d.state), { keepAwake: false, musicAllowed: true });
+    assert.deepEqual(q.levelTargets(d.state), { keepAwake: false, musicAllowed: true, signal: null });
   });
 });
 

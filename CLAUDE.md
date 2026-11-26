@@ -7,10 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuchs, Reihenwechsel auf Signal). Es gibt keine Mannschaften, Ergebnisse, Tabellen und keine Cloud.
 
 - **Maßgebliche Quelle ist `Turniermanager_Spezifikation_v1.5.md`.** Bei Fragen zum fachlichen Verhalten zuerst dort nachlesen. Die Abschnittsnummern (z. B. 4.7, 5.5, 11.5) eignen sich als Referenz in Code-Kommentaren und Tests.
-- **Phasen 0 bis 2 sind umgesetzt** (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor). Als Nächstes folgt Phase 3 (Signale). Den Phasenstand führt `Doc/Doku.md`.
+- **Phasen 0 bis 3 sind umgesetzt** (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale). Als Nächstes folgt Phase 4 (Persistenz und Robustheit). Den Phasenstand führt `Doc/Doku.md`.
 - Bewusste Lücken bis zu späteren Phasen (nicht als Fehler „reparieren“, sondern in der jeweiligen Phase umsetzen):
-  - Keine Signale und keine Buzzer-Marken (Phase 3). Ansatzpunkte: `reachedZero` in `machine.js`/`passTime`, Countdown-Ende im Pausenblock, Sync auf 00:00.
-  - Laufzeitdaten und Einstellungen liegen in Electron nur im Arbeitsspeicher; nach dem Schließen ist der Turnierstand weg (Phase 4: SQLite). **Plandateien** werden dagegen schon seit Phase 2 dauerhaft gespeichert (`electron/planStore.js`), sonst wäre der Editor nutzlos.
+  - Laufzeitdaten und Geräteeinstellungen (auch Signaltöne und Lautstärke) liegen in Electron nur im Arbeitsspeicher; nach dem Schließen sind sie weg (Phase 4: SQLite).
+  - Bereits dauerhaft gespeichert werden **Plandateien** (seit Phase 2, `electron/planStore.js`) und **eigene Dateien** wie Signaltöne (seit Phase 3, `electron/userFiles.js`).
+  - Latenzmessung der Signale und Ducking der Musik folgen in Phase 5.
   - „Neu beginnen / Fortsetzen“ nach einem Neustart fehlt, weil es keine Wiederherstellung gibt (Phase 4). `actions.askToSaveCorrections()` und `checkPlanDate()` sind dafür wiederverwendbar.
 - **Reihenfolge der Plattformen: strikt Windows → Linux → Android.** Die Android-Erkundung findet erst zu Beginn von Phase 6 statt (11.5 Nr. 12). Bis dahin darf `web/` keinen Electron-spezifischen Code enthalten und nur Standard-Web-APIs nutzen, die auch eine Android-WebView bietet. Alles Plattformspezifische gehört nach `electron/` bzw. in den Electron-Adapter.
 - Eine frühere Umsetzung nach Spezifikation v1.3 (`main/`, `src/`, `state.json`) ist nicht Teil dieses Repositorys und wird nicht übernommen (11.5 Nr. 15).
@@ -41,17 +42,23 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
     - `machine.js`: Zustandsautomat, ordnet Ereignisse den Operationen zu, Rückgängig.
     - `tournament.js`: Turnierkopie, Durchläufe, Blockwechsel, Sprünge, Übersprungen, Laufzeitvorgabe, Einstiegsblock, „Pause anpassen“ (`moveClockBlockEnd`), Plankorrektur (`validateCorrection`/`applyCorrection` mit gesperrten Blöcken), Vergleich mit der Plandatei (`reference`, `hasUnsavedCorrections`, `planForSaving`).
     - `planEditing.js`: reine Bearbeitungsschritte des Planeditors (Blöcke anlegen, verschieben, Typwechsel mit Standardwerten, Plan-ID aus Namen).
+    - `marks.js`: Buzzer-Marken (`markValues`, `crossMarks` mit den Modi `elapse`, `catchUp` und `silent`, `nextOpenMark`). Ein Spieldurchlauf trägt `game.marks = { sounded, skipped }` und `game.endCount`, ein Uhrzeitblock-Durchlauf `run.clock = { endArmed, endCount }`.
     - `gameTimer.js`: Spieluhr mit Anker (Start, Pause, Weiter, Korrektur, Sync, 00:00).
     - `blockKinds.js`: Strategie-Objekte je Blockart; `kindOf(block)` statt Abfragen auf den Typ.
     - `plan.js` (Validierung nach §8), `schedule.js` (geplante Zeiten), `time.js` (Einheiten, Grenzen, Aufrundung, Zeitfeld-Eingabe), `ticks.js` (Takt-Lücken), `events.js`, `state.js` (inkl. `RUNTIME_SCHEMA_VERSION`).
     - `queries.js`: die einzige Lesestelle für Oberfläche und Effekte, z. B. `gameClock`, `clockCountdown`, `nextBlockTiming`, `scheduleDeviation`, `spaceAction`, `primaryButton`, `nextBlockRequirement`, `jumpRequirement`, `blockList`, `undoRemainingMs`, `correctionContext`, `checkCorrection`. Zeitabhängige Abfragen erhalten `mono` (Spieluhr) bzw. `wall` (Zeitplan) oder `now = { mono, wall }`.
   - `runtime/`: verbindet Kern, Zeit und Effekte. Enthält `store.js` (stempelt Ereignisse, ruft `reduce`, benachrichtigt, startet Effekte), `effects.js` (Effekt-Schicht), `clock.js` (`systemClock`, `createManualClock` für Tests), `ticker.js` (Takt alle 50 ms) und `samplePlans.js` (Beispielplan beim ersten Start anlegen).
   - `platform/`: `contract.js` (Vertrag als Kommentar und `PLATFORM_CONTRACT`), `memory.js` (mit `simulate` für Tests) und `electron.js`.
+  - `audio/`: plattformneutrale Signalausgabe per Web Audio.
+    - `sounds.js`: eingebaute Klänge als Rezepte, per `OfflineAudioContext` vorab gerendert.
+    - `signalPlayer.js`: `schedule(target)` plant das nächste Signal über `getOutputTimestamp` auf die monotone Zeit; `play(kind, key)` mit Schlüssel-Dedupe gegen Doppel; `test(kind)`.
+    - `signalController.js`: Einstellungen laden, Klänge rendern bzw. eigene Dateien dekodieren, Rückfall auf den Standardton.
+  - `runtime/signalSettings.js`: Geräteeinstellung `signals` (Lautstärke, Ton je Signal, Erkennung „gleicher Ton“).
   - `ui/`: Oberfläche, nur Anzeige und Eingabe.
     - `app.js`: Rahmen, Banner, optische Hinweise, Ansichten „main“/„editor“, Render-Schleife per `requestAnimationFrame`.
     - `actions.js`: Turnierablauf, also Eingabe → Rückfrage → Ereignis, inkl. Datumsprüfung, Zurücksetzen, Speicher-Rückfrage, Korrektur übernehmen.
     - `planFiles.js`: Speichern, Speichern unter, Löschen, Import mit Namenskonflikt, Export.
-    - Ansichten: `mainView.js`, `blockListView.js`, `planPicker.js`, `editorView.js` (Planeditor und Plankorrektur), `controlBar.js` (feste Steuerleiste im Editor, 8.3).
+    - Ansichten: `mainView.js`, `blockListView.js`, `planPicker.js`, `editorView.js` (Planeditor und Plankorrektur), `controlBar.js` (feste Steuerleiste im Editor, 8.3), `settingsView.js` (Signale), `flash.js` (optisches Doppel).
     - `keyboard.js` (feste Tasten), `dialog.js` (`<dialog>`, Fokus auf „Abbrechen“ oder `focusValue`; `promptDialog` für Freitext), `dom.js` (`timeField`, `textField`, `selectField`, `checkboxField`), `format.js`.
     - Editor: Einfache Feldänderungen aktualisieren nur Zeiten und Hinweise (`update`); strukturelle Änderungen bauen die Blockliste neu auf (`structural`). So geht beim Wechsel zwischen Feldern kein Fokus verloren.
     - Elemente tragen `data-testid` für den Smoke-Test.
@@ -61,8 +68,9 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - `main.js`: Fenster, Einzelinstanz, Protokoll `app://`.
   - `app-protocol.js`: Pfadauflösung ohne Electron-Import, deshalb testbar.
   - `planStore.js`: Plandateien in `userData/turnierplaene/`, atomares Schreiben, Dialoge werden übergeben, deshalb testbar.
+  - `userFiles.js`: eigene Dateien (Signaltöne, später Logo) werden nach `userData/dateien/` kopiert. Das Protokoll liefert sie unter `app://local/user-files/<id>` aus (`resolveUserFilePath`, nur direkt im Ordner).
   - `ipc.js`: IPC-Handler. Jede Antwort ist ein **Umschlag** `{ ok, value } | { ok: false, code, message }`, weil Fehlerklassen IPC nicht überstehen; `web/platform/electron.js` macht daraus wieder `PlatformError`.
-  - `preload.cjs`: stellt `window.tmBridge` mit `system` und `plans` bereit.
+  - `preload.cjs`: stellt `window.tmBridge` mit `system`, `plans` und `media` (nur `importUserFile`, `getUserFileUrl`) bereit.
 - `scripts/serve-web.js`: Entwicklungsserver, nicht im Build.
 - `test/`: gleiche Gliederung wie `web/`.
   - `test/platform/contract.js` ist der gemeinsame Vertragstest. Jede Implementierung ruft `defineContractTests(name, () => ({ platform, controls }))` auf. Er läuft gegen `memory`, gegen `electron` mit nachgebildeter Brücke (`bridgeFake.js`) und gegen die echte Plandatei-Ablage in einem temporären Ordner.
@@ -95,7 +103,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Fünf Themen: `plans`, `runtime`, `settings`, `media`, `system`.
 - Alle Methoden liefern Promises mit Kopien der Daten. Fehler sind `PlatformError` mit `code`. Ein abgebrochener Dialog ist kein Fehler, sondern `{ status: 'cancelled' }`.
 - Wird eine Methode ergänzt, kommen in derselben Änderung dazu: Vertrag (`contract.js`), alle Implementierungen und der Vertragstest.
-- **Stand Electron-Adapter:** `system` und `plans` gehen über die Brücke an den Hauptprozess. `runtime`, `settings` und `media` nutzen vorerst eine interne Speicher-Implementierung. Die echte Anbindung folgt in Phase 4 (SQLite) bzw. Phase 5 (Medien).
+- **Stand Electron-Adapter:** `system`, `plans` sowie `media.importUserFile` und `media.getUserFileUrl` gehen über die Brücke an den Hauptprozess. `runtime`, `settings` und `media` nutzen vorerst eine interne Speicher-Implementierung. Die echte Anbindung folgt in Phase 4 (SQLite) bzw. Phase 5 (Medien).
 
 **Signale:** Die Standardtöne erzeugt die App per Web Audio (Klangsynthese), es gibt keine Tondateien. Das jeweils nächste Signal wird im Web-Audio-System **vorausgeplant** und nach jeder Zustandsänderung neu geplant oder abgebrochen. Grenze: höchstens 100 ms Latenz.
 
@@ -121,6 +129,14 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Buzzer-Marken sind feste Werte der Restzeit: `Spieldauer − n × Reihenzeit`. Eine Marke ist *offen*, *ertönt* oder *still übersprungen*. Dazu gehört die Nachhol-Regel mit der 5-Sekunden-Grenze (5.4, 5.5).
 - Wann ein Endsignal ertönt und wann nicht, regelt 5.7. Die Liste der Ausnahmen ist lang, darunter Wiederherstellung, Rückgängig, Uhrzeitsprung und manuelle Korrektur auf 00:00.
 - Jede Blockaktivierung erzeugt einen **Durchlauf**. Er wird beim Verlassen festgeschrieben und ist danach unveränderlich. Ein nie gestarteter Spieldurchlauf wird verworfen. Rückgängig ist nur einstufig, gilt 10 Sekunden und wird nicht gespeichert (4.1, 4.7).
+- **Signale (Phase 3):**
+  - Der Kern liefert Signale als Ereignis-Effekt `{ type: 'signal', key, payload: { kind, key } }`. Schlüssel sind `buzzer:<runId>:<markeMs>` und `end:<runId>:<Zähler>`.
+  - Zusätzlich liefert `levelTargets(state).signal` das nächste vorauszuplanende Signal als Text `Art|Schlüssel|atMono` (`parseSignalTarget`). Der Player plant es im Audiosystem voraus.
+  - Löst später der Kern dasselbe Signal per Takt aus, verhindert der Schlüssel ein Doppel; ein Nachhol-Buzzer ohne Vorausplanung spielt sofort.
+  - Das optische Doppel kommt aus dem Ereignis-Effekt.
+  - `advanceTime(t, fromMono, toMono)` lässt Marken ertönen. Korrekturen und Sync laufen über `correctActiveGame` mit Nachhol-Regel bzw. still übersprungen. Rückgängig nutzt `advanceTime(..., { replay: true })`: Nachhol-Regel, kein Endsignal.
+  - Pausen-Endsignal: `checkClockBlockEnd` feuert nur bei kontinuierlichem Überschreiten (keine Takt-Lücke). Scharf geschaltet wird es beim Aktivieren (wenn noch nicht überfällig) und durch „Pause anpassen“ (`moveClockBlockEnd(..., wall)`).
+  - Spezifikation 1.5 korrigiert das Beispiel in 5.4: Bei 20:00 und 90 s ist die letzte Marke 00:30.
 - Takt-Lücken (`web/core/ticks.js`, 11.5 Nr. 8) zählen nie als normaler Zeitablauf: `stall` bedeutet mehr als 2 s monotone Zeit zwischen zwei Takten (Standby oder Hintergrund), `wallJump` bedeutet, dass reale und monotone Zeit um mehr als 2 s auseinanderlaufen (Systemuhr verstellt).
 - Jede fachliche Regel des Kerns braucht automatisierte Tests mit simulierter Zeit (`createManualClock` oder direkt erzeugte Ereignisse) (11.4). Die Liste der zu testenden Regeln steht dort.
 - Feste Tasten (`ui/keyboard.js`): Leertaste, `S`, `↑`/`↓`, `Shift`+`↑`/`↓`.

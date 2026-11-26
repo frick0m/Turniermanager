@@ -132,3 +132,9 @@ export function parseTimeInput(text) {
   if (hours > 23 || minutes > 59) return null;
   return `${pad(hours)}:${pad(minutes)}`;
 }
+
+/** Kurze Zeitspanne „M:SS“ (z. B. „in 0:42“ beim nächsten Reihenwechsel, 5.6). */
+export function formatShortSpan(ms) {
+  const seconds = displayedSeconds(ms);
+  return `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+}

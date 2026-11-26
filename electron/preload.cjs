@@ -27,4 +27,8 @@ contextBridge.exposeInMainWorld('tmBridge', {
     importFile: invoke('plans:importFile'),
     exportFile: invoke('plans:exportFile'),
   },
+  media: {
+    importUserFile: invoke('media:importUserFile'),
+    getUserFileUrl: invoke('media:getUserFileUrl'),
+  },
 });

@@ -1,0 +1,151 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createSignalPlayer } from '../../web/audio/signalPlayer.js';
+import {
+  defaultSignalSettings, normalizeSignalSettings, sameSoundForBoth, soundLabel,
+} from '../../web/runtime/signalSettings.js';
+
+/** Nachgebildeter Audio-Kontext: Audio-Zeit = monotone Zeit / 1000 + 100 s, Ausgabelatenz 20 ms. */
+function createFake({ state = 'running' } = {}) {
+  const clock = { mono: 5000 };
+  const sources = [];
+  const ctx = {
+    state,
+    get currentTime() { return clock.mono / 1000 + 100; },
+    destination: {},
+    createGain() { return { gain: { value: 1 }, connect() {} }; },
+    createBufferSource() {
+      const source = {
+        buffer: null, startedAt: null, stopped: false,
+        connect() {},
+        start(when) { this.startedAt = when; },
+        stop() { this.stopped = true; },
+      };
+      sources.push(source);
+      return source;
+    },
+    getOutputTimestamp() {
+      return { contextTime: clock.mono / 1000 + 100 - 0.02, performanceTime: clock.mono };
+    },
+    async resume() { ctx.state = 'running'; },
+  };
+  const problems = [];
+  const player = createSignalPlayer({
+    createContext: () => ctx,
+    monoNow: () => clock.mono,
+    onProblem: (p) => problems.push(p),
+  });
+  player.setBuffer('lineChange', { name: 'buzzer' });
+  player.setBuffer('end', { name: 'horn' });
+  return { player, ctx, clock, sources, problems };
+}
+
+describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
+  it('plant das nächste Signal auf seinen Zeitpunkt voraus, Ausgabelatenz eingerechnet', () => {
+    const { player, sources } = createFake();
+    player.schedule({ kind: 'lineChange', key: 'buzzer:run-1:1380000', atMono: 65_000 });
+    assert.equal(sources.length, 1);
+    assert.equal(sources[0].buffer.name, 'buzzer');
+    assert.ok(Math.abs(sources[0].startedAt - (65 + 100 - 0.02)) < 1e-9);
+  });
+
+  it('gleiches Ziel wird nicht doppelt geplant; geändertes Ziel ersetzt das alte', () => {
+    const { player, sources } = createFake();
+    const target = { kind: 'lineChange', key: 'a', atMono: 65_000 };
+    player.schedule(target);
+    player.schedule({ ...target });
+    assert.equal(sources.length, 1);
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 66_000 });
+    assert.equal(sources[0].stopped, true);
+    assert.equal(sources.length, 2);
+  });
+
+  it('Pause oder Korrektur: geplantes Signal wird abgebrochen', () => {
+    const { player, sources } = createFake();
+    player.schedule({ kind: 'end', key: 'end:run-1:1', atMono: 65_000 });
+    player.schedule(null);
+    assert.equal(sources[0].stopped, true);
+    // Abgebrochenes Signal darf später wieder geplant werden.
+    player.schedule({ kind: 'end', key: 'end:run-1:1', atMono: 70_000 });
+    assert.equal(sources.length, 2);
+  });
+
+  it('ein bereits begonnenes Signal läuft zu Ende', () => {
+    const { player, sources, clock } = createFake();
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 6000 });
+    clock.mono = 6010;
+    player.schedule(null);
+    assert.equal(sources[0].stopped, false);
+  });
+
+  it('vom Kern ausgelöste Signale: kein Doppel zu einem vorausgeplanten', () => {
+    const { player, sources } = createFake();
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 6000 });
+    assert.equal(player.play('lineChange', 'a'), false);
+    assert.equal(sources.length, 1);
+    assert.equal(player.play('lineChange', 'b'), true, 'Nachhol-Buzzer ohne Vorausplanung spielt sofort');
+    assert.equal(sources[1].startedAt, 0);
+    assert.equal(player.play('lineChange', 'b'), false);
+  });
+
+  it('meldet einen nicht aktiven Audio-Kontext', async () => {
+    const { player, problems } = createFake({ state: 'suspended' });
+    assert.equal(player.play('end', 'x'), false);
+    assert.deepEqual(problems, ['suspended']);
+    await player.resume();
+    assert.equal(player.isRunning(), true);
+    assert.equal(player.test('end'), true);
+  });
+
+  it('wird der Klang gewechselt, plant der Player das anstehende Signal mit dem neuen Klang neu', () => {
+    const { player, sources } = createFake();
+    player.schedule({ kind: 'end', key: 'e', atMono: 65_000 });
+    player.setBuffer('end', { name: 'neu' });
+    assert.equal(sources[0].stopped, true);
+    assert.equal(sources[1].buffer.name, 'neu');
+    player.setBuffer('lineChange', { name: 'anders' });
+    assert.equal(sources.length, 2, 'andere Signalart bleibt unberührt');
+  });
+
+  it('ohne geladenen Klang wird nur vorgemerkt und nach dem Laden eingeplant', () => {
+    const { player, sources } = createFake();
+    player.setBuffer('end', null);
+    player.schedule({ kind: 'end', key: 'e', atMono: 65_000 });
+    assert.equal(sources.length, 0);
+    player.setBuffer('end', { name: 'horn' });
+    assert.equal(sources.length, 1);
+    assert.equal(player.play('end', 'e'), false, 'jetzt eingeplant → kein Doppel');
+  });
+
+  it('Lautstärke wird begrenzt', () => {
+    const { player } = createFake();
+    player.setVolume(1.5);
+    player.setVolume(-1);
+    assert.doesNotThrow(() => player.setVolume(0.4));
+  });
+});
+
+describe('Signal-Einstellungen (5.8)', () => {
+  it('Standard: volle Lautstärke, zwei verschiedene eingebaute Töne', () => {
+    const settings = defaultSignalSettings();
+    assert.equal(settings.volume, 1);
+    assert.equal(sameSoundForBoth(settings), false);
+    assert.equal(soundLabel(settings.lineChange), 'Hupe tief');
+  });
+
+  it('ungültige gespeicherte Werte fallen auf Standard zurück', () => {
+    const settings = normalizeSignalSettings({ volume: 7, lineChange: { type: 'builtin', id: 'gibtsnicht' }, end: null });
+    assert.deepEqual(settings, { ...defaultSignalSettings(), volume: 1 });
+    assert.equal(normalizeSignalSettings({ volume: 'x' }).volume, 1);
+  });
+
+  it('gleicher Ton für beide Signale wird erkannt', () => {
+    const same = normalizeSignalSettings({
+      lineChange: { type: 'file', fileId: 'signal-1', name: 'hupe.wav' },
+      end: { type: 'file', fileId: 'signal-1', name: 'hupe.wav' },
+    });
+    assert.equal(sameSoundForBoth(same), true);
+    assert.equal(soundLabel(same.end), 'Eigene Datei: hupe.wav');
+  });
+});

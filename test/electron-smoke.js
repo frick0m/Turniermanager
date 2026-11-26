@@ -168,6 +168,46 @@ async function runUiFlow(contents) {
   await u.waitForText('block-name', 'Spiel 1');
   check(await u.text('status-label') === 'Pausiert', 'Rückgängig stellt das pausierte Spiel wieder her', await u.text('status-label'));
 
+  // Signale (5.4–5.8): Klänge vorbereitet, Buzzer an der Marke 23:00 mit optischem Doppel.
+  check(await u.js("document.body.dataset.signalsReady === 'true'"), 'Signaltöne per Klangsynthese vorbereitet');
+  const sounds = await u.js(`import('./audio/sounds.js').then(async ({ BUILTIN_SOUNDS, renderBuiltinSound }) => {
+    const result = {};
+    for (const { id } of BUILTIN_SOUNDS) {
+      const buffer = await renderBuiltinSound(id);
+      const data = buffer.getChannelData(0);
+      let peak = 0;
+      for (const v of data) peak = Math.max(peak, Math.abs(v));
+      result[id] = { peak, seconds: buffer.duration };
+    }
+    return result;
+  })`);
+  check(Object.values(sounds).every((s) => s.peak > 0.3 && s.peak <= 1), 'Alle eingebauten Töne mit deutlichem Pegel, ohne Übersteuerung', JSON.stringify(sounds));
+  check(sounds.horn.seconds > sounds['buzzer-low'].seconds * 1.5, 'Endsignal deutlich länger als der Reihenwechsel-Buzzer', `${sounds.horn.seconds} / ${sounds['buzzer-low'].seconds}`);
+  check(/^Nächster Wechsel: /.test(await u.text('next-line-change')), 'Nächster Wechsel angezeigt', await u.text('next-line-change'));
+  await u.js(`(() => { const f = document.querySelector('[data-testid="remaining-field"]'); f.focus(); f.value = '23:02'; })()`);
+  await u.key('Enter');
+  check(await u.text('next-line-change') === 'Nächster Wechsel: 23:00 (in 0:02)', 'Absolute Korrektur, Marke 23:00 offen', await u.text('next-line-change'));
+  const flashesBefore = Number(await u.js("document.querySelector('[data-testid=\"signal-flash\"]').dataset.count"));
+  await u.key('Space');
+  await wait(2600);
+  const flash = await u.js("(() => { const f = document.querySelector('[data-testid=\"signal-flash\"]'); return { count: Number(f.dataset.count), kind: f.dataset.kind }; })()");
+  check(flash.count === flashesBefore + 1 && flash.kind === 'lineChange', 'Reihenwechsel-Buzzer bei 23:00 mit optischem Doppel', JSON.stringify(flash));
+  check(/^Nächster Wechsel: 22:00 /.test(await u.text('next-line-change')), 'Danach nächster Wechsel 22:00', await u.text('next-line-change'));
+  await u.key('Space');
+  check(await u.text('status-label') === 'Pausiert', 'Spiel wieder pausiert', await u.text('status-label'));
+  check(!(await u.js("Boolean(document.querySelector('[data-banner-id=\"audio-suspended\"]'))")), 'Audio-Kontext aktiv (kein Ton-blockiert-Banner)');
+
+  // Einstellungen: Signale, Testton.
+  await u.click('open-settings');
+  await wait(150);
+  check(await u.visible('settings-view'), 'Einstellungen geöffnet');
+  check(await u.js("document.querySelector('[data-testid=\"sound-lineChange\"]').value") === 'buzzer-low', 'Standardton Reihenwechsel: Hupe tief');
+  check(await u.js("document.querySelector('[data-testid=\"sound-end\"]').value") === 'horn', 'Standardton Endsignal: Zweiklang-Horn');
+  await u.click('test-end');
+  await u.click('settings-back');
+  await wait(150);
+  check(await u.visible('main-view'), 'Zurück zur Hauptansicht');
+
   // Plankorrektur (8.3): Editor mit fester Steuerleiste, gesperrter Block, Übernehmen.
   await u.click('correct-plan');
   await wait(200);
@@ -232,7 +272,7 @@ async function runChecks(window) {
   );
 
   check(page.url === 'app://local/index.html', 'Oberfläche über app:// geladen', page.url);
-  check(page.bridge === 'object' && page.bridgeKeys.join() === 'system,plans', 'Preload-Brücke tmBridge mit Themen system und plans', page.bridgeKeys.join());
+  check(page.bridge === 'object' && page.bridgeKeys.join() === 'system,plans,media', 'Preload-Brücke tmBridge mit Themen system, plans und media', page.bridgeKeys.join());
   check(page.require === 'undefined' && page.process === 'undefined', 'kein Node-Zugriff im Renderer', `require=${page.require}, process=${page.process}`);
   check(page.ready, 'Oberfläche bereit');
   check(page.info.includes('electron'), 'Plattform „electron“ gewählt', page.info);
