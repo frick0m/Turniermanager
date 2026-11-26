@@ -6,10 +6,18 @@ export const EventType = Object.freeze({
   /** Prüftakt (ca. 50 ms). */
   TICK: 'tick',
 
-  /** Plan laden und Turnier beginnen. payload: { planId, plan } (Plan muss fehlerfrei sein) */
+  /**
+   * Plan laden bzw. Turnier zurücksetzen und Turnier beginnen (4.2, 4.10).
+   * payload: { planId, plan, reference?, dateCorrected? } – `plan` muss fehlerfrei sein;
+   * `reference` ist der Inhalt der Plandatei (null, wenn sie fehlt).
+   */
   TOURNAMENT_LOAD: 'tournament/load',
   /** Turnier beenden. */
   TOURNAMENT_END: 'tournament/end',
+  /** Plankorrektur übernehmen (8.3). payload: { plan, shiftFixedTimes } */
+  CORRECTION_APPLY: 'tournament/applyCorrection',
+  /** „Pause anpassen“ im Uhrzeitblock (4.3). payload: { targetMs } neuer Zielzeitpunkt */
+  CLOCK_BLOCK_SET_END: 'clockBlock/setEnd',
 
   /** Spieltimer starten (Pfiff). */
   GAME_START: 'game/start',

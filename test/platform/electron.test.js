@@ -1,43 +1,31 @@
 // Vertragstest der Electron-Implementierung mit nachgebildeter Preload-Brücke.
-// Die echte Brücke wird im Electron-Smoke-Test geprüft (test/electron-smoke.js).
+// Die echte Brücke wird im Electron-Smoke-Test geprüft (test/electron-smoke.js),
+// die echte Plandatei-Ablage in test/electron/planStore.test.js.
 
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createElectronPlatform } from '../../web/platform/electron.js';
 import { createMemoryPlatform } from '../../web/platform/memory.js';
+import { PlatformError } from '../../web/platform/contract.js';
 import { defineContractTests } from './contract.js';
-
-function createFakeBridge() {
-  const lifecycleListeners = new Set();
-  const calls = [];
-  return {
-    calls,
-    emitLifecycle(event) {
-      for (const listener of lifecycleListeners) listener(event);
-    },
-    system: {
-      getInfo: async () => ({ appVersion: '1.2.3', platform: 'electron' }),
-      logError: async (entry) => { calls.push(['logError', entry]); },
-      setKeepAwake: async (on) => { calls.push(['setKeepAwake', on]); },
-      onLifecycle(callback) {
-        lifecycleListeners.add(callback);
-        return () => lifecycleListeners.delete(callback);
-      },
-    },
-  };
-}
+import { createFakeBridge } from './bridgeFake.js';
 
 function createSubject() {
-  const bridge = createFakeBridge();
   const interim = createMemoryPlatform({ platformName: 'electron' });
+  // Pläne liegen hinter der Brücke; für den Test genügt dort eine Speicher-Ablage.
+  const planBackend = createMemoryPlatform();
+  const bridge = createFakeBridge(planBackend.plans);
   const mediaDevices = new EventTarget();
   const platform = createElectronPlatform(bridge, { interim, mediaDevices });
   return {
     platform,
     bridge,
     controls: {
-      pickFile: (name, content) => interim.simulate.pickFile(name, content),
+      pickFile: (name, content) => {
+        planBackend.simulate.pickFile(name, content);
+        interim.simulate.pickFile(name, content);
+      },
       pickMusicFolder: (name, tracks) => interim.simulate.pickMusicFolder(name, tracks),
       makeMusicFolderUnavailable: () => interim.simulate.makeMusicFolderUnavailable(),
       emitLifecycle: (event) => bridge.emitLifecycle(event),
@@ -59,6 +47,11 @@ it('electron: Systemfunktionen gehen über die Preload-Brücke', async () => {
   ]);
 });
 
+it('electron: Fehler-Umschläge werden wieder zu PlatformError', async () => {
+  const { platform } = createSubject();
+  await assert.rejects(platform.plans.read('fehlt'), (error) => error instanceof PlatformError && error.code === 'NOT_FOUND');
+});
+
 it('electron: unbekannte Lebenszyklus-Ereignisse aus dem Hauptprozess werden ignoriert', () => {
   const { platform, bridge } = createSubject();
   const received = [];
@@ -69,7 +62,7 @@ it('electron: unbekannte Lebenszyklus-Ereignisse aus dem Hauptprozess werden ign
 });
 
 it('electron: ohne mediaDevices gibt es keine Gerätewechsel-Meldung, aber keinen Fehler', () => {
-  const platform = createElectronPlatform(createFakeBridge(), { mediaDevices: undefined });
+  const platform = createElectronPlatform(createFakeBridge(createMemoryPlatform().plans), { mediaDevices: undefined });
   const unsubscribe = platform.system.onAudioOutputChange(() => {});
   assert.equal(typeof unsubscribe, 'function');
   unsubscribe();

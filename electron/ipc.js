@@ -1,8 +1,16 @@
 // IPC-Handler des Hauptprozesses für die Preload-Brücke.
-// Stand Phase 0: Thema `system`. Pläne, Laufzeitdaten (SQLite) und
-// Einstellungen folgen in Phase 4, Medien in Phase 5.
+// Jede Antwort ist ein Umschlag { ok: true, value } | { ok: false, code, message },
+// weil Fehlerklassen IPC nicht überstehen; der Electron-Adapter macht daraus
+// wieder PlatformError.
+//
+// Stand: Themen `system` und `plans` (Plandateien seit Phase 2).
+// Laufzeitdaten (SQLite) und Einstellungen folgen in Phase 4, Medien in Phase 5.
 
-import { app, ipcMain, powerMonitor, powerSaveBlocker, BrowserWindow } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, powerSaveBlocker } from 'electron';
+import path from 'node:path';
+
+import { PlatformErrorCode } from '../web/platform/contract.js';
+import { PLANS_DIRECTORY, createPlanStore } from './planStore.js';
 
 let keepAwakeBlockerId = null;
 
@@ -22,22 +30,45 @@ function sendLifecycle(event) {
   }
 }
 
-export function registerIpcHandlers() {
-  ipcMain.handle('system:getInfo', () => ({
-    appVersion: app.getVersion(),
-    platform: 'electron',
-  }));
+/** Registriert einen Handler, dessen Ergebnis bzw. Fehler als Umschlag zurückgeht. */
+function handle(channel, fn) {
+  ipcMain.handle(channel, async (_event, ...args) => {
+    try {
+      return { ok: true, value: await fn(...args) };
+    } catch (error) {
+      return {
+        ok: false,
+        code: error?.name === 'PlatformError' ? error.code : PlatformErrorCode.STORAGE_FAILED,
+        message: error?.message ?? String(error),
+      };
+    }
+  });
+}
 
-  ipcMain.handle('system:logError', (_event, entry) => {
+const parentWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+
+export function registerIpcHandlers() {
+  handle('system:getInfo', () => ({ appVersion: app.getVersion(), platform: 'electron' }));
+
+  handle('system:logError', (entry) => {
     // Phase 4: rotierende Logdatei im App-Datenverzeichnis (11.5 Nr. 16).
     const source = typeof entry?.source === 'string' ? entry.source : 'unbekannt';
     const message = typeof entry?.message === 'string' ? entry.message : String(entry);
     console.error(`[${source}] ${message}`);
   });
 
-  ipcMain.handle('system:setKeepAwake', (_event, on) => {
-    setKeepAwake(Boolean(on));
+  handle('system:setKeepAwake', (on) => setKeepAwake(Boolean(on)));
+
+  const plans = createPlanStore(path.join(app.getPath('userData'), PLANS_DIRECTORY), {
+    showOpenDialog: (options) => dialog.showOpenDialog(parentWindow(), options),
+    showSaveDialog: (options) => dialog.showSaveDialog(parentWindow(), options),
   });
+  handle('plans:list', () => plans.list());
+  handle('plans:read', (id) => plans.read(id));
+  handle('plans:write', (id, plan) => plans.write(id, plan));
+  handle('plans:remove', (id) => plans.remove(id));
+  handle('plans:importFile', () => plans.importFile());
+  handle('plans:exportFile', (id) => plans.exportFile(id));
 
   powerMonitor.on('suspend', () => sendLifecycle('suspend'));
   powerMonitor.on('resume', () => sendLifecycle('resume'));

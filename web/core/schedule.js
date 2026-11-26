@@ -26,6 +26,59 @@ export function parseTimeOfDay(text) {
   return { hour, minute };
 }
 
+const pad = (n) => String(n).padStart(2, '0');
+
+/** Lokales Kalenderdatum eines Zeitpunkts: `YYYY-MM-DD`. */
+export function localDateString(epochMs) {
+  const date = new Date(epochMs);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Minuten seit Mitternacht → `HH:MM`; null außerhalb des Tages. */
+export function minutesToTimeOfDay(minutes) {
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 23 * 60 + 59) return null;
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** `HH:MM` → Minuten seit Mitternacht oder null. */
+export function timeOfDayToMinutes(text) {
+  const time = parseTimeOfDay(text);
+  return time ? time.hour * 60 + time.minute : null;
+}
+
+/** Zeitpunkt einer Uhrzeit `HH:MM` am Turniertag des Plans (lokale Zeit). */
+export function timeOnTournamentDay(plan, text) {
+  const start = parsePlannedStart(plan.plannedStart);
+  const time = parseTimeOfDay(text);
+  if (!start || !time) return null;
+  return new Date(start.year, start.month - 1, start.day, time.hour, time.minute).getTime();
+}
+
+/** Fällt das Datum des Plans nicht auf den Tag von `wallMs`? (4.2 Datumsprüfung) */
+export function isPlanForOtherDay(plan, wallMs) {
+  return plan.plannedStart.slice(0, 10) !== localDateString(wallMs);
+}
+
+/**
+ * Einstiegsblock nach Uhrzeit (4.2):
+ * - vor dem geplanten Turnierstart: erster Block,
+ * - während des Turniers: Block, in dessen Zeitraum die Uhrzeit fällt
+ *   (bei Überschneidung der spätere, in einer Lücke der folgende),
+ * - nach dem geplanten Turnierende: letzter Block.
+ */
+export function entryBlockIndex(schedule, wallMs) {
+  const last = schedule.blocks.length - 1;
+  if (wallMs < schedule.startMs) return 0;
+  if (wallMs >= schedule.endMs) return last;
+  let current = -1;
+  schedule.blocks.forEach((block, index) => {
+    if (block.startMs <= wallMs && wallMs < block.endMs) current = index;
+  });
+  if (current !== -1) return current;
+  const following = schedule.blocks.findIndex((block) => block.startMs > wallMs);
+  return following === -1 ? last : following;
+}
+
 /**
  * Berechnet die geplanten Zeitpunkte eines strukturell gültigen Plans.
  * Erster Block: Turnierstart; feste Uhrzeit: am Turniertag; sonst Ende des Vorgängers.

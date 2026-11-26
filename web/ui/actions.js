@@ -4,10 +4,18 @@
 
 import { EventType as E } from '../core/events.js';
 import * as q from '../core/queries.js';
-import { validatePlan } from '../core/plan.js';
-import { parseClockInput, REMAINING_MAX_MS, SECOND_MS, isValidGameDuration } from '../core/time.js';
-import { confirmDialog, openDialog } from './dialog.js';
-import { formatDuration, formatGameClock, formatInterval } from './format.js';
+import { planStartDate, planStartTime, validatePlan, withStartDate } from '../core/plan.js';
+import { localDateString, parsePlannedStart, timeOnTournamentDay } from '../core/schedule.js';
+import { MINUTE_MS, parseClockInput, REMAINING_MAX_MS, SECOND_MS, isValidGameDuration } from '../core/time.js';
+import { confirmDialog, messageDialog, openDialog } from './dialog.js';
+import {
+  formatDuration, formatGameClock, formatInterval, formatLongDate, parseTimeInput,
+} from './format.js';
+
+function planDateLabel(plan) {
+  const start = parsePlannedStart(plan.plannedStart);
+  return formatLongDate(new Date(start.year, start.month - 1, start.day).getTime());
+}
 
 /**
  * @param {object} deps
@@ -191,6 +199,102 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
       store.dispatch(E.UNDO);
     },
 
+    /** Pause anpassen: Zielzeitpunkt um ±Minuten verschieben (4.3). */
+    adjustClockBlock(deltaMinutes) {
+      const countdown = q.clockCountdown(state(), clock.now().wall);
+      if (!countdown) return;
+      actions.moveClockBlockEnd(countdown.plannedStartMs + deltaMinutes * MINUTE_MS);
+    },
+
+    /** Pause anpassen: „Ende auf HH:MM setzen“ (4.3). @returns {boolean} übernommen */
+    setClockBlockEnd(text) {
+      const time = parseTimeInput(text);
+      const plan = q.tournamentPlan(state());
+      if (!time || !plan) {
+        showHint('Ungültige Uhrzeit – bitte HH:MM eingeben');
+        return false;
+      }
+      return actions.moveClockBlockEnd(timeOnTournamentDay(plan, time));
+    },
+
+    moveClockBlockEnd(targetMs) {
+      const preview = q.clockBlockEndPreview(state(), targetMs);
+      if (!preview.possible) {
+        showHint(preview.error);
+        return false;
+      }
+      store.dispatch(E.CLOCK_BLOCK_SET_END, { targetMs });
+      return true;
+    },
+
+    /**
+     * Datumsprüfung (4.2): Fällt das Datum des Plans nicht auf heute, wird
+     * nachgefragt. @returns {Promise<object|null>} zu ladender Plan oder null bei Abbruch
+     */
+    async checkPlanDate(plan) {
+      const wall = clock.now().wall;
+      if (!q.planNeedsDateCheck(plan, wall)) return plan;
+      const choice = await openDialog({
+        title: 'Plan ist für einen anderen Tag',
+        lines: [
+          `„${plan.name}“ ist geplant für ${planDateLabel(plan)}, heute ist ${formatLongDate(wall)}.`,
+          'Für einen Probelauf kann der Plan auch unverändert geladen werden.',
+        ],
+        actions: [
+          { label: 'Datum auf heute setzen', value: 'today' },
+          { label: 'Unverändert laden', value: 'keep' },
+        ],
+      });
+      if (choice === 'today') return withStartDate(plan, localDateString(wall));
+      if (choice === 'keep') return plan;
+      return null;
+    },
+
+    /**
+     * Speicher-Rückfrage bei nicht gespeicherten Korrekturen (8.3, 12).
+     * @returns {Promise<boolean>} true = fortfahren (gespeichert oder verworfen), false = abbrechen
+     */
+    async askToSaveCorrections() {
+      if (!q.hasUnsavedCorrections(state())) return true;
+      const plan = q.planForSaving(state());
+      const planId = q.tournamentPlanId(state());
+      const { errors } = validatePlan(plan);
+      if (errors.length > 0) {
+        const choice = await openDialog({
+          title: 'Speichern nicht möglich',
+          lines: [
+            'Die Korrekturen von heute können nicht als Plandatei gespeichert werden:',
+            ...errors.slice(0, 5).map((e) => e.message),
+          ],
+          actions: [{ label: 'Korrekturen verwerfen und fortfahren', value: 'discard', variant: 'danger' }],
+        });
+        return choice === 'discard';
+      }
+      const choice = await openDialog({
+        title: 'Korrekturen in Plandatei speichern?',
+        lines: [
+          q.planFileMissing(state())
+            ? `Die Plandatei „${planId}“ fehlt; sie wird beim Speichern neu angelegt.`
+            : `Die Turnierkopie enthält Korrekturen, die noch nicht in „${planId}“ stehen.`,
+        ],
+        actions: [
+          { label: 'Korrekturen speichern', value: 'save' },
+          { label: 'Verwerfen', value: 'discard', variant: 'danger' },
+        ],
+        focusValue: 'save',
+      });
+      if (choice === 'save') {
+        try {
+          await platform.plans.write(planId, plan);
+          return true;
+        } catch (error) {
+          await messageDialog({ title: 'Speichern fehlgeschlagen', lines: [error.message] });
+          return false;
+        }
+      }
+      return choice === 'discard';
+    },
+
     /** Plan laden und Turnier beginnen (4.2). */
     async loadPlan(planId) {
       let plan;
@@ -200,31 +304,78 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
         showBanner(`Plan konnte nicht gelesen werden: ${error.message}`);
         return;
       }
-      const { errors, warnings } = validatePlan(plan);
+      const { errors } = validatePlan(plan);
       if (errors.length > 0) {
-        await openDialog({
-          title: 'Plan kann nicht geladen werden',
-          lines: errors.slice(0, 8).map((e) => e.message),
-          actions: [],
-          cancelLabel: 'Schließen',
-        });
+        await messageDialog({ title: 'Plan kann nicht geladen werden', lines: errors.slice(0, 8).map((e) => e.message) });
         return;
       }
       if (q.hasTournament(state())) {
         const ok = await confirmDialog({
           title: 'Laufendes Turnier beenden?',
           lines: [`„${q.tournamentName(state())}“ wird beendet, bevor „${plan.name}“ geladen wird.`],
-          confirmLabel: 'Turnier beenden und laden',
+          confirmLabel: 'Turnier beenden',
           variant: 'danger',
         });
-        if (!ok) return;
-        store.dispatch(E.TOURNAMENT_END);
+        if (!ok || !(await actions.askToSaveCorrections())) return;
       }
-      store.dispatch(E.TOURNAMENT_LOAD, { planId, plan });
-      for (const warning of warnings) showBanner(warning.message);
+      const toLoad = await actions.checkPlanDate(plan);
+      if (!toLoad) return;
+      if (q.hasTournament(state())) store.dispatch(E.TOURNAMENT_END);
+      store.dispatch(E.TOURNAMENT_LOAD, { planId, plan: toLoad, reference: plan });
+      actions.reportPlanWarnings();
     },
 
-    /** Turnier beenden (4.10). Phase 2 ergänzt die Speicher-Rückfrage für Korrekturen. */
+    reportPlanWarnings() {
+      const plan = q.tournamentPlan(state());
+      if (!plan) return;
+      for (const warning of validatePlan(plan, { running: true }).warnings) showBanner(warning.message);
+    },
+
+    /**
+     * „Turnier zurücksetzen“ (4.10): verwirft Durchläufe und Laufzeitvorgaben,
+     * beginnt mit Datumsprüfung und Einstiegsblock nach Uhrzeit neu. Die Quelle
+     * wird nur abgefragt, wenn sich Turnierkopie und Plandatei unterscheiden.
+     */
+    async resetTournament() {
+      if (!q.hasTournament(state())) return;
+      const planId = q.tournamentPlanId(state());
+      const differs = q.hasUnsavedCorrections(state());
+      const lines = ['Alle Durchläufe und Laufzeitvorgaben werden verworfen. Danach gilt wieder der Einstieg nach Uhrzeit.'];
+      const choice = await openDialog({
+        title: 'Turnier zurücksetzen?',
+        lines: differs ? [...lines, 'Die Turnierkopie unterscheidet sich von der Plandatei. Womit soll neu begonnen werden?'] : lines,
+        actions: differs
+          ? [
+            { label: 'Mit den Korrekturen von heute', value: 'copy', variant: 'danger' },
+            { label: 'Mit der gespeicherten Plandatei', value: 'file', variant: 'danger' },
+          ]
+          : [{ label: 'Zurücksetzen', value: 'file', variant: 'danger' }],
+      });
+      if (!choice) return;
+
+      let file = null;
+      try {
+        file = await platform.plans.read(planId);
+      } catch {
+        showBanner(`Plandatei „${planId}“ nicht gefunden – die Turnierkopie wird verwendet.`);
+      }
+      const useCopy = choice === 'copy' || !file;
+      if (!useCopy && validatePlan(file).errors.length > 0) {
+        await messageDialog({
+          title: 'Plandatei fehlerhaft',
+          lines: ['Die gespeicherte Plandatei kann nicht geladen werden.', ...validatePlan(file).errors.slice(0, 5).map((e) => e.message)],
+        });
+        return;
+      }
+      const toLoad = await actions.checkPlanDate(useCopy ? q.tournamentPlan(state()) : file);
+      if (!toLoad) return;
+      store.dispatch(E.TOURNAMENT_LOAD, {
+        planId, plan: toLoad, reference: file, dateCorrected: useCopy && q.dateCorrected(state()),
+      });
+      actions.reportPlanWarnings();
+    },
+
+    /** „Turnier beenden“ (4.10) mit Speicher-Rückfrage (8.3). */
     async endTournament() {
       if (!q.hasTournament(state())) return;
       const ok = await confirmDialog({
@@ -233,7 +384,48 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
         confirmLabel: 'Turnier beenden',
         variant: 'danger',
       });
-      if (ok) store.dispatch(E.TOURNAMENT_END);
+      if (!ok || !(await actions.askToSaveCorrections())) return;
+      store.dispatch(E.TOURNAMENT_END);
+    },
+
+    /**
+     * Plankorrektur übernehmen (8.3): genau eine Bestätigung; ändert sich die
+     * Startuhrzeit und gibt es feste Uhrzeiten, enthält sie die Frage zum Mitverschieben (3.2).
+     * @returns {Promise<boolean>} übernommen
+     */
+    async applyCorrection(corrected) {
+      const current = q.tournamentPlan(state());
+      if (!current) return false;
+      const timeChanged = planStartTime(current) !== planStartTime(corrected);
+      const askShift = timeChanged && corrected.blocks.some((b) => b.fixedStart);
+
+      const keep = q.checkCorrection(state(), corrected, { shiftFixedTimes: false });
+      const shift = askShift ? q.checkCorrection(state(), corrected, { shiftFixedTimes: true }) : keep;
+      if (keep.errors.length > 0 && shift.errors.length > 0) {
+        await messageDialog({ title: 'Korrektur nicht möglich', lines: keep.errors.slice(0, 8).map((e) => e.message) });
+        return false;
+      }
+      const lines = ['Die Turnierkopie wird ersetzt. Spieluhr, Durchläufe und Laufzeitvorgaben bleiben unverändert.'];
+      if (planStartDate(current) !== planStartDate(corrected) || timeChanged) {
+        lines.push(`Neuer Turnierstart: ${planDateLabel(corrected)}, ${planStartTime(corrected)} Uhr.`);
+      }
+      const choice = await openDialog({
+        title: 'In laufendes Turnier übernehmen?',
+        lines: askShift
+          ? [...lines, 'Die Startuhrzeit ändert sich. Sollen die festen Uhrzeiten um denselben Betrag mitverschoben werden?']
+          : lines,
+        actions: askShift
+          ? [
+            ...(shift.errors.length === 0 ? [{ label: 'Übernehmen, feste Uhrzeiten mitverschieben', value: 'shift' }] : []),
+            ...(keep.errors.length === 0 ? [{ label: 'Übernehmen, feste Uhrzeiten beibehalten', value: 'keep' }] : []),
+          ]
+          : [{ label: 'Übernehmen', value: 'keep' }],
+      });
+      if (!choice) return false;
+      const shiftFixedTimes = choice === 'shift';
+      store.dispatch(E.CORRECTION_APPLY, { plan: corrected, shiftFixedTimes });
+      for (const warning of (shiftFixedTimes ? shift : keep).warnings) showBanner(warning.message);
+      return true;
     },
   };
 

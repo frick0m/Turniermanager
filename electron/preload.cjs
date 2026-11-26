@@ -2,18 +2,29 @@
 // Läuft in der Sandbox und bleibt deshalb CommonJS. Einzige Brücke zwischen
 // Oberfläche und Hauptprozess: `window.tmBridge`. Es werden nur einzelne,
 // klar benannte Funktionen freigegeben – nie `ipcRenderer` selbst.
+// Antworten sind Umschläge { ok, value } | { ok: false, code, message } (ipc.js).
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
+
 contextBridge.exposeInMainWorld('tmBridge', {
   system: {
-    getInfo: () => ipcRenderer.invoke('system:getInfo'),
-    logError: (entry) => ipcRenderer.invoke('system:logError', entry),
+    getInfo: invoke('system:getInfo'),
+    logError: invoke('system:logError'),
     setKeepAwake: (on) => ipcRenderer.invoke('system:setKeepAwake', Boolean(on)),
     onLifecycle(callback) {
       const listener = (_event, lifecycleEvent) => callback(lifecycleEvent);
       ipcRenderer.on('system:lifecycle', listener);
       return () => ipcRenderer.removeListener('system:lifecycle', listener);
     },
+  },
+  plans: {
+    list: invoke('plans:list'),
+    read: invoke('plans:read'),
+    write: invoke('plans:write'),
+    remove: invoke('plans:remove'),
+    importFile: invoke('plans:importFile'),
+    exportFile: invoke('plans:exportFile'),
   },
 });

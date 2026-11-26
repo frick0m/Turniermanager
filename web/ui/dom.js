@@ -53,25 +53,76 @@ export function setFieldValue(input, value) {
  * Leertaste, `S` und Pfeiltasten werden nicht aufgenommen – sie behalten ihre
  * feste Funktion (keyboard.js). Enter bestätigt und gibt den Fokus ab.
  */
-export function timeField({ placeholder = 'MM:SS', label, onCommit, testid }) {
+export function timeField({
+  placeholder = 'MM:SS', label, onCommit, testid, allowed = /^[\d:]+$/, commitOnBlur = false, className = 'time-field',
+}) {
   const input = el('input', {
-    class: 'time-field',
+    class: className,
     attrs: { type: 'text', inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false', placeholder, 'aria-label': label },
     dataset: { timefield: 'true' },
   });
   if (testid) input.dataset.testid = testid;
   input.addEventListener('beforeinput', (event) => {
-    if (event.data && !/^[\d:]+$/.test(event.data)) event.preventDefault();
+    if (event.data && !allowed.test(event.data)) event.preventDefault();
   });
+  let committedByEnter = false;
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
+      committedByEnter = true;
       onCommit(input.value);
       input.blur();
-    } else if (event.key === 'Escape') {
+      committedByEnter = false;
+    } else if (event.key === 'Escape' && !commitOnBlur) {
       input.value = '';
       input.blur();
     }
   });
+  if (commitOnBlur) {
+    input.addEventListener('change', () => { if (!committedByEnter) onCommit(input.value); });
+  }
   return input;
+}
+
+/** Freitextfeld (z. B. Namen im Editor): hier wirken die festen Tasten nicht (10.1). */
+export function textField({ value = '', label, onCommit, testid, className = 'text-field' }) {
+  const input = el('input', {
+    class: className,
+    attrs: { type: 'text', autocomplete: 'off', 'aria-label': label },
+  });
+  input.value = value;
+  if (testid) input.dataset.testid = testid;
+  input.addEventListener('change', () => onCommit(input.value));
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      input.blur();
+    }
+  });
+  return input;
+}
+
+/** Auswahlliste; gibt den Fokus nach der Auswahl ab. */
+export function selectField({ options, value, label, onChange, testid, className = 'select-field' }) {
+  const select = el('select', { class: className, attrs: { 'aria-label': label } },
+    options.map((option) => el('option', { text: option.label, attrs: { value: option.value } })));
+  select.value = value;
+  if (testid) select.dataset.testid = testid;
+  select.addEventListener('change', () => {
+    onChange(select.value);
+    select.blur();
+  });
+  return select;
+}
+
+/** Kontrollkästchen mit Beschriftung. */
+export function checkboxField({ checked, label, onChange, testid }) {
+  const input = el('input', { attrs: { type: 'checkbox' } });
+  input.checked = checked;
+  if (testid) input.dataset.testid = testid;
+  input.addEventListener('change', () => {
+    onChange(input.checked);
+    input.blur();
+  });
+  return el('label', { class: 'check' }, [input, el('span', { text: label })]);
 }

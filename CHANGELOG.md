@@ -17,3 +17,11 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Durchläufe werden beim Verlassen festgeschrieben, nie gestartete verworfen; Blockliste mit Status.
   - Feste Tastenbelegung (Leertaste, S, Pfeiltasten), nicht-modale Hinweise und Banner, Dialoge mit Fokus auf „Abbrechen“.
   - Standby-Lücken pausieren einen laufenden Spieltimer rückdatiert; System und Bildschirm bleiben wach, solange ein Turnier läuft.
+- Phase 2 – Zeitplan, Turnierablauf und Planeditor:
+  - Planeditor: Plan anlegen, bearbeiten, speichern, unter neuem Namen speichern, löschen; Blöcke hinzufügen, duplizieren, verschieben, löschen; Standardwerte je Turnier und „auf alle Spielblöcke anwenden“; Endsignal je Pausenblock; Beginn im Anschluss oder zu fester Uhrzeit; Zeiten, Fehler und Hinweise direkt am Block.
+  - Import mit Namenskonflikt (Umbenennen, Überschreiben, Abbrechen) und Export; Pläne werden unter Windows dauerhaft im App-Datenverzeichnis gespeichert.
+  - Einstieg nach Uhrzeit beim Laden; Datumsprüfung („Datum auf heute setzen / unverändert laden“).
+  - Countdown in Pausen- und Penaltyblöcken bis zum nächsten Block, „überfällig“; Pause anpassen (+5/−5 min, Ende auf HH:MM).
+  - Zeit bis zum nächsten Block bzw. Turnierende, Zeitplanabweichung mit Prognose-Kennzeichnung, überfälliger nächster Block in der Blockliste.
+  - Plankorrektur im laufenden Turnier über die Turnierkopie mit gesperrten Blöcken, fester Steuerleiste und Frage zum Mitverschieben fester Uhrzeiten.
+  - Turnier zurücksetzen (Quelle nur bei Unterschied) und Turnier beenden mit geprüfter Speicher-Rückfrage.

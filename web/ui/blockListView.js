@@ -15,9 +15,10 @@ export function createBlockListView(actions) {
   function row(block) {
     const details = [`${block.durationMinutes} min`, blockTypeLabel(block.type)];
     if (block.withoutInterval) details.push('ohne Reihenzeit');
-    const statusText = block.status === q.BlockListStatus.INTERRUPTED
+    let statusText = block.status === q.BlockListStatus.INTERRUPTED
       ? `${listStatusLabel(block.status)} (${formatGameClock(block.interruptedRemainingMs)})`
       : listStatusLabel(block.status);
+    if (block.overdue) statusText += ' · überfällig';
 
     const entry = el('button', {
       class: 'block-entry',
@@ -34,11 +35,12 @@ export function createBlockListView(actions) {
       actions.jumpTo(block.index);
     });
     if (block.withoutInterval) entry.classList.add('without-interval');
+    if (block.overdue) entry.classList.add('overdue');
     return el('li', {}, [entry]);
   }
 
-  function render(state) {
-    const blocks = q.blockList(state);
+  function render(state, wall) {
+    const blocks = q.blockList(state, wall);
     const next = JSON.stringify(blocks);
     if (next === signature) return;
     signature = next;

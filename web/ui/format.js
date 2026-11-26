@@ -69,3 +69,66 @@ const LIST_STATUS_LABELS = Object.freeze({
 export function listStatusLabel(status) {
   return LIST_STATUS_LABELS[status] ?? status;
 }
+
+/** Zeitspanne nach der Uhrzeit (Countdown, Zeit bis zum nächsten Block): ab 60 min H:MM:SS (6). */
+function formatSpan(totalSeconds) {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+}
+
+/**
+ * Countdown nach der Uhrzeit: positiv aufgerundet (00:00 genau am Zielzeitpunkt),
+ * überfällig mit Minuszeichen.
+ */
+export function formatCountdown(ms) {
+  if (ms >= 0) return formatSpan(displayedSeconds(ms));
+  return `−${formatSpan(Math.floor(-ms / 1000))}`;
+}
+
+/** Zeitplanabweichung mit Vorzeichen: „+3:20“, „−1:05“, „±0:00“. */
+export function formatDeviation(ms) {
+  const seconds = Math.round(ms / 1000);
+  if (seconds === 0) return '±00:00';
+  return `${seconds > 0 ? '+' : '−'}${formatSpan(Math.abs(seconds))}`;
+}
+
+const longDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+
+export function formatLongDate(epochMs) {
+  return longDate.format(new Date(epochMs));
+}
+
+/** `YYYY-MM-DD` → `TT.MM.JJJJ`. */
+export function formatPlanDate(isoDate) {
+  const [year, month, day] = isoDate.split('-');
+  return `${day}.${month}.${year}`;
+}
+
+/** `TT.MM.JJJJ` (auch `T.M.JJJJ`) oder `YYYY-MM-DD` → `YYYY-MM-DD`; null wenn ungültig. */
+export function parsePlanDate(text) {
+  const value = String(text ?? '').trim();
+  let year;
+  let month;
+  let day;
+  const german = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(value);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (german) [, day, month, year] = german.map(Number);
+  else if (iso) [, year, month, day] = iso.map(Number);
+  else return null;
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+/** `HH:MM` bzw. `H:MM`/`HHMM` → `HH:MM`; null wenn ungültig. */
+export function parseTimeInput(text) {
+  const value = String(text ?? '').trim();
+  const match = /^(\d{1,2}):?(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return `${pad(hours)}:${pad(minutes)}`;
+}

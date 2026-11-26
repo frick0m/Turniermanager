@@ -7,12 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuchs, Reihenwechsel auf Signal). Es gibt keine Mannschaften, Ergebnisse, Tabellen und keine Cloud.
 
 - **Maßgebliche Quelle ist `Turniermanager_Spezifikation_v1.5.md`.** Bei Fragen zum fachlichen Verhalten zuerst dort nachlesen. Die Abschnittsnummern (z. B. 4.7, 5.5, 11.5) eignen sich als Referenz in Code-Kommentaren und Tests.
-- **Phase 0 und Phase 1 (Spieltimer und Blocksteuerung) sind umgesetzt**, als Nächstes folgt Phase 2 (Zeitplan, Turnierablauf, Planeditor). Den Phasenstand führt `Doc/Doku.md`.
+- **Phasen 0 bis 2 sind umgesetzt** (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor). Als Nächstes folgt Phase 3 (Signale). Den Phasenstand führt `Doc/Doku.md`.
 - Bewusste Lücken bis zu späteren Phasen (nicht als Fehler „reparieren“, sondern in der jeweiligen Phase umsetzen):
-  - Einstiegsblock ist immer der erste Block; Datumsprüfung fehlt (Phase 2).
-  - Uhrzeitblöcke zeigen keinen Countdown, nur `--:--` (Phase 2).
-  - Keine Signale und keine Buzzer-Marken; an der Stelle `reachedZero` in `machine.js`/`passTime` setzt Phase 3 an.
-  - Keine Speicherung: Pläne und Laufzeitdaten liegen in Electron vorerst nur im Arbeitsspeicher (Phase 4).
+  - Keine Signale und keine Buzzer-Marken (Phase 3). Ansatzpunkte: `reachedZero` in `machine.js`/`passTime`, Countdown-Ende im Pausenblock, Sync auf 00:00.
+  - Laufzeitdaten und Einstellungen liegen in Electron nur im Arbeitsspeicher; nach dem Schließen ist der Turnierstand weg (Phase 4: SQLite). **Plandateien** werden dagegen schon seit Phase 2 dauerhaft gespeichert (`electron/planStore.js`), sonst wäre der Editor nutzlos.
+  - „Neu beginnen / Fortsetzen“ nach einem Neustart fehlt, weil es keine Wiederherstellung gibt (Phase 4). `actions.askToSaveCorrections()` und `checkPlanDate()` sind dafür wiederverwendbar.
 - **Reihenfolge der Plattformen: strikt Windows → Linux → Android.** Die Android-Erkundung findet erst zu Beginn von Phase 6 statt (11.5 Nr. 12). Bis dahin darf `web/` keinen Electron-spezifischen Code enthalten und nur Standard-Web-APIs nutzen, die auch eine Android-WebView bietet. Alles Plattformspezifische gehört nach `electron/` bzw. in den Electron-Adapter.
 - Eine frühere Umsetzung nach Spezifikation v1.3 (`main/`, `src/`, `state.json`) ist nicht Teil dieses Repositorys und wird nicht übernommen (11.5 Nr. 15).
 - `AGENTS.md` ist die Anleitung für andere KI-Werkzeuge mit demselben Inhalt (englisch). Wenn sich Architektur, Befehle oder Stand ändern, `CLAUDE.md`, `AGENTS.md` und `Doc/Doku.md` gemeinsam pflegen.
@@ -27,7 +26,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuch
 | `npm test` | Alle Node-Tests (`test/**/*.test.js`, `node:test`, ohne Electron) |
 | `node --test test/core/machine.test.js` | Eine einzelne Testdatei |
 | `node --test --test-name-pattern="Takt" "test/**/*.test.js"` | Tests nach Namen filtern |
-| `npm run test:smoke` | Electron-Smoke-Test: startet die echte App, prüft Sicherheitsvorgaben, `app://`, Preload-Brücke und `node:sqlite` und bedient die Oberfläche (Plan laden, Leertaste, Pfeiltasten, Dialoge, Rückgängig). Exit-Code 0 = bestanden |
+| `npm run test:smoke` | Electron-Smoke-Test: startet die echte App mit eigenem temporärem `userData` und einem vorab abgelegten Plan für morgen. Prüft Sicherheitsvorgaben, `app://`, Preload-Brücke und `node:sqlite` und bedient die Oberfläche: Datumsprüfung, Countdown, Pause anpassen, Leertaste, Pfeiltasten, Dialoge, Rückgängig, Plankorrektur, Speicher-Rückfrage, Editor. Exit-Code 0 = bestanden |
 | `npm run dist` | Portable Windows-EXE mit electron-builder |
 
 Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 45.5.0 bringt Node 24 mit. Die Kerntests brauchen nur Node 22. Code, der `node:sqlite` nutzt, läuft im Electron-Hauptprozess und wird über den Smoke-Test geprüft.
@@ -40,22 +39,34 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - `web/` ist zugleich `webDir` für Capacitor und über `app://local/` die Quelle für Electron.
   - `core/`: reiner Kern, unter Node testbar.
     - `machine.js`: Zustandsautomat, ordnet Ereignisse den Operationen zu, Rückgängig.
-    - `tournament.js`: Turnierkopie, Durchläufe, Blockwechsel, Sprünge, Übersprungen, Laufzeitvorgabe.
+    - `tournament.js`: Turnierkopie, Durchläufe, Blockwechsel, Sprünge, Übersprungen, Laufzeitvorgabe, Einstiegsblock, „Pause anpassen“ (`moveClockBlockEnd`), Plankorrektur (`validateCorrection`/`applyCorrection` mit gesperrten Blöcken), Vergleich mit der Plandatei (`reference`, `hasUnsavedCorrections`, `planForSaving`).
+    - `planEditing.js`: reine Bearbeitungsschritte des Planeditors (Blöcke anlegen, verschieben, Typwechsel mit Standardwerten, Plan-ID aus Namen).
     - `gameTimer.js`: Spieluhr mit Anker (Start, Pause, Weiter, Korrektur, Sync, 00:00).
     - `blockKinds.js`: Strategie-Objekte je Blockart; `kindOf(block)` statt Abfragen auf den Typ.
     - `plan.js` (Validierung nach §8), `schedule.js` (geplante Zeiten), `time.js` (Einheiten, Grenzen, Aufrundung, Zeitfeld-Eingabe), `ticks.js` (Takt-Lücken), `events.js`, `state.js` (inkl. `RUNTIME_SCHEMA_VERSION`).
-    - `queries.js`: die einzige Lesestelle für Oberfläche und Effekte, z. B. `gameClock`, `spaceAction`, `primaryButton`, `nextBlockRequirement`, `jumpRequirement`, `blockList`, `undoRemainingMs`.
+    - `queries.js`: die einzige Lesestelle für Oberfläche und Effekte, z. B. `gameClock`, `clockCountdown`, `nextBlockTiming`, `scheduleDeviation`, `spaceAction`, `primaryButton`, `nextBlockRequirement`, `jumpRequirement`, `blockList`, `undoRemainingMs`, `correctionContext`, `checkCorrection`. Zeitabhängige Abfragen erhalten `mono` (Spieluhr) bzw. `wall` (Zeitplan) oder `now = { mono, wall }`.
   - `runtime/`: verbindet Kern, Zeit und Effekte. Enthält `store.js` (stempelt Ereignisse, ruft `reduce`, benachrichtigt, startet Effekte), `effects.js` (Effekt-Schicht), `clock.js` (`systemClock`, `createManualClock` für Tests), `ticker.js` (Takt alle 50 ms) und `samplePlans.js` (Beispielplan beim ersten Start anlegen).
   - `platform/`: `contract.js` (Vertrag als Kommentar und `PLATFORM_CONTRACT`), `memory.js` (mit `simulate` für Tests) und `electron.js`.
   - `ui/`: Oberfläche, nur Anzeige und Eingabe.
-    - `app.js` (Rahmen, Banner, optische Hinweise, Render-Schleife per `requestAnimationFrame`), `actions.js` (Eingabe → Rückfrage → Ereignis), `mainView.js`, `blockListView.js`, `planPicker.js`.
-    - `keyboard.js` (feste Tasten), `dialog.js` (`<dialog>`, Fokus auf „Abbrechen“), `dom.js` (inkl. `timeField`), `format.js`.
+    - `app.js`: Rahmen, Banner, optische Hinweise, Ansichten „main“/„editor“, Render-Schleife per `requestAnimationFrame`.
+    - `actions.js`: Turnierablauf, also Eingabe → Rückfrage → Ereignis, inkl. Datumsprüfung, Zurücksetzen, Speicher-Rückfrage, Korrektur übernehmen.
+    - `planFiles.js`: Speichern, Speichern unter, Löschen, Import mit Namenskonflikt, Export.
+    - Ansichten: `mainView.js`, `blockListView.js`, `planPicker.js`, `editorView.js` (Planeditor und Plankorrektur), `controlBar.js` (feste Steuerleiste im Editor, 8.3).
+    - `keyboard.js` (feste Tasten), `dialog.js` (`<dialog>`, Fokus auf „Abbrechen“ oder `focusValue`; `promptDialog` für Freitext), `dom.js` (`timeField`, `textField`, `selectField`, `checkboxField`), `format.js`.
+    - Editor: Einfache Feldänderungen aktualisieren nur Zeiten und Hinweise (`update`); strukturelle Änderungen bauen die Blockliste neu auf (`structural`). So geht beim Wechsel zwischen Feldern kein Fokus verloren.
     - Elemente tragen `data-testid` für den Smoke-Test.
   - `assets/plans/beispiel.json`: mitgelieferter Beispielplan (8.1).
   - `main.js`: Einstiegspunkt. Die **einzige** Stelle, die die Plattform-Implementierung wählt und alles verdrahtet.
-- `electron/`: `main.js` (Fenster, Einzelinstanz, Protokoll `app://`), `app-protocol.js` (Pfadauflösung ohne Electron-Import, deshalb testbar), `ipc.js` (IPC-Handler) und `preload.cjs` (stellt `window.tmBridge` bereit).
+- `electron/`:
+  - `main.js`: Fenster, Einzelinstanz, Protokoll `app://`.
+  - `app-protocol.js`: Pfadauflösung ohne Electron-Import, deshalb testbar.
+  - `planStore.js`: Plandateien in `userData/turnierplaene/`, atomares Schreiben, Dialoge werden übergeben, deshalb testbar.
+  - `ipc.js`: IPC-Handler. Jede Antwort ist ein **Umschlag** `{ ok, value } | { ok: false, code, message }`, weil Fehlerklassen IPC nicht überstehen; `web/platform/electron.js` macht daraus wieder `PlatformError`.
+  - `preload.cjs`: stellt `window.tmBridge` mit `system` und `plans` bereit.
 - `scripts/serve-web.js`: Entwicklungsserver, nicht im Build.
-- `test/`: gleiche Gliederung wie `web/`. `test/platform/contract.js` ist der gemeinsame Vertragstest. Jede Implementierung ruft `defineContractTests(name, () => ({ platform, controls }))` auf.
+- `test/`: gleiche Gliederung wie `web/`.
+  - `test/platform/contract.js` ist der gemeinsame Vertragstest. Jede Implementierung ruft `defineContractTests(name, () => ({ platform, controls }))` auf. Er läuft gegen `memory`, gegen `electron` mit nachgebildeter Brücke (`bridgeFake.js`) und gegen die echte Plandatei-Ablage in einem temporären Ordner.
+  - `test/helpers.js`: `samplePlan()`, `BLOCK`-Indizes und `createDriver({ wall })`. Der Treiber bietet `advance(ms)` (Takte im 50-ms-Raster), `jump(ms)` (Standby) und `shiftWall(ms)` (Systemuhr verstellt). Der Einstiegsblock hängt von `wall` ab; Standard ist 09:00 am Turniertag, also vor dem Start.
 - `android/` kommt mit Phase 6. Capacitor-Plugins werden nur im Capacitor-Adapter über `window.Capacitor.Plugins` angesprochen.
 
 **Kern als reiner Zustandsautomat:** `reduce(state, event) → { state, effects }`.
@@ -67,6 +78,11 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Die Restzeit wird aus **Ankerwert und Ankerzeit** abgeleitet (`remainingAt(timer, mono)`) und nie aufsummiert. Ein Countdown per `setInterval` ist verboten.
 - **Rückgängig:** `state.undo` hält den Turnierstand vor dem Blockwechsel. Weil der Stand die Anker der Spieluhr enthält, läuft ein damals laufender Timer nach dem Rückgängig automatisch korrekt weiter. Jede Änderung am Turnier außer Takt und Rückgängig beendet die Frist. Ein abgelehnter Blockwechsel setzt keine neue Frist.
 - **Durchläufe:** Ein nie gestarteter Spieldurchlauf (`everStarted: false`) wird beim Verlassen verworfen, das gilt auch für einen „Weitermachen“-Durchlauf ohne „Weiter“. Der Status in der Blockliste wird immer aus dem letzten Durchlauf abgeleitet.
+- **Turnierkopie und Plandatei (8.3):**
+  - `tournament.reference` ist der Inhalt der Plandatei beim Laden, `null` wenn sie fehlte.
+  - Eine Datumsanpassung aus der Ladeprüfung gilt nicht als Korrektur. Verglichen und gespeichert wird mit dem Datum der Datei, außer `dateCorrected` ist gesetzt.
+  - „Pause anpassen“ und „Korrektur übernehmen“ ändern nur die Kopie. Die Plandatei wird während des Turniers nie geschrieben, nur in der Speicher-Rückfrage beim Beenden.
+- **Gesperrt in der Plankorrektur** sind Blöcke mit irgendeinem Durchlauf und der aktive Spielblock. Beim aktiven Uhrzeitblock ist nur die Dauer änderbar. Bis einschließlich des aktiven Blocks bleibt die Reihenfolge fest. Fehler in gesperrten Blöcken blockieren die Übernahme nicht. Im laufenden Turnier ist eine feste Uhrzeit vor dem Start nur eine Warnung (`validatePlan(plan, { running: true })`).
 - Das Verhalten je Blockart steckt in den Strategie-Objekten von `blockKinds.js`. Keine `if (block.type === …)` außerhalb davon.
 - Die Oberfläche liest den Zustand nur über `queries.js` (Gesetz von Demeter).
 
@@ -79,7 +95,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Fünf Themen: `plans`, `runtime`, `settings`, `media`, `system`.
 - Alle Methoden liefern Promises mit Kopien der Daten. Fehler sind `PlatformError` mit `code`. Ein abgebrochener Dialog ist kein Fehler, sondern `{ status: 'cancelled' }`.
 - Wird eine Methode ergänzt, kommen in derselben Änderung dazu: Vertrag (`contract.js`), alle Implementierungen und der Vertragstest.
-- **Stand Electron-Adapter:** Nur `system` geht über die Brücke an den Hauptprozess. `plans`, `runtime`, `settings` und `media` nutzen vorerst eine interne Speicher-Implementierung. Die echte Anbindung folgt in Phase 4 (SQLite, Plan-Dateien) und Phase 5 (Medien).
+- **Stand Electron-Adapter:** `system` und `plans` gehen über die Brücke an den Hauptprozess. `runtime`, `settings` und `media` nutzen vorerst eine interne Speicher-Implementierung. Die echte Anbindung folgt in Phase 4 (SQLite) bzw. Phase 5 (Medien).
 
 **Signale:** Die Standardtöne erzeugt die App per Web Audio (Klangsynthese), es gibt keine Tondateien. Das jeweils nächste Signal wird im Web-Audio-System **vorausgeplant** und nach jeder Zustandsänderung neu geplant oder abgebrochen. Grenze: höchstens 100 ms Latenz.
 
@@ -118,6 +134,12 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - Zeitfelder lesen `MM:SS`. Bei reinen Ziffern gelten bis zu zwei als Minuten („20“ = 20:00), bei mehr Ziffern die letzten zwei als Sekunden („1730“ = 17:30).
   - Relative Korrekturen sind nach oben bei 180:00 begrenzt.
   - Nur „für alle folgenden“ anzuhaken ohne geänderten Wert setzt eine korrigierte Restzeit nicht zurück.
+- Auslegungen in Phase 2:
+  - Plan-IDs sind Dateinamen, die aus dem Turniernamen gebildet werden (`suggestPlanId`, ohne Rücksicht auf Groß- und Kleinschreibung eindeutig).
+  - Ein Namenskonflikt beim Import richtet sich nach dem Turniernamen. „Umbenennen“ hängt „(2)“ an und ist der vorausgewählte Knopf.
+  - Gespeichert wird in normalisierter Form (`normalizePlan`); unbekannte Felder entfallen.
+  - Beim Umstellen auf „feste Uhrzeit“ schlägt der Editor die bisher geplante Startzeit vor.
+  - Zeit- und Datumsfelder im Editor sind Zeitfelder (`data-timefield`), damit die festen Tasten auch während der Plankorrektur wirken. Namen sind Freitextfelder.
 
 ## Konventionen
 

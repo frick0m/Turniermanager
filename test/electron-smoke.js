@@ -3,8 +3,28 @@
 // Aufruf: npm run test:smoke  (Exit-Code 0 = bestanden)
 
 import { app } from 'electron';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
-const TIMEOUT_MS = 20_000;
+// Eigenes Datenverzeichnis: Der Test fasst nie echte Pläne an.
+const userData = mkdtempSync(path.join(tmpdir(), 'tm-smoke-'));
+app.setPath('userData', userData);
+process.on('exit', () => rmSync(userData, { recursive: true, force: true }));
+
+// Plan für morgen um 10:00: Datumsprüfung erscheint, Einstieg ist sicher der erste Block.
+const tomorrow = new Date();
+tomorrow.setDate(tomorrow.getDate() + 1);
+const pad = (n) => String(n).padStart(2, '0');
+const smokePlan = {
+  ...JSON.parse(readFileSync(new URL('../web/assets/plans/beispiel.json', import.meta.url), 'utf8')),
+  name: 'Smoketest',
+  plannedStart: `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T10:00`,
+};
+mkdirSync(path.join(userData, 'turnierplaene'), { recursive: true });
+writeFileSync(path.join(userData, 'turnierplaene', 'smoke.json'), JSON.stringify(smokePlan));
+
+const TIMEOUT_MS = 45_000;
 const results = [];
 const consoleErrors = [];
 
@@ -57,8 +77,9 @@ function ui(contents) {
   const js = (code) => contents.executeJavaScript(code);
   const sel = (testid) => `document.querySelector('[data-testid="${testid}"]')`;
   return {
+    js,
     text: (testid) => js(`${sel(testid)}?.textContent ?? null`),
-    visible: (testid) => js(`(() => { const n = ${sel(testid)}; return Boolean(n) && !n.closest('[hidden]') && n.offsetParent !== null; })()`),
+    visible: (testid) => js(`(() => { const n = ${sel(testid)}; return Boolean(n) && n.checkVisibility(); })()`),
     click: (testid) => js(`${sel(testid)}.click()`),
     dialogOpen: () => js("Boolean(document.querySelector('dialog[open]'))"),
     focusedTestid: () => js('document.activeElement?.dataset?.testid ?? null'),
@@ -84,11 +105,21 @@ async function runUiFlow(contents) {
   contents.focus();
 
   const plans = await u.text('plan-list');
-  check(plans?.includes('Beispielturnier'), 'Beispielplan beim ersten Start bereitgestellt', String(plans));
+  check(plans?.includes('Smoketest'), 'Plandateien aus dem App-Datenverzeichnis gelistet', String(plans));
 
-  await u.click('load-beispiel');
-  check(await u.waitForText('block-name', 'Vorbereitung') === 'Vorbereitung', 'Plan geladen, erster Block aktiv');
+  // Plan für morgen: Datumsprüfung, „unverändert laden“ → Einstieg beim ersten Block.
+  await u.click('load-smoke');
+  await wait(200);
+  check(await u.dialogOpen() && /anderen Tag/.test(await u.js("document.querySelector('dialog[open] h2').textContent")), 'Datumsprüfung fragt bei Plan von einem anderen Tag');
+  await u.click('dialog-keep');
+  check(await u.waitForText('block-name', 'Vorbereitung') === 'Vorbereitung', 'Plan geladen, Einstieg vor Turnierstart: erster Block');
   check((await u.text('primary'))?.startsWith('Weiter zu: Spiel 1'), 'Große Taste im Uhrzeitblock: „Weiter zu …“', await u.text('primary'));
+  check(/^\d+:\d{2}:\d{2}$/.test(await u.text('main-time')), 'Countdown im Uhrzeitblock ab 60 min als H:MM:SS', await u.text('main-time'));
+  check(/geplant 11:15/.test(await u.text('next-timing')), 'Zeit bis zum nächsten Block mit geplantem Start', await u.text('next-timing'));
+  check(/^Zeitplan: /.test(await u.text('deviation')), 'Zeitplanabweichung angezeigt', await u.text('deviation'));
+  await u.click('clock-plus5');
+  await wait(100);
+  check(/geplant 11:20/.test(await u.text('next-timing')), 'Pause anpassen +5 min verschiebt den nächsten Block', await u.text('next-timing'));
 
   await u.key('Space');
   check(await u.text('block-name') === 'Vorbereitung', 'Leertaste im Uhrzeitblock wechselt nicht den Block');
@@ -137,11 +168,43 @@ async function runUiFlow(contents) {
   await u.waitForText('block-name', 'Spiel 1');
   check(await u.text('status-label') === 'Pausiert', 'Rückgängig stellt das pausierte Spiel wieder her', await u.text('status-label'));
 
+  // Plankorrektur (8.3): Editor mit fester Steuerleiste, gesperrter Block, Übernehmen.
+  await u.click('correct-plan');
+  await wait(200);
+  check(await u.visible('editor') && await u.visible('control-bar'), 'Plankorrektur mit fester Steuerleiste');
+  check(/gesperrt/.test(await u.text('editor-row-1')), 'Aktives Spiel in der Korrektur gesperrt', await u.text('editor-row-1'));
+  await u.key('Space');
+  check(await u.text('bar-primary') === 'Pause', 'Leertaste wirkt auch im Editor', await u.text('bar-primary'));
+  await u.key('Space');
+  await u.js(`(() => { const f = document.querySelector('[data-testid="row-name-7"]'); f.value = 'Siegerehrung'; f.dispatchEvent(new Event('change')); })()`);
+  await u.click('editor-apply');
+  await wait(150);
+  await u.click('dialog-keep');
+  await wait(200);
+  check(!(await u.visible('editor')) && /Siegerehrung/.test(await u.text('block-7')), 'Korrektur ins laufende Turnier übernommen', await u.text('block-7'));
+
+  // Turnier beenden mit Speicher-Rückfrage: Korrektur landet in der Plandatei.
   await u.click('end-tournament');
   await wait(150);
   await u.click('dialog-confirm');
-  await wait(200);
+  await wait(150);
+  check(await u.dialogOpen() && await u.focusedTestid() === 'dialog-save', 'Speicher-Rückfrage bei nicht gespeicherten Korrekturen');
+  await u.click('dialog-save');
+  await wait(300);
   check(await u.visible('plan-picker'), 'Turnier beendet, Planauswahl sichtbar');
+  const saved = await u.js("window.tmBridge.plans.read('smoke')");
+  check(saved.ok && saved.value.blocks[7].name === 'Siegerehrung', 'Korrektur in Plandatei gespeichert', JSON.stringify(saved).slice(0, 80));
+  check(saved.ok && saved.value.plannedStart === smokePlan.plannedStart, 'Datum der Plandatei unverändert', saved.value?.plannedStart);
+
+  // Planeditor: neuen Plan anlegen und speichern.
+  await u.click('new-plan');
+  await wait(150);
+  await u.click('add-game');
+  await u.click('editor-save');
+  await wait(300);
+  await u.click('editor-close');
+  await wait(300);
+  check(/Neues Turnier/.test(await u.text('plan-list')), 'Neuer Plan im Editor angelegt und gespeichert', await u.text('plan-list'));
 }
 
 async function runChecks(window) {
@@ -169,7 +232,7 @@ async function runChecks(window) {
   );
 
   check(page.url === 'app://local/index.html', 'Oberfläche über app:// geladen', page.url);
-  check(page.bridge === 'object' && page.bridgeKeys.join() === 'system', 'Preload-Brücke tmBridge mit Thema system', page.bridgeKeys.join());
+  check(page.bridge === 'object' && page.bridgeKeys.join() === 'system,plans', 'Preload-Brücke tmBridge mit Themen system und plans', page.bridgeKeys.join());
   check(page.require === 'undefined' && page.process === 'undefined', 'kein Node-Zugriff im Renderer', `require=${page.require}, process=${page.process}`);
   check(page.ready, 'Oberfläche bereit');
   check(page.info.includes('electron'), 'Plattform „electron“ gewählt', page.info);

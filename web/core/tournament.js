@@ -3,7 +3,13 @@
 // Turnier-Objekt oder – wenn die Aktion nicht möglich ist – das unveränderte bzw. null.
 
 import { kindOf } from './blockKinds.js';
-import { blockIntervalSeconds } from './plan.js';
+import {
+  PLAN_DURATION_MAX, PLAN_DURATION_MIN, blockIntervalSeconds, blocksEqual, planStartDate, planStartTime,
+  plansEqual, validatePlan, withStartDate,
+} from './plan.js';
+import {
+  computeSchedule, entryBlockIndex, minutesToTimeOfDay, timeOfDayToMinutes,
+} from './schedule.js';
 import * as timer from './gameTimer.js';
 import { MINUTE_MS, isValidGameDuration, isValidInterval } from './time.js';
 
@@ -24,13 +30,20 @@ export const DefaultField = Object.freeze({
 });
 
 /**
- * Turnierkopie des Plans anlegen und den Einstiegsblock aktivieren (4.2).
- * Phase 1: Einstieg immer beim ersten Block; die Wahl nach Uhrzeit folgt in Phase 2.
+ * Turnierkopie des Plans anlegen und einmalig den Einstiegsblock nach Uhrzeit
+ * aktivieren (4.2).
+ * @param {object} source
+ * @param {string} source.planId ID der Plandatei
+ * @param {object} source.plan Plan, mit dem das Turnier läuft (ggf. mit Datum aus der Datumsprüfung)
+ * @param {object|null} [source.reference] Inhalt der Plandatei zum Vergleich (8.3); null, wenn sie fehlt
+ * @param {boolean} [source.dateCorrected] Datum wurde in der Plankorrektur geändert (beim Zurücksetzen mit Korrekturen)
  */
-export function createTournament(planId, plan, at) {
+export function createTournament({ planId, plan, reference = null, dateCorrected = false }, at) {
   const tournament = {
     planId,
     plan: structuredClone(plan),
+    reference: reference ? structuredClone(reference) : null,
+    dateCorrected,
     activeIndex: -1,
     activeRunId: null,
     runs: [],
@@ -38,7 +51,29 @@ export function createTournament(planId, plan, at) {
     defaults: { duration: null, interval: null },
     nextRunNumber: 1,
   };
-  return addRun(tournament, 0, ActivationMode.NEW, null, at);
+  const entry = entryBlockIndex(computeSchedule(tournament.plan), at.wall);
+  return addRun(tournament, entry, ActivationMode.NEW, null, at);
+}
+
+// ------------------------------------------- Turnierkopie und Plandatei (8.3)
+
+/**
+ * Plan, wie er bei der Speicher-Rückfrage in die Plandatei geschrieben würde:
+ * Das Datum wird nur übernommen, wenn es in der Plankorrektur geändert wurde.
+ */
+export function planForSaving(tournament) {
+  const { plan, reference, dateCorrected } = tournament;
+  if (dateCorrected || !reference) return structuredClone(plan);
+  return withStartDate(structuredClone(plan), planStartDate(reference));
+}
+
+/**
+ * Enthält die Turnierkopie Korrekturen, die nicht in der Plandatei stehen?
+ * Eine Datumsanpassung aus der Ladeprüfung zählt nicht. Fehlt die Plandatei, gilt: ja.
+ */
+export function hasUnsavedCorrections(tournament) {
+  if (!tournament.reference) return true;
+  return !plansEqual(planForSaving(tournament), tournament.reference);
 }
 
 // ---------------------------------------------------------------- Abfragen
@@ -312,4 +347,167 @@ export function clearDefault(tournament, field) {
     }
     return game;
   });
+}
+
+// ------------------------------------------------ Uhrzeitblöcke (4.3, 6.1)
+
+/**
+ * Zielzeitpunkt des Countdowns im Uhrzeitblock bzw. der „Zeit bis zum nächsten
+ * Block“: geplanter Start des Folgeblocks, beim letzten Block das geplante Turnierende.
+ * @returns {{ targetMs: number, nextIndex: number|null }}
+ */
+export function nextBlockTarget(tournament) {
+  const schedule = computeSchedule(tournament.plan);
+  const nextIndex = tournament.activeIndex + 1;
+  if (nextIndex >= blockCount(tournament)) return { targetMs: schedule.endMs, nextIndex: null };
+  return { targetMs: schedule.blocks[nextIndex].startMs, nextIndex };
+}
+
+function replaceBlock(plan, index, block) {
+  return { ...plan, blocks: plan.blocks.map((b, i) => (i === index ? block : b)) };
+}
+
+/**
+ * „Pause anpassen“ (4.3): verschiebt den Zielzeitpunkt des Countdowns im
+ * aktiven Uhrzeitblock. Beginnt der Folgeblock im Anschluss (oder ist der
+ * aktive Block der letzte), ändert sich die Dauer des aktiven Blocks; hat der
+ * Folgeblock eine feste Uhrzeit, wird diese verschoben. Wirkt auf die Turnierkopie.
+ * @returns {{ tournament: object } | { error: string }}
+ */
+export function moveClockBlockEnd(tournament, targetMs) {
+  const block = activeBlock(tournament);
+  if (kindOf(block).hasGameTimer) return { error: 'Nur in Pausen- und Penaltyblöcken möglich' };
+  const { targetMs: currentTarget, nextIndex } = nextBlockTarget(tournament);
+  const deltaMinutes = Math.round((targetMs - currentTarget) / MINUTE_MS);
+  if (deltaMinutes === 0) return { tournament };
+
+  let plan;
+  const next = nextIndex === null ? null : blockAt(tournament, nextIndex);
+  if (next?.fixedStart) {
+    const fixedStart = minutesToTimeOfDay(timeOfDayToMinutes(next.fixedStart) + deltaMinutes);
+    if (!fixedStart) return { error: 'Die neue Uhrzeit liegt nicht mehr am Turniertag' };
+    plan = replaceBlock(tournament.plan, nextIndex, { ...next, fixedStart });
+  } else {
+    const durationMinutes = block.durationMinutes + deltaMinutes;
+    if (durationMinutes < PLAN_DURATION_MIN) return { error: 'Der Block kann nicht vor seinem geplanten Beginn enden' };
+    if (durationMinutes > PLAN_DURATION_MAX) return { error: 'Ein Block kann höchstens 180 Minuten dauern' };
+    plan = replaceBlock(tournament.plan, tournament.activeIndex, { ...block, durationMinutes });
+  }
+
+  const { errors } = validatePlan(plan, { running: true });
+  if (errors.length > 0) return { error: errors[0].message };
+  return { tournament: { ...tournament, plan } };
+}
+
+// ------------------------------------------------------ Plankorrektur (8.3)
+
+/** IDs der gesperrten Blöcke: Blöcke mit Durchlauf und der aktive Spielblock (8.3). */
+export function lockedBlockIds(tournament) {
+  const locked = new Set(tournament.runs.map((run) => run.blockId));
+  const active = activeBlock(tournament);
+  if (!kindOf(active).hasGameTimer) locked.delete(active.id);
+  else locked.add(active.id);
+  return locked;
+}
+
+/** Blöcke, für die eine Laufzeitvorgabe gilt: { blockId: { duration, interval } } (4.12, 8.3). */
+export function defaultsAffectedBlocks(tournament) {
+  const result = {};
+  tournament.plan.blocks.forEach((block, index) => {
+    if (!kindOf(block).hasGameTimer || index === tournament.activeIndex) return;
+    const duration = defaultCovers(tournament, tournament.defaults.duration, index);
+    const interval = defaultCovers(tournament, tournament.defaults.interval, index);
+    if (duration || interval) result[block.id] = { duration, interval };
+  });
+  return result;
+}
+
+function shiftFixedStarts(plan, deltaMinutes) {
+  return {
+    ...plan,
+    blocks: plan.blocks.map((block) => {
+      if (!block.fixedStart) return block;
+      const shifted = minutesToTimeOfDay(timeOfDayToMinutes(block.fixedStart) + deltaMinutes);
+      return { ...block, fixedStart: shifted ?? 'ungültig' };
+    }),
+  };
+}
+
+/** Verschiebung der Startuhrzeit in Minuten zwischen zwei Plänen. */
+export function startTimeShiftMinutes(before, after) {
+  return timeOfDayToMinutes(planStartTime(after)) - timeOfDayToMinutes(planStartTime(before));
+}
+
+/**
+ * Prüft eine Plankorrektur (8.3) und bereitet den neuen Plan vor.
+ * @param {object} tournament
+ * @param {object} corrected bearbeitete Turnierkopie aus dem Editor
+ * @param {{ shiftFixedTimes?: boolean }} [options] feste Uhrzeiten um die Verschiebung der Startzeit mitverschieben (3.2)
+ * @returns {{ errors: Array, warnings: Array, plan: object }}
+ */
+export function validateCorrection(tournament, corrected, { shiftFixedTimes = false } = {}) {
+  const current = tournament.plan;
+  const delta = shiftFixedTimes && corrected?.plannedStart && current.plannedStart
+    ? startTimeShiftMinutes(current, corrected) : 0;
+  const plan = delta ? shiftFixedStarts(corrected, delta) : corrected;
+  const reference = delta ? shiftFixedStarts(current, delta) : current;
+
+  const result = validatePlan(plan, { running: true });
+  const locked = lockedBlockIds(tournament);
+  const errors = result.errors.filter((e) => !locked.has(e.blockId));
+  if (!Array.isArray(plan?.blocks)) return { errors, warnings: result.warnings, plan };
+
+  // Vor und einschließlich des aktiven Blocks: keine Änderung der Reihenfolge.
+  for (let i = 0; i <= tournament.activeIndex; i += 1) {
+    if (plan.blocks[i]?.id !== current.blocks[i].id) {
+      errors.push({
+        blockId: current.blocks[i].id,
+        message: 'Blöcke bis einschließlich des aktiven Blocks können nicht verschoben, eingefügt oder gelöscht werden.',
+      });
+      break;
+    }
+  }
+
+  // Gesperrte Blöcke bleiben unverändert.
+  for (const id of locked) {
+    const before = reference.blocks.find((b) => b.id === id);
+    const after = plan.blocks.find((b) => b.id === id);
+    if (!after) {
+      errors.push({ blockId: id, message: `„${before.name}“ ist bereits gelaufen und kann nicht gelöscht werden.` });
+    } else if (!blocksEqual(before, after)) {
+      errors.push({ blockId: id, message: `„${before.name}“ ist bereits gelaufen bzw. aktiv und kann nicht geändert werden.` });
+    }
+  }
+
+  // Aktiver Uhrzeitblock: nur die Dauer ist änderbar.
+  const active = activeBlock(tournament);
+  if (!locked.has(active.id)) {
+    const after = plan.blocks.find((b) => b.id === active.id);
+    const before = reference.blocks.find((b) => b.id === active.id);
+    if (after && !blocksEqual(before, after, ['durationMinutes'])) {
+      errors.push({ blockId: active.id, message: `Beim aktiven Block „${active.name}“ ist nur die Dauer änderbar.` });
+    }
+  }
+
+  return { errors, warnings: result.warnings, plan };
+}
+
+/**
+ * „In laufendes Turnier übernehmen“ (8.3): ersetzt die Turnierkopie.
+ * Spieluhr, Durchläufe und Laufzeitvorgaben bleiben unverändert.
+ * @returns {object|null} neues Turnier oder null bei Fehlern
+ */
+export function applyCorrection(tournament, corrected, options) {
+  const { errors, plan } = validateCorrection(tournament, corrected, options);
+  if (errors.length > 0) return null;
+  const copy = structuredClone(plan);
+  const ids = new Set(copy.blocks.map((b) => b.id));
+  const activeId = activeBlock(tournament).id;
+  return {
+    ...tournament,
+    plan: copy,
+    dateCorrected: tournament.dateCorrected || planStartDate(copy) !== planStartDate(tournament.plan),
+    activeIndex: copy.blocks.findIndex((b) => b.id === activeId),
+    skippedBlockIds: tournament.skippedBlockIds.filter((id) => ids.has(id)),
+  };
 }

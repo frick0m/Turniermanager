@@ -31,10 +31,18 @@ const handlers = {
     if (errors.length > 0) {
       throw new Error(`Fehlerhafter Plan darf nicht geladen werden: ${errors[0].message}`);
     }
-    return { ...state, tournament: tm.createTournament(payload.planId, payload.plan, at), undo: null };
+    return { ...state, tournament: tm.createTournament(payload, at), undo: null };
   },
 
   [EventType.TOURNAMENT_END]: (state) => ({ ...state, tournament: null, undo: null }),
+
+  [EventType.CORRECTION_APPLY]: withTournament((t, { payload }) => (
+    tm.applyCorrection(t, payload.plan, { shiftFixedTimes: Boolean(payload.shiftFixedTimes) }) ?? t
+  )),
+
+  [EventType.CLOCK_BLOCK_SET_END]: withTournament((t, { payload }) => (
+    tm.moveClockBlockEnd(t, payload.targetMs).tournament ?? t
+  )),
 
   [EventType.GAME_START]: withTournament((t, { at }) => tm.startGame(t, at)),
   [EventType.GAME_PAUSE]: withTournament((t, { at }) => tm.pauseGame(t, at)),

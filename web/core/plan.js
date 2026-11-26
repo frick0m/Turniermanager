@@ -30,14 +30,78 @@ export function blockEndSignal(block) {
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
 const isIntegerIn = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
+export const PLAN_DURATION_MIN = DURATION_MIN;
+export const PLAN_DURATION_MAX = DURATION_MAX;
+
+/** Datumsteil des Turnierstarts: `YYYY-MM-DD`. */
+export function planStartDate(plan) {
+  return plan.plannedStart.slice(0, 10);
+}
+
+/** Uhrzeitteil des Turnierstarts: `HH:MM`. */
+export function planStartTime(plan) {
+  return plan.plannedStart.slice(11, 16);
+}
+
+/** Kopie des Plans mit anderem Datum, gleiche Uhrzeit (4.2 Datumsprüfung). */
+export function withStartDate(plan, date) {
+  return { ...plan, plannedStart: `${date}T${planStartTime(plan)}` };
+}
+
+function normalizeBlock(block) {
+  const normalized = {
+    id: block.id,
+    name: block.name,
+    type: block.type,
+    durationMinutes: block.durationMinutes,
+    fixedStart: block.fixedStart ?? null,
+  };
+  if (block.type === BlockType.GAME) normalized.intervalSeconds = block.intervalSeconds ?? null;
+  if (block.type === BlockType.PAUSE) normalized.endSignal = block.endSignal ?? true;
+  return normalized;
+}
+
+/**
+ * Einheitliche Form eines Plans: fehlende Felder mit ihren Standardwerten,
+ * unbekannte Zusatzfelder entfernt. Grundlage für Vergleich und Speichern.
+ */
+export function normalizePlan(plan) {
+  return {
+    formatVersion: plan.formatVersion,
+    name: plan.name,
+    plannedStart: plan.plannedStart,
+    defaultGameMinutes: plan.defaultGameMinutes ?? DEFAULT_GAME_MINUTES,
+    defaultIntervalSeconds: plan.defaultIntervalSeconds === undefined ? DEFAULT_INTERVAL_SECONDS : plan.defaultIntervalSeconds,
+    blocks: plan.blocks.map(normalizeBlock),
+  };
+}
+
+/** Gleicher Inhalt nach Normalisierung? */
+export function plansEqual(a, b) {
+  return JSON.stringify(normalizePlan(a)) === JSON.stringify(normalizePlan(b));
+}
+
+/** Gleicher Inhalt eines Blocks nach Normalisierung? `ignore`: Feldnamen, die nicht verglichen werden. */
+export function blocksEqual(a, b, ignore = []) {
+  const strip = (block) => {
+    const normalized = normalizeBlock(block);
+    for (const field of ignore) delete normalized[field];
+    return JSON.stringify(normalized);
+  };
+  return strip(a) === strip(b);
+}
+
 /**
  * Prüft einen Plan.
  * - errors: Plan kann nicht geladen werden.
  * - warnings: Plan kann geladen werden, Hinweis wichtig (z. B. Überschneidung).
  * - hints: Lücken, Spielblock ohne Reihenzeit.
  * Jeder Eintrag: { blockId: string|null, message: string }
+ *
+ * Mit `running: true` (laufendes Turnier, 8, 8.3) ist eine feste Uhrzeit vor
+ * dem Turnierstart nur eine Warnung; ein Turnierende nach Mitternacht bleibt ein Fehler.
  */
-export function validatePlan(plan) {
+export function validatePlan(plan, { running = false } = {}) {
   const errors = [];
   const warnings = [];
   const hints = [];
@@ -124,7 +188,9 @@ export function validatePlan(plan) {
     const block = plan.blocks[index];
     const label = `Block ${index + 1}`;
     if (block.fixedStart && entry.startMs < schedule.startMs) {
-      error(`${label}: Die feste Uhrzeit ${block.fixedStart} liegt vor dem Turnierstart.`, block.id);
+      const message = `${label}: Die feste Uhrzeit ${block.fixedStart} liegt vor dem Turnierstart.`;
+      if (running) warnings.push({ blockId: block.id, message });
+      else error(message, block.id);
     }
     if (index === 0 || !block.fixedStart) return;
     const previousEnd = schedule.blocks[index - 1].endMs;

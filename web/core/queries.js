@@ -4,7 +4,7 @@
 
 import { CompletionStatus, kindOf } from './blockKinds.js';
 import { TimerStatus, remainingAt } from './gameTimer.js';
-import { computeSchedule } from './schedule.js';
+import { computeSchedule, isPlanForOtherDay } from './schedule.js';
 import { UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
 
@@ -75,7 +75,7 @@ function blockSummary(block, index) {
   return { index, id: block.id, name: block.name, type: block.type };
 }
 
-/** Aktiver Block: { index, id, name, type, hasGameTimer, isLast } oder null. */
+/** Aktiver Block: { index, id, name, type, hasGameTimer, isLast, plannedStartMs } oder null. */
 export function activeBlockInfo(state) {
   const t = state.tournament;
   if (!t) return null;
@@ -84,6 +84,7 @@ export function activeBlockInfo(state) {
     ...blockSummary(block, t.activeIndex),
     hasGameTimer: kindOf(block).hasGameTimer,
     isLast: t.activeIndex === tm.blockCount(t) - 1,
+    plannedStartMs: computeSchedule(t.plan).blocks[t.activeIndex].startMs,
   };
 }
 
@@ -267,9 +268,10 @@ function listStatus(t, block, index) {
 /**
  * Blockliste (6.3).
  * Je Block: { index, id, name, type, durationMinutes, plannedStartMs, status,
- *             interruptedRemainingMs (nur „unterbrochen“), withoutInterval (Spielblock ohne effektive Reihenzeit) }
+ *             interruptedRemainingMs (nur „unterbrochen“), withoutInterval (Spielblock ohne effektive Reihenzeit),
+ *             overdue (nächster Block, dessen geplanter Start bereits vorbei ist, 6.1) }
  */
-export function blockList(state) {
+export function blockList(state, wall = null) {
   const t = state.tournament;
   if (!t) return [];
   const schedule = computeSchedule(t.plan);
@@ -291,6 +293,128 @@ export function blockList(state) {
       status,
       interruptedRemainingMs: status === BlockListStatus.INTERRUPTED ? last.game.timer.remainingMs : null,
       withoutInterval,
+      overdue: wall !== null && index === t.activeIndex + 1 && schedule.blocks[index].startMs <= wall,
     };
   });
+}
+
+// --------------------------------------------------- Zeitplan (3.2, 6, 4.3)
+
+/** Geplanter Turnierstart und geplantes Turnierende (ms) oder null. */
+export function tournamentTimes(state) {
+  const t = state.tournament;
+  if (!t) return null;
+  const schedule = computeSchedule(t.plan);
+  return { startMs: schedule.startMs, endMs: schedule.endMs };
+}
+
+/**
+ * Zeit bis zum nächsten geplanten Blockstart bzw. zum Turnierende (6.1).
+ * { name (null = Turnierende), plannedStartMs, remainingMs (negativ = überfällig), overdue }
+ */
+export function nextBlockTiming(state, wall) {
+  const t = state.tournament;
+  if (!t) return null;
+  const { targetMs, nextIndex } = tm.nextBlockTarget(t);
+  const remainingMs = targetMs - wall;
+  return {
+    name: nextIndex === null ? null : tm.blockAt(t, nextIndex).name,
+    plannedStartMs: targetMs,
+    remainingMs,
+    overdue: remainingMs < 0,
+  };
+}
+
+/**
+ * Countdown im Uhrzeitblock bis zum geplanten Start des nächsten Blocks bzw.
+ * zum Turnierende (4.3); null bei Spielblöcken. Negativ = überfällig.
+ */
+export function clockCountdown(state, wall) {
+  const t = state.tournament;
+  if (!t || kindOf(tm.activeBlock(t)).hasGameTimer) return null;
+  return nextBlockTiming(state, wall);
+}
+
+/**
+ * Zeitplanabweichung (6.2) in ms: negativ = vor dem Plan, positiv = dahinter.
+ * Spielblock: (jetzt + Restzeit) − geplantes Blockende; in stopped/paused eine Prognose.
+ * Uhrzeitblock: max(0, jetzt − Zielzeitpunkt).
+ * @returns {{ deviationMs: number, forecast: boolean } | null}
+ */
+export function scheduleDeviation(state, now) {
+  const t = state.tournament;
+  if (!t) return null;
+  const clock = gameClock(state, now.mono);
+  if (!clock) {
+    const { targetMs } = tm.nextBlockTarget(t);
+    return { deviationMs: Math.max(0, now.wall - targetMs), forecast: false };
+  }
+  const plannedEnd = computeSchedule(t.plan).blocks[t.activeIndex].endMs;
+  return {
+    deviationMs: now.wall + clock.remainingMs - plannedEnd,
+    forecast: clock.status === TimerStatus.STOPPED || clock.status === TimerStatus.PAUSED,
+  };
+}
+
+/** Vorschau für „Pause anpassen“ (4.3): { possible, error } für einen neuen Zielzeitpunkt. */
+export function clockBlockEndPreview(state, targetMs) {
+  const t = state.tournament;
+  if (!t) return { possible: false, error: 'Kein Turnier geladen' };
+  const result = tm.moveClockBlockEnd(t, targetMs);
+  return result.error ? { possible: false, error: result.error } : { possible: true, error: null };
+}
+
+// -------------------------------------------------- Plandatei und Korrektur
+
+/** Fällt das Datum des Plans nicht auf den Tag von `wall`? (4.2) */
+export function planNeedsDateCheck(plan, wall) {
+  return isPlanForOtherDay(plan, wall);
+}
+
+/** Turnierkopie (zum Öffnen im Editor, 8.3) oder null. */
+export function tournamentPlan(state) {
+  return state.tournament ? structuredClone(state.tournament.plan) : null;
+}
+
+/** Enthält die Turnierkopie nicht gespeicherte Korrekturen? (8.3, 4.10) */
+export function hasUnsavedCorrections(state) {
+  return state.tournament ? tm.hasUnsavedCorrections(state.tournament) : false;
+}
+
+/** Plan für die Speicher-Rückfrage (Datum nur bei Änderung in der Plankorrektur). */
+export function planForSaving(state) {
+  return state.tournament ? tm.planForSaving(state.tournament) : null;
+}
+
+/** Fehlte die Plandatei beim Laden bzw. Zurücksetzen? */
+export function planFileMissing(state) {
+  return Boolean(state.tournament) && state.tournament.reference === null;
+}
+
+/** Wurde das Datum in der Plankorrektur geändert? (für „Turnier zurücksetzen“ mit Korrekturen) */
+export function dateCorrected(state) {
+  return Boolean(state.tournament?.dateCorrected);
+}
+
+/**
+ * Rahmen für die Plankorrektur im Editor (8.3):
+ * { activeIndex, lockedBlockIds, activeClockBlockId (nur Dauer änderbar), defaultsAffected }
+ */
+export function correctionContext(state) {
+  const t = state.tournament;
+  if (!t) return null;
+  const active = tm.activeBlock(t);
+  return {
+    activeIndex: t.activeIndex,
+    lockedBlockIds: [...tm.lockedBlockIds(t)],
+    activeClockBlockId: kindOf(active).hasGameTimer ? null : active.id,
+    defaultsAffected: tm.defaultsAffectedBlocks(t),
+  };
+}
+
+/** Prüft eine Plankorrektur vor dem Übernehmen: { errors, warnings } (8.3). */
+export function checkCorrection(state, plan, options) {
+  if (!state.tournament) return { errors: [{ blockId: null, message: 'Kein Turnier geladen' }], warnings: [] };
+  const { errors, warnings } = tm.validateCorrection(state.tournament, plan, options);
+  return { errors, warnings };
 }

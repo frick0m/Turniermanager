@@ -287,3 +287,128 @@ button.danger { border-color: var(--danger); }
 .dialog-button.primary { background: var(--accent); border-color: var(--accent); }
 .dialog-button.danger { background: var(--danger); border-color: var(--danger); }
 .dialog-button:focus-visible, .dialog-button:focus { outline: 3px solid var(--text); outline-offset: 2px; }
+
+/* ------------------------------------------------- Phase 2: Zeitplan */
+
+:root {
+  --ahead: #22c55e;
+  --behind: #ef4444;
+  --error: #f87171;
+  --warning: #fbbf24;
+}
+
+.planned-label { color: var(--muted); font-size: 1.1rem; }
+.schedule-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  font-size: 1.25rem;
+}
+.schedule-line .overdue { color: var(--behind); font-weight: 700; }
+.deviation { font-weight: 700; }
+.deviation[data-trend="ahead"] { color: var(--ahead); }
+.deviation[data-trend="behind"] { color: var(--behind); }
+.deviation.forecast { font-style: italic; }
+
+.main-view.overdue .main-time { color: var(--behind); }
+.main-view.overdue .status-label { color: var(--behind); }
+.primary-button.attention { animation: attention 1.2s ease-in-out infinite; box-shadow: 0 0 0 4px var(--text); }
+@keyframes attention { 50% { filter: brightness(1.35); } }
+
+.adjust-panel { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.adjust-panel .correction-button { flex: 0 0 auto; min-width: 7rem; }
+
+.block-entry.overdue .block-status { color: var(--behind); font-weight: 700; }
+
+/* ---------------------------------------------- Planverwaltung */
+
+.picker-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.picker-head .panel-title { margin: 0; }
+.plan-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
+
+/* ------------------------------------------------------ Planeditor */
+
+.editor-view { display: grid; gap: 1rem; padding: 1rem 1.25rem 9rem; }
+.editor-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.editor-title { margin: 0; font-size: 1.6rem; }
+.editor-button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+.editor-info { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+.info-field { display: grid; gap: 0.25rem; color: var(--muted); }
+.info-field.wide { flex: 1 1 18rem; }
+.text-field, .select-field {
+  min-height: var(--touch);
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 1.1rem;
+}
+.text-field:focus, .select-field:focus { outline: 2px solid var(--accent); }
+.info-field .text-field { width: 100%; }
+.date-field { width: 10rem; }
+
+.editor-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.editor-row {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--surface-2);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.editor-row[data-type="normal"] { border-left-color: var(--start); }
+.editor-row[data-type="pause"] { border-left-color: var(--pause-block); }
+.editor-row[data-type="penalty"] { border-left-color: var(--penalty-block); }
+.editor-row.locked { opacity: 0.65; }
+.row-main { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.row-index { width: 1.75rem; color: var(--muted); text-align: right; }
+.row-times { width: 7.5rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.row-name { flex: 1 1 12rem; }
+.row-field { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); }
+.row-duration { width: 5rem; }
+.row-fixed { width: 6.5rem; }
+.row-button { font-size: 0.95rem; padding: 0 0.75rem; }
+.row-lock { margin: 0.35rem 0 0 2.25rem; color: var(--warning); font-size: 0.9rem; }
+.editor-add { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+.issues { list-style: none; margin: 0.35rem 0 0 2.25rem; padding: 0; display: grid; gap: 0.2rem; font-size: 0.95rem; }
+.plan-issues { margin-left: 0; }
+.issue.error { color: var(--error); }
+.issue.error::before { content: "Fehler: "; font-weight: 700; }
+.issue.warning { color: var(--warning); }
+.issue.warning::before { content: "Warnung: "; font-weight: 700; }
+.issue.hint { color: var(--muted); }
+.issue.hint::before { content: "Hinweis: "; }
+.issue.info { color: var(--muted); }
+
+/* --------------------------- Feste Steuerleiste im Editor (8.3) */
+
+.control-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--surface);
+  border-top: 2px solid var(--accent);
+}
+.bar-info { display: grid; min-width: 10rem; }
+.bar-block { font-weight: 700; font-size: 1.2rem; }
+.bar-status { color: var(--muted); }
+.control-bar.overdue .bar-status, .control-bar.overdue .bar-time { color: var(--behind); }
+.bar-time { font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 10rem; }
+.bar-primary { flex: 1; min-height: 80px; font-size: 1.8rem; font-weight: 700; border: 0; background: var(--start); }
+.bar-primary[data-action="pause"] { background: var(--pause); }
+.bar-primary[data-action="resume"] { background: var(--resume); }
+.bar-primary[data-action="nextBlock"] { background: var(--pause-block); font-size: 1.4rem; }
+.bar-primary[data-action="none"] { background: var(--surface-2); color: var(--muted); }
+.bar-sync { min-height: 80px; min-width: 8rem; font-size: 1.5rem; font-weight: 700; }
+.bar-sync.unavailable { opacity: 0.45; }
+
+.dialog-input { width: 100%; margin-top: 0.5rem; }
+.row-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+.row-name { flex: 1 1 9rem; min-width: 9rem; }

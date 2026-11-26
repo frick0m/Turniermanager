@@ -5,7 +5,8 @@ import * as q from '../core/queries.js';
 import { INTERVAL_MAX_S, INTERVAL_MIN_S, MINUTE_MS } from '../core/time.js';
 import { button, el, setDisabled, setFieldValue, setHidden, setText, timeField } from './dom.js';
 import {
-  blockTypeLabel, formatDuration, formatGameClock, formatInterval, formatMinutes, timerStatusLabel,
+  blockTypeLabel, formatCountdown, formatDeviation, formatDuration, formatGameClock, formatInterval,
+  formatMinutes, formatTimeOfDay, timerStatusLabel,
 } from './format.js';
 
 const INTERVAL_CHOICES = [15, 20, 30, 40, 45, 50, 60, 70, 75, 80, 90, 100, 105, 120, 150, 180, 210, 240, 270, 300];
@@ -30,6 +31,28 @@ export function createMainView(actions) {
   const gameInfo = el('div', { class: 'game-info', dataset: { testid: 'game-info' } });
   const deviationHint = el('p', { class: 'deviation-hint' });
   const clockBlockInfo = el('p', { class: 'clock-block-info' });
+  const plannedLabel = el('span', { class: 'planned-label', dataset: { testid: 'planned-start' } });
+
+  // --- Zeitplan (6.1, 6.2)
+  const timingText = el('span', { dataset: { testid: 'next-timing' } });
+  const deviationText = el('span', { class: 'deviation', dataset: { testid: 'deviation' } });
+  const scheduleLine = el('div', { class: 'schedule-line' }, [timingText, deviationText]);
+
+  // --- Pause anpassen (4.3)
+  const endField = timeField({
+    label: 'Ende auf HH:MM', placeholder: 'HH:MM', testid: 'clock-end-field',
+    onCommit: (text) => { if (actions.setClockBlockEnd(text)) endField.value = ''; },
+  });
+  const adjustPanel = el('section', { class: 'panel adjust-panel', dataset: { testid: 'adjust-panel' } }, [
+    el('span', { class: 'field-label', text: 'Pause anpassen' }),
+    button('−5 min', () => actions.adjustClockBlock(-5), { class: 'correction-button', testid: 'clock-minus5' }),
+    button('+5 min', () => actions.adjustClockBlock(5), { class: 'correction-button', testid: 'clock-plus5' }),
+    el('span', { class: 'field-label', text: 'Ende auf' }),
+    endField,
+    button('Setzen', () => { if (actions.setClockBlockEnd(endField.value)) endField.value = ''; }, {
+      class: 'correction-button', testid: 'clock-end-set',
+    }),
+  ]);
 
   // --- Große Taste und Sync
   const primary = button('', () => actions.primary(), { class: 'primary-button', testid: 'primary' });
@@ -117,13 +140,15 @@ export function createMainView(actions) {
   const undoButton = button('', () => actions.undo(), { class: 'nav-button undo-button', testid: 'undo' });
 
   const root = el('section', { class: 'main-view', dataset: { testid: 'main-view' } }, [
-    el('div', { class: 'block-head' }, [typeBadge, blockName, statusLabel]),
+    el('div', { class: 'block-head' }, [typeBadge, blockName, statusLabel, plannedLabel]),
     mainTime,
     gameInfo,
+    clockBlockInfo,
+    scheduleLine,
     defaultsPanel,
     deviationHint,
-    clockBlockInfo,
     el('div', { class: 'primary-row' }, [primary, syncButton]),
+    adjustPanel,
     settingsPanel,
     correctionPanel,
     el('div', { class: 'nav-row' }, [nextButton, restartButton, undoButton]),
@@ -152,21 +177,45 @@ export function createMainView(actions) {
     if (intervalAll.checked !== intervalDefaultActive) intervalAll.checked = intervalDefaultActive;
   }
 
-  function render(state, mono) {
+  function renderSchedule(state, now) {
+    const timing = q.nextBlockTiming(state, now.wall);
+    const target = timing.name === null ? 'Turnierende' : `Nächster Block: ${timing.name}`;
+    const when = timing.overdue ? `überfällig ${formatCountdown(timing.remainingMs)}` : `in ${formatCountdown(timing.remainingMs)}`;
+    setText(timingText, `${target} · geplant ${formatTimeOfDay(timing.plannedStartMs)} · ${when}`);
+    timingText.classList.toggle('overdue', timing.overdue);
+
+    const deviation = q.scheduleDeviation(state, now);
+    const seconds = Math.round(deviation.deviationMs / 1000);
+    let meaning = 'im Plan';
+    if (seconds > 0) meaning = 'hinter dem Plan';
+    if (seconds < 0) meaning = 'vor dem Plan';
+    setText(deviationText, `Zeitplan: ${formatDeviation(deviation.deviationMs)} ${meaning}${deviation.forecast ? ' (Prognose)' : ''}`);
+    deviationText.dataset.trend = seconds > 0 ? 'behind' : (seconds < 0 ? 'ahead' : 'on-time');
+    deviationText.classList.toggle('forecast', deviation.forecast);
+  }
+
+  function render(state, now) {
+    const { mono } = now;
     const info = q.activeBlockInfo(state);
     if (!info) return;
     const clock = q.gameClock(state, mono);
+    const countdown = q.clockCountdown(state, now.wall);
     lastClock = clock;
     const defaults = q.runtimeDefaults(state);
 
     root.dataset.blockType = info.type;
     root.dataset.status = clock ? clock.status : info.type;
+    root.classList.toggle('overdue', Boolean(countdown?.overdue));
     setText(typeBadge, blockTypeLabel(info.type));
     setText(blockName, info.name);
-    setText(statusLabel, clock ? timerStatusLabel(clock.status) : '');
+    setText(statusLabel, clock ? timerStatusLabel(clock.status) : (countdown.overdue ? 'überfällig' : ''));
+    setText(plannedLabel, `geplant ${formatTimeOfDay(info.plannedStartMs)}`);
 
-    // Hauptzeit: Restzeit bzw. (ab Phase 2) Countdown im Uhrzeitblock
-    setText(mainTime, clock ? formatGameClock(clock.remainingMs) : '--:--');
+    // Hauptzeit: Restzeit bzw. Countdown bis zum nächsten Block im Uhrzeitblock (4.3)
+    setText(mainTime, clock ? formatGameClock(clock.remainingMs) : formatCountdown(countdown.remainingMs));
+    renderSchedule(state, now);
+    setHidden(adjustPanel, Boolean(clock));
+    primary.classList.toggle('attention', Boolean(countdown?.overdue));
 
     if (clock) {
       setText(gameInfo, `Spieldauer ${formatDuration(clock.durationMs)} · Reihenzeit ${formatInterval(clock.intervalSeconds)}`);
@@ -179,9 +228,10 @@ export function createMainView(actions) {
     }
     setHidden(deviationHint, !clock?.remainingDiffersFromDuration);
 
-    const next = q.nextBlockInfo(state);
     setHidden(clockBlockInfo, Boolean(clock));
-    setText(clockBlockInfo, next ? `Danach: ${next.name}` : 'Letzter Block – Turnier über „Turnier beenden“ abschließen');
+    setText(clockBlockInfo, countdown?.name
+      ? `bis zum Beginn von „${countdown.name}“`
+      : 'bis zum geplanten Turnierende – Abschluss über „Turnier beenden“');
 
     // Laufzeitvorgabe
     const parts = [];

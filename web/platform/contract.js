@@ -17,7 +17,7 @@
 //
 // plans – Turnierpläne als JSON (8.1). `id` ist der Dateiname ohne Endung.
 //   list()                 → [{ id, name }]  (name aus dem Plan, sonst id)
-//   read(id)               → Plan-Objekt; NOT_FOUND, wenn nicht vorhanden
+//   read(id)               → Plan-Objekt; NOT_FOUND, wenn nicht vorhanden; UNREADABLE bei kaputter Datei
 //   write(id, plan)        → überschreibt bzw. legt an
 //   remove(id)             → NOT_FOUND, wenn nicht vorhanden
 //   importFile()           → { status: 'cancelled' } | { status: 'ok', fileName, content }
@@ -85,6 +85,8 @@ export const PlatformErrorCode = Object.freeze({
   INVALID_ARGUMENT: 'INVALID_ARGUMENT',
   FOLDER_UNAVAILABLE: 'FOLDER_UNAVAILABLE',
   STORAGE_FAILED: 'STORAGE_FAILED',
+  /** Datei vorhanden, aber nicht lesbar (z. B. kein gültiges JSON). */
+  UNREADABLE: 'UNREADABLE',
 });
 
 export class PlatformError extends Error {
