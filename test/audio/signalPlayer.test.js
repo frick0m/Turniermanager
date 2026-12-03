@@ -7,7 +7,7 @@ import {
 } from '../../web/runtime/signalSettings.js';
 
 /** Nachgebildeter Audio-Kontext: Audio-Zeit = monotone Zeit / 1000 + 100 s, Ausgabelatenz 20 ms. */
-function createFake({ state = 'running', lookaheadMs = Infinity } = {}) {
+function createFake({ state = 'running', lookaheadMs = Infinity, onSound, onSoundCancelled } = {}) {
   const clock = { mono: 5000 };
   const sources = [];
   const ctx = {
@@ -37,6 +37,8 @@ function createFake({ state = 'running', lookaheadMs = Infinity } = {}) {
     monoNow: () => clock.mono,
     onProblem: (p) => problems.push(p),
     lookaheadMs,
+    onSound,
+    onSoundCancelled,
     timers: {
       setTimeout(fn, ms) { const id = timers.nextId++; timers.list.set(id, { fn, ms }); return id; },
       clearTimeout(id) { timers.list.delete(id); },
@@ -88,6 +90,29 @@ describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
     // Abgebrochenes Signal darf später wieder geplant werden.
     player.schedule({ kind: 'end', key: 'end:run-1:1', atMono: 70_000 });
     assert.equal(sources.length, 2);
+  });
+
+  it('meldet jeden eingeplanten Ton mit Audio-Zeit und Dauer für das Ducking der Musik (7.3)', () => {
+    const sounds = [];
+    const cancelled = [];
+    const { player, sources } = createFake({
+      onSound: (sound) => sounds.push(sound),
+      onSoundCancelled: (id) => cancelled.push(id),
+    });
+    player.setBuffer('end', { name: 'horn', duration: 2.5 });
+    player.schedule({ kind: 'end', key: 'end:r1:1', atMono: 65_000 });
+    assert.equal(sounds.length, 1);
+    assert.equal(sounds[0].id, sources[0]);
+    assert.equal(sounds[0].when, sources[0].startedAt);
+    assert.equal(sounds[0].duration, 2.5);
+    player.schedule(null);
+    assert.deepEqual(cancelled, [sources[0]], 'abgebrochener Ton hebt das Ducking auf');
+  });
+
+  it('ein Fehler beim Melden an die Musik stört das Signal nicht', () => {
+    const { player, sources } = createFake({ onSound: () => { throw new Error('Musik kaputt'); } });
+    assert.equal(player.play('lineChange', 'x'), true);
+    assert.equal(sources.length, 1);
   });
 
   it('ein bereits begonnenes Signal läuft zu Ende', () => {

@@ -19,6 +19,10 @@ for (const name of readdirSync(tmpdir())) {
   } catch { /* noch belegt, beim nächsten Lauf */ }
 }
 
+// Unter Windows stellt Chromium das Rendern (requestAnimationFrame) ein, solange
+// das Fenster verdeckt ist. Der Test soll auch hinter anderen Fenstern laufen.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
 // Eigenes Datenverzeichnis: Der Test fasst nie echte Pläne an.
 const userData = mkdtempSync(path.join(tmpdir(), SMOKE_PREFIX));
 app.setPath('userData', userData);
@@ -34,6 +38,39 @@ const smokePlan = {
 };
 mkdirSync(path.join(userData, 'turnierplaene'), { recursive: true });
 writeFileSync(path.join(userData, 'turnierplaene', 'smoke.json'), JSON.stringify(smokePlan));
+
+/** Kurzer, leiser Sinuston als WAV (8 kHz, 16 bit, mono) – Musik ohne Fremdmaterial. */
+function sineWav(seconds) {
+  const rate = 8000;
+  const samples = rate * seconds;
+  const buffer = Buffer.alloc(44 + samples * 2);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + samples * 2, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24);
+  buffer.writeUInt32LE(rate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i += 1) buffer.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 2000), 44 + i * 2);
+  return buffer;
+}
+
+// Musikordner (7.1) wie nach einer früheren Auswahl: Pfad steht nur im Hauptprozess.
+const musicDir = path.join(userData, 'musik-test');
+mkdirSync(musicDir);
+writeFileSync(path.join(musicDir, 'Pausenmusik.wav'), sineWav(30));
+writeFileSync(path.join(userData, 'musikordner.json'), JSON.stringify({ path: musicDir }));
+
+// Eigenes Logo (10.2) wie nach dem Kopieren ins App-Datenverzeichnis; die Einstellung setzt der Ablauf.
+const SMOKE_LOGO_ID = 'logo-smoke.svg';
+mkdirSync(path.join(userData, 'dateien'));
+writeFileSync(path.join(userData, 'dateien', SMOKE_LOGO_ID),
+  '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#3d8bfd"/></svg>');
 
 const TIMEOUT_MS = 45_000;
 const results = [];
@@ -113,6 +150,37 @@ function ui(contents) {
   };
 }
 
+/**
+ * Sichtbare Bedienelemente kleiner als 64 × 64 px (10: Trefferfläche). Ein
+ * Kontrollkästchen zählt mit seiner Beschriftung (label.check) als Trefferfläche.
+ * @returns {Promise<string[]>} Beschreibung der zu kleinen Elemente
+ */
+function smallControls(u) {
+  return u.js(`(() => {
+    const MIN = 64 - 0.5;
+    const nodes = [...document.querySelectorAll('button, select, input, [role="button"]')]
+      .map((node) => (node.type === 'checkbox' || node.type === 'radio' ? node.closest('label') ?? node : node))
+      .filter((node) => node.checkVisibility() && !node.closest('dialog'));
+    return [...new Set(nodes)]
+      .filter((node) => { const r = node.getBoundingClientRect(); return r.width < MIN || r.height < MIN; })
+      .map((node) => { const r = node.getBoundingClientRect(); return (node.dataset.testid ?? node.className ?? node.tagName) + ' ' + Math.round(r.width) + '×' + Math.round(r.height); });
+  })()`);
+}
+
+/** Große Taste: ≥ 25 % der Fensterbreite und ≥ 120 px hoch (10). */
+function primarySize(u) {
+  return u.js(`(() => {
+    const r = document.querySelector('[data-testid="primary"]').getBoundingClientRect();
+    const overflow = document.documentElement.scrollWidth - window.innerWidth;
+    // Bei Überlauf die äußersten zu breiten Elemente nennen (Diagnose).
+    const wide = overflow <= 0 ? [] : [...document.querySelectorAll('body *')]
+      .filter((node) => node.checkVisibility() && node.getBoundingClientRect().right > window.innerWidth + 0.5)
+      .filter((node) => !node.parentElement || node.parentElement.getBoundingClientRect().right <= window.innerWidth + 0.5)
+      .map((node) => node.dataset.testid ?? node.className ?? node.tagName);
+    return { share: r.width / window.innerWidth, height: r.height, overflow, wide };
+  })()`);
+}
+
 const toSeconds = (mmss) => {
   const [m, s] = String(mmss).split(':').map(Number);
   return m * 60 + s;
@@ -125,14 +193,54 @@ async function runUiFlow(contents) {
   const plans = await u.text('plan-list');
   check(plans?.includes('Smoketest'), 'Plandateien aus dem App-Datenverzeichnis gelistet', String(plans));
 
+  // Musik (7): ohne Turnier erlaubt; Playlist in der Ansicht „Musik“ zusammenstellen.
+  check(await poll(() => u.visible('music-panel'), Boolean, { attempts: 30 }), 'Musiksteuerung ohne Turnier sichtbar');
+  check(await u.text('music-status') === 'aus', 'Musik startet nicht automatisch', await u.text('music-status'));
+  await u.click('open-music');
+  await wait(150);
+  check(await u.visible('music-view'), 'Ansicht „Musik“ geöffnet');
+  const folderList = await poll(() => u.text('music-folder-list'), (t) => /Pausenmusik/.test(t ?? ''), { attempts: 30 });
+  check(/Pausenmusik/.test(folderList ?? ''), 'Titel des Musikordners gelistet (gespeicherter Ordner)', String(folderList));
+  await u.click('music-add-all');
+  await wait(100);
+  check(/Pausenmusik/.test(await u.text('playlist-0') ?? ''), '„Alle hinzufügen“ füllt die Playlist', await u.text('playlist-0'));
+  const smallInMusic = await smallControls(u);
+  check(smallInMusic.length === 0, 'Ansicht „Musik“: alle Bedienelemente mindestens 64 × 64 px (10)', smallInMusic.join(', '));
+  await u.click('music-back');
+  await wait(100);
+  await u.click('music-play');
+  const musicTime = await poll(() => u.js("document.querySelector('.music-time')?.textContent ?? ''"), (t) => /^0:0[1-9] \/ 0:30$/.test(t), { attempts: 40 });
+  check(/^0:0[1-9] \/ 0:30$/.test(musicTime), 'Musik spielt über app://local/music/ und den Audio-Kontext', musicTime);
+  check(await u.text('music-status') === 'läuft', 'Musikstatus „läuft“', await u.text('music-status'));
+  const trackUrl = await u.js("window.tmBridge.media.getTrackUrl('Pausenmusik.wav')");
+  const outside = await u.js("fetch('app://local/music/..%2Fturniermanager.sqlite').then((r) => r.status, () => 'blockiert')");
+  check(trackUrl.ok && outside !== 200, 'Musik nur aus dem gewählten Ordner', `${JSON.stringify(trackUrl)} / ${outside}`);
+
   // Plan für morgen: Datumsprüfung, „unverändert laden“ → Einstieg beim ersten Block.
   await u.click('load-smoke');
   await wait(200);
   check(await u.dialogOpen() && /anderen Tag/.test(await u.js("document.querySelector('dialog[open] h2').textContent")), 'Datumsprüfung fragt bei Plan von einem anderen Tag');
   await u.click('dialog-keep');
   check(await u.waitForText('block-name', 'Vorbereitung') === 'Vorbereitung', 'Plan geladen, Einstieg vor Turnierstart: erster Block');
+
+  // Einsatz-Checkliste (10.3): beim Laden angeboten, nicht modal, je Plattform.
+  const checklistItems = await poll(() => u.js("document.querySelectorAll('[data-testid=\"checklist-items\"] input').length"), (n) => n > 0, { attempts: 30 });
+  check(checklistItems === 7 && await u.visible('checklist-desktop') && !(await u.visible('checklist-android')) && !(await u.dialogOpen()),
+    'Checkliste beim Laden angeboten (nicht modal, Windows-Punkt statt Android)', String(checklistItems));
+  await u.click('checklist-power');
+  await wait(100);
+  await u.click('checklist-toggle');
+  await wait(100);
+  check(await u.text('checklist-toggle') === 'Einsatz-Checkliste · 1/7' && !(await u.visible('checklist-items')), 'Checkliste abhaken und einklappen', await u.text('checklist-toggle'));
   check((await u.text('primary'))?.startsWith('Weiter zu: Spiel 1'), 'Große Taste im Uhrzeitblock: „Weiter zu …“', await u.text('primary'));
   check(/^\d+:\d{2}:\d{2}$/.test(await u.text('main-time')), 'Countdown im Uhrzeitblock ab 60 min als H:MM:SS', await u.text('main-time'));
+  const longTime = await u.js(`(() => {
+    const time = document.querySelector('[data-testid="main-time"]');
+    const range = document.createRange();
+    range.selectNodeContents(time);
+    return { text: time.textContent, beyond: range.getBoundingClientRect().right - document.querySelector('[data-testid="main-view"]').getBoundingClientRect().right };
+  })()`);
+  check(longTime.beyond <= 0, 'Lange Hauptzeit (H:MM:SS) passt in die Breite der Hauptansicht', JSON.stringify(longTime));
   check(/geplant 11:15/.test(await u.text('next-timing')), 'Zeit bis zum nächsten Block mit geplantem Start', await u.text('next-timing'));
   check(/^Zeitplan: /.test(await u.text('deviation')), 'Zeitplanabweichung angezeigt', await u.text('deviation'));
   await u.click('clock-plus5');
@@ -147,6 +255,11 @@ async function runUiFlow(contents) {
   await u.waitForText('block-name', 'Spiel 1');
   check(await u.text('status-label') === 'Wartet auf Pfiff', 'Spielblock startet nicht automatisch', await u.text('status-label'));
   check(await u.text('main-time') === '24:00', 'Restzeit = Spieldauer 24:00', await u.text('main-time'));
+  const lockedStatus = await poll(() => u.text('music-status'), (t) => t === 'gesperrt', { attempts: 40 });
+  check(lockedStatus === 'gesperrt', 'Spielblock blendet die Musik aus und stoppt sie (7.3)', lockedStatus);
+  await u.click('music-play');
+  await wait(100);
+  check(/Musik nur in Pausenblöcken/.test(await u.text('hint')), 'Musik im Spielblock gesperrt: optischer Hinweis', await u.text('hint'));
   const digitShare = await u.js(`(() => {
     const el = document.querySelector('[data-testid="main-time"]');
     const range = document.createRange();
@@ -158,6 +271,23 @@ async function runUiFlow(contents) {
     return (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / window.innerHeight;
   })()`);
   check(digitShare >= 0.2, 'Hauptzeit: Ziffernhöhe mindestens 20 % der Fensterhöhe (10)', digitShare.toFixed(3));
+  const smallInGame = await smallControls(u);
+  check(smallInGame.length === 0, 'Spielblock: alle Bedienelemente mindestens 64 × 64 px (10)', smallInGame.join(', '));
+  const primaryLandscape = await primarySize(u);
+  check(primaryLandscape.share >= 0.25 && primaryLandscape.height >= 120 && primaryLandscape.overflow <= 0,
+    'Große Taste ≥ 25 % breit und ≥ 120 px hoch, kein waagrechtes Scrollen (10)', JSON.stringify(primaryLandscape));
+  // Tablet im Hochformat (10): 10 Zoll, 800 × 1280.
+  contents.enableDeviceEmulation({
+    screenPosition: 'desktop', screenSize: { width: 800, height: 1280 }, viewSize: { width: 800, height: 1280 }, deviceScaleFactor: 1, scale: 1,
+  });
+  await wait(300);
+  const portrait = await u.js("({ portrait: matchMedia('(orientation: portrait)').matches, width: innerWidth })");
+  const primaryPortrait = await primarySize(u);
+  const smallPortrait = await smallControls(u);
+  check(portrait.portrait && primaryPortrait.share >= 0.25 && primaryPortrait.height >= 120 && primaryPortrait.overflow <= 0 && smallPortrait.length === 0,
+    'Tablet im Hochformat: Mindestgrößen erfüllt, kein waagrechtes Scrollen (10)', JSON.stringify({ portrait, primaryPortrait, smallPortrait }));
+  contents.disableDeviceEmulation();
+  await wait(200);
 
   check(await u.visible('undo'), 'Rückgängig nach Blockwechsel angeboten');
 
@@ -237,7 +367,8 @@ async function runUiFlow(contents) {
   check(flash.count === flashesBefore + 1 && flash.kind === 'lineChange', 'Reihenwechsel-Buzzer bei 23:00 mit optischem Doppel', JSON.stringify(flash));
   check(/^Nächster Wechsel: 22:00 /.test(await u.text('next-line-change')), 'Danach nächster Wechsel 22:00', await u.text('next-line-change'));
   await u.key('Space');
-  check(await u.text('status-label') === 'Pausiert', 'Spiel wieder pausiert', await u.text('status-label'));
+  // Bei Fehlschlag Dialog, Fokus und Banner nennen (ein einzelner Ausreißer war nicht reproduzierbar).
+  check(await u.text('status-label') === 'Pausiert', 'Spiel wieder pausiert', `${await u.text('status-label')} – Zustand: ${await u.js("JSON.stringify({ dialog: document.querySelector('dialog[open]')?.textContent, active: document.activeElement?.outerHTML.slice(0, 120), view: document.getElementById('app').dataset.view, banners: document.querySelector('.banners').textContent })")}`);
   check(!(await u.js("Boolean(document.querySelector('[data-banner-id=\"audio-suspended\"]'))")), 'Audio-Kontext aktiv (kein Ton-blockiert-Banner)');
 
   // Einstellungen: Signale, Testton.
@@ -249,6 +380,11 @@ async function runUiFlow(contents) {
   check(await u.js("document.querySelector('[data-testid=\"sound-end\"]').value") === 'horn', 'Standardton Endsignal: Zweiklang-Horn');
   await u.click('test-end');
   await u.js(`(() => { const f = document.querySelector('[data-testid="signal-volume"]'); f.value = '55'; f.dispatchEvent(new Event('change')); })()`);
+  check(/^Version \d+\.\d+\.\d+ · Plattform electron$/.test(await u.text('about-version')), 'Version unter „Über“ angezeigt (11.3)', await u.text('about-version'));
+  const smallInSettings = await smallControls(u);
+  check(smallInSettings.length === 0, 'Einstellungen: alle Bedienelemente mindestens 64 × 64 px (10)', smallInSettings.join(', '));
+  check(!(await u.visible('app-logo')) && await u.text('settings-logo-name') === 'kein eigenes Logo', 'Ohne eigenes Logo nur der Titel in der Kopfzeile (10.2)');
+  await u.js(`window.tmBridge.settings.set('logo', { fileId: '${SMOKE_LOGO_ID}', name: 'verein.svg' })`);
   await wait(150);
   await u.click('settings-back');
   await wait(150);
@@ -272,13 +408,24 @@ async function runUiFlow(contents) {
   const restoredSeconds = toSeconds(await u.text('main-time'));
   check(restoredSeconds >= beforeReload - 2 && restoredSeconds <= beforeReload + 2, 'Restzeit aus dem gespeicherten Stand', `${restoredSeconds} / ${beforeReload}`);
   check(!(await u.dialogOpen()), 'Stand von heute: keine Rückfrage');
+  check(await u.text('checklist-toggle') === 'Einsatz-Checkliste · 1/7' && !(await u.visible('checklist-items')),
+    'Wiederhergestelltes Turnier behält den Haken-Stand der Checkliste, ohne sie erneut aufzuklappen', await u.text('checklist-toggle'));
   check(/^Unterbrechung: \d+:\d{2} \(Programm war geschlossen\) – Spieltimer pausiert/.test(await u.text('interruption-text')), 'Dauer der Unterbrechung mit Hinweis zum Ablauf', await u.text('interruption-text'));
   const signalSettings = await u.js("window.tmBridge.settings.get('signals')");
   check(signalSettings.ok && signalSettings.value?.volume === 0.55, 'Lautstärke der Signale in SQLite gespeichert (Geräteeinstellung)', JSON.stringify(signalSettings));
+  const musicSettings = await u.js("window.tmBridge.settings.get('music')");
+  check(musicSettings.ok && musicSettings.value?.tracks?.[0]?.name === 'Pausenmusik.wav' && musicSettings.value.round.played.includes('Pausenmusik.wav'),
+    'Playlist mit Wiedergabeposition gespeichert (Geräteeinstellung)', JSON.stringify(musicSettings).slice(0, 160));
   await u.click('open-settings');
   await wait(150);
   const volume = await u.js("document.querySelector('[data-testid=\"signal-volume\"]').value");
   check(volume === '55', 'Lautstärke nach dem Neuladen in den Einstellungen angezeigt', volume);
+  const logoShown = await poll(
+    () => u.js("(() => { const img = document.querySelector('[data-testid=\"app-logo\"]'); return img.checkVisibility() && img.complete && img.naturalWidth > 0; })()"),
+    Boolean,
+    { attempts: 30 },
+  );
+  check(logoShown && await u.text('settings-logo-name') === 'verein.svg', 'Eigenes Logo aus dem App-Datenverzeichnis in der Kopfzeile (10.2)', await u.text('banners'));
   await u.click('settings-back');
   await wait(150);
   await u.click('interruption-dismiss');

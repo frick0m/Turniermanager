@@ -60,6 +60,11 @@ export function tournamentPlanId(state) {
   return state.tournament?.planId ?? null;
 }
 
+/** Kennung des laufenden Turniers (neu bei jedem Laden bzw. Zurücksetzen) oder null. */
+export function tournamentId(state) {
+  return state.tournament?.id ?? null;
+}
+
 /**
  * Soll-Werte der Zustands-Effekte (11.5 Nr. 5).
  * - keepAwake: solange ein Turnier läuft (9.2)

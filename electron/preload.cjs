@@ -38,7 +38,13 @@ contextBridge.exposeInMainWorld('tmBridge', {
     getAll: invoke('settings:getAll'),
   },
   media: {
+    chooseMusicFolder: invoke('media:chooseMusicFolder'),
+    getMusicFolder: invoke('media:getMusicFolder'),
+    listTracks: invoke('media:listTracks'),
+    getTrackUrl: invoke('media:getTrackUrl'),
     importUserFile: invoke('media:importUserFile'),
     getUserFileUrl: invoke('media:getUserFileUrl'),
+    exportPlaylist: invoke('media:exportPlaylist'),
+    importPlaylist: invoke('media:importPlaylist'),
   },
 });

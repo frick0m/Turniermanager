@@ -497,3 +497,149 @@ button.danger { border-color: var(--danger); }
 
 .settings-view { padding-bottom: 9rem; }
 .bar-undo { min-height: 80px; font-weight: 600; border-color: var(--accent); }
+
+/* ---------------------------------------------------- Phase 5: Musik */
+
+:root {
+  --music: #0f766e;
+  --music-played: #6b7280;
+}
+
+.side-column { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.idle-area { display: grid; gap: 1rem; margin: 0 1.25rem 1rem; max-width: 40rem; }
+.panel-slot:empty { display: none; }
+
+.music-panel { display: grid; gap: 0.6rem; }
+.music-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.music-head .panel-title { margin: 0; }
+.music-status {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.music-panel[data-status="playing"] .music-status { background: var(--music); }
+.music-panel[data-status="paused"] .music-status { background: var(--pause); }
+.music-panel[data-status="stopping"] .music-status { background: var(--pause); }
+.music-panel.not-allowed .music-status { color: var(--muted); }
+.music-now { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.music-title { font-weight: 600; overflow-wrap: anywhere; }
+.music-time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.music-next { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.music-note { color: var(--warning); font-size: 0.9rem; font-weight: 600; }
+.music-buttons, .music-toggles { display: flex; gap: 0.5rem; }
+.music-button { flex: 1; font-size: 1.4rem; padding: 0; }
+.music-play { background: var(--music); border-color: var(--music); }
+.music-panel.not-allowed .music-play { background: var(--surface-2); border-color: var(--border); }
+.music-toggle { flex: 1; font-size: 0.95rem; }
+.music-toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.music-volume-row { display: flex; align-items: center; gap: 0.5rem; }
+.music-volume-row .field-label { min-width: 0; }
+.music-volume { flex: 1; width: auto; }
+.music-edit { font-size: 0.95rem; }
+.music-view .music-edit { display: none; }
+
+.music-view { display: grid; gap: 1rem; padding: 1rem 1.25rem 9rem; }
+.music-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: 1rem;
+  align-items: start;
+}
+@media (orientation: portrait), (max-width: 1100px) {
+  .music-columns { grid-template-columns: 1fr; }
+}
+.music-column { display: grid; gap: 0.6rem; min-width: 0; }
+.music-column-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.music-column-head .panel-title { margin: 0; }
+.music-folder-name { color: var(--muted); overflow-wrap: anywhere; }
+.music-search { flex: 1 1 12rem; }
+.music-summary { margin: 0; color: var(--muted); }
+.music-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.music-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.25rem 0.15rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.music-row-handle { color: var(--muted); cursor: grab; }
+.music-row-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.music-row-meta { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.music-row-mark { color: var(--ahead); font-size: 0.85rem; padding: 0 0.5rem; }
+.music-row-button { padding: 0; font-size: 1.1rem; }
+.music-row.current { border-color: var(--music); border-width: 2px; }
+.music-row.played .music-row-label { color: var(--music-played); }
+.music-row.missing .music-row-label { color: var(--warning); text-decoration: line-through; }
+.music-row.drop-target { border-color: var(--accent); border-style: dashed; }
+
+/* ------------------------------------------- Phase 5: Logo und „Über“ */
+
+.app-logo { height: 48px; max-width: 160px; object-fit: contain; }
+.setting-value { color: var(--muted); overflow-wrap: anywhere; }
+.about-line { margin: 0; }
+.about-line .app-info { font-size: inherit; }
+
+/* ------------------------------- Phase 5: Touch-Bedienung und Zustände */
+
+/* Rückmeldung beim Antippen (Touch hat kein Hover). */
+button:active:not(:disabled) { filter: brightness(1.3); transform: scale(0.98); }
+
+/* Kopfzeile bricht auf schmalen Bildschirmen (Tablet hochkant) um statt zu überlaufen. */
+.app-header { flex-wrap: wrap; row-gap: 0.25rem; gap: 0.75rem; }
+.header-button { padding: 0 0.85rem; }
+
+/* Hauptzeit so groß, wie Höhe und Breite der Ansicht es zulassen: Im Querformat
+   bestimmt die Höhe (≥ 20 %), im Hochformat die Breite (kein Überlauf). */
+.main-view { container-type: inline-size; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+/* --chars = Zeichenzahl der Anzeige (mainView.js). Ziffer ≈ 0,56 em, Doppelpunkt ≈ 0,28 em:
+   190cqi / Zeichenzahl hält „24:00“, „180:00“, „1:05:00“ und „15:34:47“ unter 95 % der Breite. */
+.main-time { --chars: 5; font-size: min(30vh, calc(190cqi / var(--chars))); }
+
+/* Zustandsleiste links an der Hauptansicht und oben an der Steuerleiste:
+   jeder Zustand hat eine eigene Farbe (10). */
+.main-view { --state-color: var(--border); border-left: 10px solid var(--state-color); padding-left: 1rem; }
+.main-view[data-status="stopped"] { --state-color: var(--muted); }
+.main-view[data-status="running"] { --state-color: var(--start); }
+.main-view[data-status="paused"] { --state-color: var(--pause); }
+.main-view[data-status="finished"] { --state-color: var(--finished); }
+.main-view[data-block-type="pause"] { --state-color: var(--pause-block); }
+.main-view[data-block-type="penalty"] { --state-color: var(--penalty-block); }
+.main-view.overdue { --state-color: var(--behind); }
+.control-bar[data-status="running"] { border-top-color: var(--start); }
+.control-bar[data-status="paused"] { border-top-color: var(--pause); }
+.control-bar[data-status="finished"] { border-top-color: var(--finished); }
+.control-bar[data-status="pause"] { border-top-color: var(--pause-block); }
+.control-bar[data-status="penalty"] { border-top-color: var(--penalty-block); }
+.control-bar.overdue { border-top-color: var(--behind); }
+
+/* Status als farbiges Schild statt nur farbiger Schrift. */
+.status-label:not(:empty) { padding: 0.15rem 0.75rem; border-radius: 999px; background: var(--surface-2); }
+.main-view[data-status="running"] .status-label { background: var(--start); color: var(--text); }
+.main-view[data-status="paused"] .status-label { background: var(--pause); color: var(--text); }
+.main-view[data-status="finished"] .status-label { background: var(--finished); color: var(--text); }
+.main-view.overdue .status-label { background: var(--behind); color: var(--text); }
+/* Wartet auf Pfiff mit abweichender Restzeit: Hauptzeit in Akzentfarbe statt grau. */
+.main-view[data-status="stopped"].differs .main-time { color: var(--accent); }
+
+/* ----------------------------------- Phase 5: Einsatz-Checkliste (10.3) */
+
+.checklist-panel { display: grid; gap: 0.5rem; padding: 0.5rem; }
+.checklist-toggle { width: 100%; text-align: left; font-weight: 600; border-color: var(--warning); }
+.checklist-panel.complete .checklist-toggle { border-color: var(--ahead); }
+.checklist-panel.open .checklist-toggle { border-color: var(--border); }
+.checklist-body { display: grid; gap: 0.5rem; padding: 0 0.5rem 0.5rem; }
+.checklist-items { display: grid; }
+.checklist-items .check { align-items: center; padding: 0.25rem 0; border-bottom: 1px solid var(--border); line-height: 1.3; }
+.checklist-items .check input { flex: 0 0 auto; }
+.checklist-footer .check { color: var(--muted); font-size: 0.9rem; }

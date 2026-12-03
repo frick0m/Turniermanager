@@ -13,11 +13,15 @@ import {
   gameClock, levelTargets, parseSignalTarget, snapshotFromOtherDay,
 } from './core/queries.js';
 import { EventType } from './core/events.js';
+import { createMusicPlayer } from './audio/musicPlayer.js';
 import { createSignalController } from './audio/signalController.js';
 import { createSignalOutput } from './audio/signalOutput.js';
 import { createSignalPlayer } from './audio/signalPlayer.js';
 import { systemClock } from './runtime/clock.js';
 import { createEffectRunner } from './runtime/effects.js';
+import { createChecklist } from './runtime/checklist.js';
+import { createLogo } from './runtime/logo.js';
+import { createMusicController } from './runtime/musicController.js';
 import { PersistenceProblem, createPersistence } from './runtime/persistence.js';
 import { ensureSamplePlans } from './runtime/samplePlans.js';
 import { createStore } from './runtime/store.js';
@@ -48,6 +52,15 @@ const signalDiagnostic = (message) => {
   platform.system.logError({ source: 'signal', level: 'info', message }).catch(() => {});
 };
 
+// Der Musikplayer entsteht vor dem Controller; seine Rückmeldungen gehen danach an `music`.
+let music = null;
+const musicPlayer = createMusicPlayer({
+  getContext: () => player.audioContext,
+  onEnded: () => music?.handlePlayerEnded(),
+  onError: (error) => music?.handlePlayerError(error),
+  onDuration: (durationMs) => music?.handlePlayerDuration(durationMs),
+});
+
 const player = createSignalPlayer({
   createContext: () => new AudioContext({ latencyHint: 'interactive' }),
   onDiagnostic: signalDiagnostic,
@@ -55,10 +68,42 @@ const player = createSignalPlayer({
     'Ton ist blockiert – Signale werden nur optisch angezeigt. Bitte einmal auf die Oberfläche tippen.',
     'audio-suspended',
   ),
+  // Ducking (7.3): Musik für die Dauer jedes Signals leiser.
+  onSound: ({ id, when, duration }) => musicPlayer.duck(id, when, duration),
+  onSoundCancelled: (id) => musicPlayer.unduck(id),
 });
 const signals = createSignalController({ platform, player, onWarning: (message, id) => showBanner(message, id) });
 // Ton und optisches Doppel gemeinsam: vorausgeplante Signale blinken zum Zeitpunkt des Tons.
 const signalOutput = createSignalOutput({ player, flash: (kind) => flashSignal(kind), onDiagnostic: signalDiagnostic });
+
+// --- Musik (7)
+/** Höchstens so lange auf die Dauer eines Titels warten (Anzeige der Gesamtdauer). */
+const PROBE_TIMEOUT_MS = 8000;
+
+/** Dauer eines Titels über die Metadaten ermitteln, ohne ihn abzuspielen. */
+function probeDuration(url) {
+  return new Promise((resolve) => {
+    const audio = new Audio();
+    const finish = (durationMs) => {
+      clearTimeout(timer);
+      audio.removeAttribute('src');
+      audio.load();
+      resolve(durationMs);
+    };
+    const timer = setTimeout(() => finish(null), PROBE_TIMEOUT_MS);
+    audio.preload = 'metadata';
+    audio.addEventListener('loadedmetadata', () => finish(Number.isFinite(audio.duration) ? audio.duration * 1000 : null), { once: true });
+    audio.addEventListener('error', () => finish(null), { once: true });
+    audio.src = url;
+  });
+}
+
+music = createMusicController({
+  platform,
+  player: musicPlayer,
+  onWarning: (message, id) => showBanner(message, id),
+  probeDuration,
+});
 
 const effects = createEffectRunner({
   handlers: {
@@ -67,8 +112,8 @@ const effects = createEffectRunner({
   levels: {
     keepAwake: (on) => platform.system.setKeepAwake(on),
     signal: (target) => signalOutput.schedule(parseSignalTarget(target)),
-    // Phase 5: Musiksteuerung reagiert auf musicAllowed (7).
-    musicAllowed: () => {},
+    // Musik nur in Pausenblöcken bzw. ohne Turnier; sonst ausblenden und stoppen (7).
+    musicAllowed: (on) => music.setAllowed(on),
   },
   onError: ({ source, name, error }) => {
     const message = logError(`effect:${source}:${name}`, error);
@@ -99,7 +144,13 @@ const loggedStore = {
   },
 };
 
-const ui = mountApp(document.getElementById('app'), { platform, store: loggedStore, clock: systemClock, signals });
+// Eigenes Logo (10.2) und Einsatz-Checkliste (10.3)
+const logo = createLogo({ platform, onWarning: (message, id) => showBanner(message, id) });
+const checklist = createChecklist({ platform, onWarning: (message, id) => showBanner(message, id) });
+
+const ui = mountApp(document.getElementById('app'), {
+  platform, store: loggedStore, clock: systemClock, signals, music, logo, checklist,
+});
 showBanner = ui.showBanner;
 flashSignal = ui.flashSignal;
 
@@ -125,6 +176,16 @@ try {
 } catch (error) {
   showBanner(`Signaltöne konnten nicht vorbereitet werden: ${logError('signals', error)}`);
 }
+
+// Musikeinstellungen und Musikordner laden; Fehler betreffen nur die Musik.
+try {
+  await music.load();
+} catch (error) {
+  showBanner(`Musik konnte nicht vorbereitet werden: ${logError('music', error)}`);
+}
+await logo.load();
+// Vor dem ersten Bild laden: Ein wiederhergestelltes Turnier behält so seinen Haken-Stand.
+await checklist.load();
 
 createTicker(store).start();
 
@@ -198,6 +259,8 @@ persistence.start();
 // Standby (9.2): laufenden Spieltimer pausieren und sofort speichern.
 platform.system.onLifecycle((event) => {
   if (event === LifecycleEvent.SUSPEND || event === LifecycleEvent.BACKGROUND) {
+    // Musik im Hintergrund bzw. Standby sofort stoppen (7.3).
+    music.stopImmediately();
     loggedStore.dispatch(EventType.SYSTEM_SUSPEND);
     persistence.saveNow();
   } else if (event === LifecycleEvent.RESUME || event === LifecycleEvent.FOREGROUND) {

@@ -19,6 +19,8 @@
 //   Ton und optisches Doppel versetzt erscheinen.
 // - Ist der Audio-Kontext nicht aktiv, meldet der Player das (Banner); das
 //   optische Doppel übernimmt die Oberfläche (12).
+// - Jeder eingeplante Ton wird mit Startzeit und Dauer (Audio-Zeit) gemeldet,
+//   damit die Musik währenddessen leiser wird (Ducking, 7.3).
 
 const MAX_REMEMBERED_KEYS = 200;
 // Kleine Verschiebungen desselben Signals (z. B. Rundung beim Pausen-Countdown)
@@ -35,10 +37,12 @@ const STARTED_MARGIN_S = 0.005;
  * @param {number} [deps.lookaheadMs] so lange vor dem Zeitpunkt wird im Audiosystem eingeplant
  * @param {{ setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }} [deps.timers]
  * @param {(message: string) => void} [deps.onDiagnostic] Diagnose für das technische Protokoll
+ * @param {(sound: { id: object, when: number, duration: number }) => void} [deps.onSound] Ton eingeplant
+ * @param {(id: object) => void} [deps.onSoundCancelled] eingeplanter Ton entfällt
  */
 export function createSignalPlayer({
   createContext, monoNow = () => performance.now(), onProblem = () => {}, lookaheadMs = 1000, timers = globalThis,
-  onDiagnostic = () => {},
+  onDiagnostic = () => {}, onSound = () => {}, onSoundCancelled = () => {},
 }) {
   let ctx = null;
   let output = null;
@@ -80,6 +84,14 @@ export function createSignalPlayer({
       // Diagnose darf nie stören
     }
   };
+  /** Meldungen an die Musik dürfen die Signale nie stören. */
+  const notify = (fn, value) => {
+    try {
+      fn(value);
+    } catch {
+      // bewusst ignoriert
+    }
+  };
   const audioState = () => {
     const audio = context();
     const latency = Number.isFinite(audio.outputLatency) ? ` latenz=${Math.round(audio.outputLatency * 1000)}ms` : '';
@@ -105,6 +117,7 @@ export function createSignalPlayer({
     source.connect(output);
     const when = atMono === null ? audio.currentTime : audioTimeFor(atMono);
     source.start(when);
+    notify(onSound, { id: source, when, duration: buffer.duration });
     return { source, when };
   }
 
@@ -126,6 +139,7 @@ export function createSignalPlayer({
       } catch {
         // schon beendet
       }
+      if (pending.source) notify(onSoundCancelled, pending.source);
       diag(`verworfen ${pending.key}${pending.source ? ' (gestoppt)' : ''}`);
     }
     pending = null;

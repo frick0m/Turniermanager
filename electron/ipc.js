@@ -3,8 +3,8 @@
 // weil Fehlerklassen IPC nicht überstehen; der Electron-Adapter macht daraus
 // wieder PlatformError.
 //
-// Stand: Themen `system`, `plans` (Plandateien), `runtime` und `settings`
-// (SQLite, Phase 4) sowie aus `media` die eigenen Dateien. Musik folgt in Phase 5.
+// Alle Themen der Plattformschnittstelle: `system`, `plans` (Plandateien),
+// `runtime` und `settings` (SQLite) sowie `media` (Musikordner, eigene Dateien).
 
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, powerSaveBlocker } from 'electron';
 import path from 'node:path';
@@ -14,6 +14,7 @@ import { PLANS_DIRECTORY, createPlanStore } from './planStore.js';
 import { USER_FILES_DIRECTORY, createUserFileStore } from './userFiles.js';
 import { LOG_DIRECTORY, createLogFile } from './logFile.js';
 import { DATABASE_FILE, DatabaseStatus, openDatabase } from './database.js';
+import { MUSIC_FOLDER_FILE, createMusicFolderStore } from './musicFolder.js';
 
 let keepAwakeBlockerId = null;
 
@@ -84,6 +85,18 @@ export function registerIpcHandlers() {
   handle('media:importUserFile', (kind) => userFiles.importUserFile(kind));
   handle('media:getUserFileUrl', (fileId) => userFiles.getUserFileUrl(fileId));
 
+  // Musikordner (7.1): Der Pfad bleibt im Hauptprozess, die Oberfläche kennt nur Name und Titel.
+  const music = createMusicFolderStore(path.join(app.getPath('userData'), MUSIC_FOLDER_FILE), {
+    showOpenDialog: (options) => dialog.showOpenDialog(parentWindow(), options),
+    showSaveDialog: (options) => dialog.showSaveDialog(parentWindow(), options),
+  });
+  handle('media:chooseMusicFolder', () => music.chooseMusicFolder());
+  handle('media:getMusicFolder', () => music.getMusicFolder());
+  handle('media:listTracks', () => music.listTracks());
+  handle('media:getTrackUrl', (trackId) => music.getTrackUrl(trackId));
+  handle('media:exportPlaylist', (content) => music.exportPlaylist(content));
+  handle('media:importPlaylist', () => music.importPlaylist());
+
   // Laufzeitdaten und Geräteeinstellungen in SQLite (9, 11.5 Nr. 1). Startprüfung von node:sqlite (11.5 Nr. 2).
   let openedDb = null;
   const database = openDatabase(path.join(app.getPath('userData'), DATABASE_FILE)).then((db) => {
@@ -107,4 +120,6 @@ export function registerIpcHandlers() {
 
   powerMonitor.on('suspend', () => sendLifecycle('suspend'));
   powerMonitor.on('resume', () => sendLifecycle('resume'));
+
+  return { music };
 }

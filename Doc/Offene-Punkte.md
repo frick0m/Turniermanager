@@ -1,8 +1,26 @@
 # Offene Punkte
 
-Stand: 27.11.2026, nach Phase 3 (Signale) und dem Abgleich mit Spezifikation 1.5.
+Stand: 03.12.2026, nach Phase 5 Teil 1–4 (Musik, Logo und „Über“, Touch-Oberfläche, Checkliste und Kurzanleitung).
 
-Alle Fehler und Kleinigkeiten aus dem Abgleich sind behoben (Commits nach `98dac14`, Tests in `test/core/specReview.test.js` und im Smoke-Test). Nächster Schritt: Phase 4.
+Alle Fehler und Kleinigkeiten aus dem Abgleich sind behoben (Commits nach `98dac14`, Tests in `test/core/specReview.test.js` und im Smoke-Test). Nächster Schritt: Phase 5 Teil 5 (Windows-EXE, Latenzmessung, Abnahmetest mit Stadionuhr – braucht den Nutzer vor Ort).
+
+## Phase 5 – Entscheidungen zur Prüfung
+
+Teil 1–4 wurden ohne vorheriges Arbeitsdokument umgesetzt („mach gleich alles bis 4“). Diese Entscheidungen habe ich selbst getroffen; bitte prüfen:
+
+1. **Hauptzeit im Hochformat (Zielkonflikt in Spezifikation 10):** 20 % Ziffernhöhe passt im Hochformat nicht in die Breite – „24:00“ bräuchte bei 800 × 1280 ca. 930 px. Die Hauptzeit ist jetzt so groß, wie Höhe und Breite es erlauben: im Querformat ≥ 20 % (gemessen), im Hochformat ca. 15 %. Vorschlag: Spezifikation auf „im Querformat“ präzisieren.
+2. **Musikordner-Pfad nur im Hauptprozess** (`userData/musikordner.json`), nicht in den Geräteeinstellungen – so kann die Oberfläche den Dateizugriff nicht auf andere Ordner umlenken.
+3. **Einlesen des Musikordners:** bis 6 Unterordner tief, höchstens 5000 Titel, ohne Verknüpfungen und versteckte Dateien. Titel werden über ihren Pfad relativ zum Musikordner erkannt (auch beim Export/Import).
+4. **Vorhören** nur, wenn Musik erlaubt ist (nicht im Spiel- oder Penaltyblock); es endet nach dem Titel und ändert die Position der Playlist nicht.
+5. **Ende der Playlist ohne Wiederholen:** ein erneuter Druck auf ▶ beginnt eine neue Runde.
+6. **„Vorheriger Titel“** startet den laufenden Titel neu, wenn schon mehr als 3 s gespielt sind (wie bei üblichen Abspielern).
+7. **Ducking:** Musik während eines Signals auf 20 % (ca. −14 dB), 80 ms absenken, 0,4 s zurückführen.
+8. **Anordnung:** Musiksteuerung in der rechten Spalte über der Blockliste, ohne Turnier unter der Planauswahl. Ausblenddauer in den Einstellungen wählbar (sofort bis 5 s, Standard 1,5 s).
+9. **Version nur unter „Über“** (Einstellungen) statt in der Kopfzeile – sonst bricht die Kopfzeile bei 1280 px in zwei Zeilen um.
+10. **Checkliste:** eingeklappt als Knopf „Einsatz-Checkliste · n/7“ oben in der rechten Spalte statt eines Eintrags in der Kopfzeile (gleicher Grund). Der Haken-Stand gehört zur Turnier-Kennung: Laden und Zurücksetzen beginnen leer, eine Wiederherstellung behält ihn. Der Windows-Punkt erscheint auf allen Desktop-Plattformen; für Linux passe ich ihn in Phase 6 an.
+11. **App-Symbol:** Stoppuhr mit grünem Restzeit-Sektor, erzeugt von `scripts/make-icon.js` (SVG und PNG 512 × 512 aus derselben Geometrie, ohne Fremdpakete).
+12. **Logo-Wechsel:** das alte Bild bleibt im Ordner `dateien` liegen (wenige KB; kein Aufräumen).
+13. **Entwicklungsserver** (`npm run dev:web`): Musik spielt dort nicht, weil die Speicher-Implementierung keine echten Dateien liefert.
 
 ## Entscheidungen des Nutzers
 

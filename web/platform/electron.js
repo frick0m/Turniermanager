@@ -4,11 +4,8 @@
 // { ok, value } | { ok: false, code, message } und werden hier wieder zu
 // Werten bzw. PlatformError.
 //
-// Stand: `system`, `plans` (Plandateien), `runtime` und `settings` (SQLite) und
-// die eigenen Dateien aus `media` (importUserFile, getUserFileUrl) sind an den
-// Hauptprozess angebunden. Die Musikfunktionen liegen vorerst im Arbeitsspeicher (Phase 5).
+// Alle Themen sind an den Hauptprozess angebunden.
 
-import { createMemoryPlatform } from './memory.js';
 import { LifecycleEvent, PlatformError, PlatformErrorCode } from './contract.js';
 
 async function unwrap(promise) {
@@ -53,11 +50,9 @@ export function watchAudioOutputs(mediaDevices, callback) {
  * @param {object} bridge die von preload.cjs bereitgestellte Brücke
  * @param {object} [options] für Tests austauschbar
  * @param {MediaDevices} [options.mediaDevices]
- * @param {object} [options.interim] Übergangsweise genutzte Speicher-Implementierung
  */
 export function createElectronPlatform(bridge, {
   mediaDevices = globalThis.navigator?.mediaDevices,
-  interim = createMemoryPlatform({ platformName: 'electron' }),
 } = {}) {
   return {
     plans: {
@@ -79,9 +74,14 @@ export function createElectronPlatform(bridge, {
       getAll: () => unwrap(bridge.settings.getAll()),
     },
     media: {
-      ...interim.media,
+      chooseMusicFolder: () => unwrap(bridge.media.chooseMusicFolder()),
+      getMusicFolder: () => unwrap(bridge.media.getMusicFolder()),
+      listTracks: () => unwrap(bridge.media.listTracks()),
+      getTrackUrl: (trackId) => unwrap(bridge.media.getTrackUrl(trackId)),
       importUserFile: (kind) => unwrap(bridge.media.importUserFile(kind)),
       getUserFileUrl: (fileId) => unwrap(bridge.media.getUserFileUrl(fileId)),
+      exportPlaylist: (content) => unwrap(bridge.media.exportPlaylist(content)),
+      importPlaylist: () => unwrap(bridge.media.importPlaylist()),
     },
     system: {
       getInfo: () => unwrap(bridge.system.getInfo()),

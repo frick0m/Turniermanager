@@ -12,22 +12,18 @@ import { defineContractTests } from './contract.js';
 import { createFakeBridge } from './bridgeFake.js';
 
 function createSubject() {
-  const interim = createMemoryPlatform({ platformName: 'electron' });
-  // Pläne liegen hinter der Brücke; für den Test genügt dort eine Speicher-Ablage.
+  // Alles liegt hinter der Brücke; für den Test genügt dort eine Speicher-Ablage.
   const planBackend = createMemoryPlatform();
   const bridge = createFakeBridge(planBackend.plans, planBackend.media, planBackend);
   const mediaDevices = new EventTarget();
-  const platform = createElectronPlatform(bridge, { interim, mediaDevices });
+  const platform = createElectronPlatform(bridge, { mediaDevices });
   return {
     platform,
     bridge,
     controls: {
-      pickFile: (name, content) => {
-        planBackend.simulate.pickFile(name, content);
-        interim.simulate.pickFile(name, content);
-      },
-      pickMusicFolder: (name, tracks) => interim.simulate.pickMusicFolder(name, tracks),
-      makeMusicFolderUnavailable: () => interim.simulate.makeMusicFolderUnavailable(),
+      pickFile: (name, content) => planBackend.simulate.pickFile(name, content),
+      pickMusicFolder: (name, tracks) => planBackend.simulate.pickMusicFolder(name, tracks),
+      makeMusicFolderUnavailable: () => planBackend.simulate.makeMusicFolderUnavailable(),
       emitLifecycle: (event) => bridge.emitLifecycle(event),
       emitAudioOutputChange: () => mediaDevices.dispatchEvent(new Event('devicechange')),
     },

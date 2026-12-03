@@ -3,17 +3,21 @@
 import { app, BrowserWindow, protocol } from 'electron';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import {
-  APP_ENTRY_URL, APP_SCHEME, isUserFileRequest, mimeTypeFor, resolveAppPath, resolveUserFilePath,
+  APP_ENTRY_URL, APP_SCHEME, isMusicRequest, isUserFileRequest, mimeTypeFor, musicTrackIdFromUrl,
+  resolveAppPath, resolveUserFilePath,
 } from './app-protocol.js';
+import { openTrackResponse } from './musicFolder.js';
 import { registerIpcHandlers } from './ipc.js';
 import { USER_FILES_DIRECTORY } from './userFiles.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.join(here, '..', 'web');
 const PRELOAD = path.join(here, 'preload.cjs');
+const WINDOW_ICON = path.join(WEB_ROOT, 'assets', 'icon.png');
 
 // Es läuft höchstens eine Instanz (11.2). Eine zweite Instanz holt die erste
 // in den Vordergrund und beendet sich.
@@ -27,7 +31,7 @@ function start() {
   // Muss vor `ready` registriert werden. `standard` und `secure` sorgen dafür,
   // dass ES-Module, relative Pfade und `'self'` in der CSP wie bei https funktionieren.
   protocol.registerSchemesAsPrivileged([
-    { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
   ]);
 
   let mainWindow = null;
@@ -41,16 +45,29 @@ function start() {
   app.on('window-all-closed', () => app.quit());
 
   app.whenReady().then(() => {
-    registerAppProtocol();
-    registerIpcHandlers();
+    const { music } = registerIpcHandlers();
+    registerAppProtocol(music);
     mainWindow = createMainWindow();
     mainWindow.on('closed', () => { mainWindow = null; });
   });
 }
 
-function registerAppProtocol() {
+/** Musik nur aus dem gewählten Ordner, mit Teilbereichen für die Wiedergabe (7.1, 11.2). */
+async function serveMusic(music, request) {
+  const filePath = await music.trackPath(musicTrackIdFromUrl(request.url));
+  if (!filePath) return new Response('Nicht gefunden', { status: 404 });
+  try {
+    const { status, headers, stream } = await openTrackResponse(filePath, request.headers.get('range'), mimeTypeFor(filePath));
+    return new Response(stream ? Readable.toWeb(stream) : null, { status, headers });
+  } catch {
+    return new Response('Nicht gefunden', { status: 404 });
+  }
+}
+
+function registerAppProtocol(music) {
   const userFilesRoot = path.join(app.getPath('userData'), USER_FILES_DIRECTORY);
   protocol.handle(APP_SCHEME, async (request) => {
+    if (isMusicRequest(request.url)) return serveMusic(music, request);
     const filePath = isUserFileRequest(request.url)
       ? resolveUserFilePath(userFilesRoot, request.url)
       : resolveAppPath(WEB_ROOT, request.url);
@@ -69,6 +86,7 @@ function createMainWindow() {
     width: 1280,
     height: 800,
     title: 'Turniermanager',
+    icon: WINDOW_ICON,
     backgroundColor: '#111418',
     webPreferences: {
       preload: PRELOAD,

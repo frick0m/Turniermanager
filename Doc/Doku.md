@@ -10,12 +10,12 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Nächster Schritt: **Phase 5 – Musik, Oberfläche und Windows-Build** (Spezifikation 13).
+Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Von **Phase 5** sind Teil 1–4 umgesetzt (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Nächster Schritt: Teil 5 – Windows-EXE, Latenzmessung und Abnahmetest mit Stadionuhr (Spezifikation 13).
 
-Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen, Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal mit optischem Doppel, wählbaren Tönen und Testton. Der Turnierstand wird laufend gespeichert und nach einem Absturz oder Neustart wiederhergestellt (ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird angezeigt); bei Standby pausiert das Spiel. Lautstärke und Tonwahl bleiben erhalten.
+Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen, Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal mit optischem Doppel, wählbaren Tönen und Testton. Der Turnierstand wird laufend gespeichert und nach einem Absturz oder Neustart wiederhergestellt (ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird angezeigt); bei Standby pausiert das Spiel. Lautstärke und Tonwahl bleiben erhalten. Dazu kommen Pausenmusik aus einem wählbaren Musikordner mit Playlist, Zufall, Wiederholen, Ausblenden und Ducking, ein optionales eigenes Logo, eine nicht modale Einsatz-Checkliste und eine druckbare Kurzanleitung (`Doc/Kurzanleitung.md`).
 
 Noch nicht enthalten:
-- Latenzmessung der Signale und Musik (Phase 5)
+- Latenzmessung der Signale, geprüfte Windows-EXE und Abnahmetest mit Stadionuhr (Phase 5, Teil 5)
 
 ---
 
@@ -28,7 +28,7 @@ Noch nicht enthalten:
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | erledigt (Plandateien bereits dauerhaft gespeichert) |
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | erledigt |
-| 5 – Musik, Oberfläche, Windows-Build | Musik/Playlist, Logo, Touch-Oberfläche, Portable EXE, Latenzmessung, Checkliste, Abnahmetest mit Stadionuhr | offen |
+| 5 – Musik, Oberfläche, Windows-Build | Musik/Playlist, Logo, Touch-Oberfläche, Portable EXE, Latenzmessung, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt; offen: EXE, Latenzmessung, Abnahmetest |
 | 6 – Linux- und Android-Build | AppImage/`.deb`, Android-Erkundung, Capacitor-Hülle, signierte APK | offen |
 
 ---
@@ -55,9 +55,10 @@ npm run dev:web      # Oberfläche im Browser: http://localhost:5173 (Daten nur 
 npm test             # alle Node-Tests
 npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # portable Windows-EXE (ab Phase 5 relevant)
+node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
 ```
 
-Stand Phase 4: `npm test` → 360 Tests bestanden; `npm run test:smoke` → 79 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche, hörbarer Signaltöne und Wiederherstellung nach dem Neuladen).
+Stand Phase 5 Teil 1–4: `npm test` → 423 Tests bestanden; `npm run test:smoke` → 102 Prüfungen bestanden (inkl. Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat und Wiederherstellung nach dem Neuladen).
 
 ---
 
@@ -66,14 +67,15 @@ Stand Phase 4: `npm test` → 360 Tests bestanden; `npm run test:smoke` → 79 P
 ```
 ├─ web/                  # gemeinsamer Web-Kern (zugleich Web-Verzeichnis für Capacitor)
 │  ├─ core/              # Fachlogik als reiner Zustandsautomat, unter Node testbar
-│  ├─ runtime/           # Store, Effekt-Schicht, Zeitquelle, Prüftakt
+│  ├─ runtime/           # Store, Effekt-Schicht, Zeitquelle, Prüftakt, Speichern, Musik, Logo, Checkliste
 │  ├─ platform/          # Plattformschnittstelle: Vertrag, memory, electron
+│  ├─ audio/             # Signaltöne und Musikwiedergabe (Web Audio)
 │  ├─ ui/                # Oberfläche (HTML/CSS/JS, ohne Fachlogik)
-│  ├─ assets/plans/      # mitgelieferter Beispielplan
+│  ├─ assets/            # App-Symbol und mitgelieferter Beispielplan (plans/)
 │  ├─ index.html
 │  └─ main.js            # Einstiegspunkt, wählt die Plattform-Implementierung
 ├─ electron/             # Hauptprozess, app://-Protokoll, IPC, preload.cjs
-├─ scripts/              # Entwicklungsserver (nicht im Build)
+├─ scripts/              # Entwicklungsserver, Erzeugung des App-Symbols (nicht im Build)
 ├─ test/                 # Tests (Kern, Laufzeit, Vertrag, app://, Smoke-Test)
 ├─ Doc/                  # Dokumentation
 └─ ASSETS/               # lokales Entwicklungsmaterial – nicht im Repository, nicht im Build
@@ -92,6 +94,8 @@ Stand Phase 4: `npm test` → 360 Tests bestanden; `npm run test:smoke` → 79 P
 
 Die Tasten wirken immer, auch wenn ein Zeitfeld ausgewählt ist. In Dialogen sind sie gesperrt; Dialoge werden mit Enter (gewählte Schaltfläche), Escape (Abbrechen) oder per Tippen bedient.
 
+Die einseitige Kurzanleitung für Zeitnehmer zum Ausdrucken steht in `Doc/Kurzanleitung.md`.
+
 ## Technisches Protokoll
 
 Die App schreibt ein technisches Protokoll nach `%APPDATA%\Turniermanager\logs\turniermanager.log` (höchstens 2 × 512 KB): Fehler, jede Entscheidung der Signalausgabe (eingeplant, gespielt, verworfen, Aufblinken) und jede Bedienaktion mit Status und Restzeit. Turnier- und Planinhalte stehen nicht darin. Bei Problemen mit Signalen ist diese Datei die erste Anlaufstelle.
@@ -100,4 +104,4 @@ Die App schreibt ein technisches Protokoll nach `%APPDATA%\Turniermanager\logs\t
 
 - `ASSETS/` enthält urheberrechtlich geschütztes Material (Musik, Logos, Fremd-Sounds) und ist per `.gitignore` ausgeschlossen. Es darf weder ins Repository noch in einen Build.
 - Das Projekt ist vereinsneutral: keine Vereinsnamen, -logos oder -farben in Code, Doku oder Beispielplänen.
-- Daten im App-Datenverzeichnis (unter Windows `%APPDATA%\Turniermanager`): Pläne in `turnierplaene\`, eigene Dateien in `dateien\`, Turnierstand und Geräteeinstellungen in `turniermanager.sqlite`. Musik und Logo folgen in Phase 5.
+- Daten im App-Datenverzeichnis (unter Windows `%APPDATA%\Turniermanager`): Pläne in `turnierplaene\`, eigene Dateien (Signaltöne, Logo) in `dateien\`, Turnierstand und Geräteeinstellungen (Signale, Musik mit Playlist, Logo, Checkliste) in `turniermanager.sqlite`, der gewählte Musikordner in `musikordner.json`. Musikdateien werden nie kopiert.

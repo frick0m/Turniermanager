@@ -10,6 +10,8 @@ import {
 } from './format.js';
 
 const INTERVAL_CHOICES = [15, 20, 30, 40, 45, 50, 60, 70, 75, 80, 90, 100, 105, 120, 150, 180, 210, 240, 270, 300];
+/** Länge von „MM:SS“; längere Anzeigen (z. B. „1:05:00“, „180:00“) bekommen eine kleinere Schrift. */
+const SHORT_TIME_LENGTH = 5;
 
 function intervalOptions(current) {
   const values = new Set(INTERVAL_CHOICES);
@@ -241,7 +243,13 @@ export function createMainView(actions) {
     setText(plannedLabel, `geplant ${formatTimeOfDay(info.plannedStartMs)}`);
 
     // Hauptzeit: Restzeit bzw. Countdown bis zum nächsten Block im Uhrzeitblock (4.3)
-    setText(mainTime, clock ? formatGameClock(clock.remainingMs) : formatCountdown(countdown.remainingMs));
+    const mainText = clock ? formatGameClock(clock.remainingMs) : formatCountdown(countdown.remainingMs);
+    setText(mainTime, mainText);
+    // Lange Anzeigen (H:MM:SS) brauchen eine kleinere Schrift, damit sie in die Breite passen (styles.css).
+    if (mainTime.dataset.chars !== String(mainText.length)) {
+      mainTime.dataset.chars = String(mainText.length);
+      mainTime.style.setProperty('--chars', String(Math.max(mainText.length, SHORT_TIME_LENGTH)));
+    }
     renderSchedule(state, now);
     setHidden(adjustPanel, Boolean(clock));
     primary.classList.toggle('attention', Boolean(countdown?.overdue));
@@ -256,6 +264,7 @@ export function createMainView(actions) {
       setText(deviationHint, '');
     }
     setHidden(deviationHint, !clock?.remainingDiffersFromDuration);
+    root.classList.toggle('differs', Boolean(clock?.remainingDiffersFromDuration));
 
     // Nächster Reihenwechsel (5.6)
     setHidden(lineChange, !clock);

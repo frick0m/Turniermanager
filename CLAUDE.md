@@ -7,11 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuchs, Reihenwechsel auf Signal). Es gibt keine Mannschaften, Ergebnisse, Tabellen und keine Cloud.
 
 - **Maßgebliche Quelle ist `Turniermanager_Spezifikation_v1.5.md`.** Bei Fragen zum fachlichen Verhalten zuerst dort nachlesen. Die Abschnittsnummern (z. B. 4.7, 5.5, 11.5) eignen sich als Referenz in Code-Kommentaren und Tests.
-- **Phasen 0 bis 4 sind umgesetzt** (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Als Nächstes folgt Phase 5 (Musik, Oberfläche, Windows-Build). Den Phasenstand führt `Doc/Doku.md`.
+- **Phasen 0 bis 4 sind umgesetzt** (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit), **von Phase 5 Teil 1–4** (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Als Nächstes folgt Teil 5 (Windows-EXE, Latenzmessung, Abnahmetest mit Stadionuhr – braucht den Nutzer vor Ort). Den Phasenstand führt `Doc/Doku.md`.
 - Bewusste Lücken bis zu späteren Phasen (nicht als Fehler „reparieren“, sondern in der jeweiligen Phase umsetzen):
-  - Dauerhaft gespeichert werden **Plandateien** (`electron/planStore.js`), **eigene Dateien** wie Signaltöne (`electron/userFiles.js`) sowie seit Phase 4 **Laufzeitstand und Geräteeinstellungen** in SQLite (`electron/database.js`). Die Musikfunktionen von `media` liegen bis Phase 5 im Arbeitsspeicher.
-  - Latenzmessung der Signale und Ducking der Musik folgen in Phase 5.
-- **`Doc/Offene-Punkte.md`** hält die Entscheidungen des Nutzers fest: B (Kurzeingabe „45“ = 45:00) und C (gesperrt = Blöcke mit irgendeinem Durchlauf) sind bewusst so belassen und notiert. Alle Befunde aus dem Spezifikationsabgleich sind behoben (Tests in `test/core/specReview.test.js`).
+  - Dauerhaft gespeichert werden **Plandateien** (`electron/planStore.js`), **eigene Dateien** wie Signaltöne und Logo (`electron/userFiles.js`), der **Musikordner** (`electron/musicFolder.js`, nur im Hauptprozess) sowie **Laufzeitstand und Geräteeinstellungen** in SQLite (`electron/database.js`).
+  - Die Latenzmessung der Signale folgt in Phase 5 Teil 5.
+- **`Doc/Offene-Punkte.md`** hält die Entscheidungen des Nutzers fest: B (Kurzeingabe „45“ = 45:00) und C (gesperrt = Blöcke mit irgendeinem Durchlauf) sind bewusst so belassen und notiert. Alle Befunde aus dem Spezifikationsabgleich sind behoben (Tests in `test/core/specReview.test.js`). Dazu stehen dort meine Entscheidungen aus Phase 5 Teil 1–4 zur Prüfung durch den Nutzer (u. a. Zielkonflikt Hauptzeit im Hochformat).
 - **Reihenfolge der Plattformen: strikt Windows → Linux → Android.** Die Android-Erkundung findet erst zu Beginn von Phase 6 statt (11.5 Nr. 12). Bis dahin darf `web/` keinen Electron-spezifischen Code enthalten und nur Standard-Web-APIs nutzen, die auch eine Android-WebView bietet. Alles Plattformspezifische gehört nach `electron/` bzw. in den Electron-Adapter.
 - Eine frühere Umsetzung nach Spezifikation v1.3 (`main/`, `src/`, `state.json`) ist nicht Teil dieses Repositorys und wird nicht übernommen (11.5 Nr. 15).
 - `AGENTS.md` ist die Anleitung für andere KI-Werkzeuge mit demselben Inhalt (englisch). Wenn sich Architektur, Befehle oder Stand ändern, `CLAUDE.md`, `AGENTS.md` und `Doc/Doku.md` gemeinsam pflegen.
@@ -26,8 +26,9 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** (Nachwuch
 | `npm test` | Alle Node-Tests (`test/**/*.test.js`, `node:test`, ohne Electron) |
 | `node --test test/core/machine.test.js` | Eine einzelne Testdatei |
 | `node --test --test-name-pattern="Takt" "test/**/*.test.js"` | Tests nach Namen filtern |
-| `npm run test:smoke` | Electron-Smoke-Test: startet die echte App mit eigenem temporärem `userData` und einem vorab abgelegten Plan für morgen. Prüft Sicherheitsvorgaben, `app://`, Preload-Brücke und `node:sqlite` und bedient die Oberfläche: Datumsprüfung, Countdown, Pause anpassen, Leertaste, Pfeiltasten, Dialoge, Rückgängig, Wiederherstellung nach Neuladen, gespeicherte Einstellungen, Plankorrektur, Speicher-Rückfrage, Editor. Räumt zu Beginn alte `tm-smoke-*`-Ordner auf (Chromium hält seine Caches beim Beenden noch fest). Exit-Code 0 = bestanden |
+| `npm run test:smoke` | Electron-Smoke-Test: startet die echte App mit eigenem temporärem `userData`, einem vorab abgelegten Plan für morgen, einem Musikordner mit erzeugter WAV-Datei und einer Logo-Datei. Prüft Sicherheitsvorgaben, `app://`, Preload-Brücke und `node:sqlite` und bedient die Oberfläche: Musik (Playlist, Wiedergabe, Sperre im Spiel), Checkliste, Datumsprüfung, Countdown, Pause anpassen, Leertaste, Pfeiltasten, Dialoge, Rückgängig, Mindestgrößen der Bedienelemente (auch Tablet hochkant per Geräte-Emulation), „Über“, Logo, Wiederherstellung nach Neuladen, gespeicherte Einstellungen, Plankorrektur, Speicher-Rückfrage, Editor. Schaltet die Verdeckungserkennung von Chromium ab (sonst rendert ein verdecktes Fenster nicht) und räumt zu Beginn alte `tm-smoke-*`-Ordner auf. Exit-Code 0 = bestanden |
 | `npm run dist` | Portable Windows-EXE mit electron-builder |
+| `node scripts/make-icon.js` | App-Symbol neu erzeugen (`web/assets/icon.svg` und `icon.png`, 512 × 512) |
 
 Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 45.5.0 bringt Node 24 mit. Die Kerntests brauchen nur Node 22. Code, der `node:sqlite` nutzt, läuft im Electron-Hauptprozess und wird über den Smoke-Test geprüft.
 
@@ -46,6 +47,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
     - `marks.js`: Buzzer-Marken (`markValues`, `crossMarks` mit den Modi `elapse`, `catchUp` und `silent`, `nextOpenMark`). Ein Spieldurchlauf trägt `game.marks = { sounded, skipped }` und `game.endCount`, ein Uhrzeitblock-Durchlauf `run.clock = { endArmed, endCount }`.
     - `gameTimer.js`: Spieluhr mit Anker (Start, Pause, Weiter, Korrektur, Sync, 00:00).
     - `blockKinds.js`: Strategie-Objekte je Blockart; `kindOf(block)`/`kindOfType(type)` statt Abfragen auf den Typ. Enthält auch Planprüfung (`validateFields`), Normalisierung (`normalizeFields`) und Editor-Standardwerte (`defaultFields`, `defaultDuration`, `defaultName`, `editorFields`). `blockTypes.js` hält Typen, Grenzen und Plan-Standardwerte ohne weitere Abhängigkeiten.
+    - `playlist.js`: Playlist-Logik der Musik (7) als reine Funktionen auf der Geräteeinstellung `music` = `{ tracks: [{ name, durationMs? }], shuffle, repeat, volume, fadeMs, round: { current, played, upcoming } }`: Weiterschalten mit Zufall (jeder Titel einmal, nächster Titel vorab gezogen) und Wiederholen, Fortsetzen, Überspringen fehlender Titel, Export/Import (`format: 'turniermanager-playlist'`).
     - `plan.js` (Validierung nach §8), `schedule.js` (geplante Zeiten), `time.js` (Einheiten, Grenzen, Aufrundung, Zeitfeld-Eingabe), `ticks.js` (Takt-Lücken), `events.js`, `state.js` (inkl. `RUNTIME_SCHEMA_VERSION`, `InterruptionKind`).
     - `persistence.js`: Abbild des Laufzeitstands (`createSnapshot` stellt einen laufenden Timer zum Speicherzeitpunkt auf pausiert, `checkSnapshot` erkennt neuere Schemaversion und unlesbare Abbilder, `tournamentFromSnapshot`).
     - `queries.js`: die einzige Lesestelle für Oberfläche und Effekte, z. B. `gameClock`, `clockCountdown`, `nextBlockTiming`, `scheduleDeviation`, `spaceAction`, `primaryButton`, `nextBlockRequirement`, `jumpRequirement`, `blockList`, `undoRemainingMs`, `correctionContext`, `checkCorrection`. Zeitabhängige Abfragen erhalten `mono` (Spieluhr) bzw. `wall` (Zeitplan) oder `now = { mono, wall }`.
@@ -60,28 +62,33 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
       - Eingeplant wird erst `lookaheadMs` (1 s) vorher mit frischem Uhrenabgleich. Weit vorausgeplante Töne (Endsignal 24 min) liefen sonst gegenüber Systemuhr und optischem Doppel auseinander.
     - `signalOutput.js`: Ton und optisches Doppel gemeinsam. Vorausgeplante Signale blinken per Timer genau zum Zeitpunkt des Tons; das Ereignis vom Kern blinkt dank Schlüssel nicht erneut.
     - `signalController.js`: Einstellungen laden, Klänge rendern bzw. eigene Dateien dekodieren, Rückfall auf den Standardton.
+    - `musicPlayer.js`: Musik über den Audio-Kontext der Signale (`<audio>` → Lautstärke/Ausblenden → Ducking → Ausgang). Der Signal-Player meldet jeden eingeplanten Ton mit `onSound({ id, when, duration })` bzw. `onSoundCancelled(id)`; die Musik wird genau für diese Audio-Zeit auf `DUCK_LEVEL` abgesenkt.
   - `runtime/signalSettings.js`: Geräteeinstellung `signals` (Lautstärke, Ton je Signal, Erkennung „gleicher Ton“).
+  - `runtime/musicController.js`: Musiksteuerung – Wiedergabe nur auf Knopfdruck, `setAllowed` (Zustands-Effekt `musicAllowed`) blendet aus und stoppt, `stopImmediately` bei Standby/Hintergrund, Playlist bearbeiten, Import/Export, Titeldauer im Hintergrund ermitteln. Die Oberfläche liest nur `view()` (eingefroren, je Version zwischengespeichert) und `progress()`.
+  - `runtime/logo.js` (Geräteeinstellung `logo` = `{ fileId, name }`, 10.2) und `runtime/checklist.js` (Einsatz-Checkliste, Geräteeinstellung `checklist` = `{ tournamentId, checked, autoShow }`; `tournamentChanged(id)` beginnt bei neuer Turnier-Kennung leer, 10.3).
   - `ui/`: Oberfläche, nur Anzeige und Eingabe.
-    - `app.js`: Rahmen, Banner, optische Hinweise, Ansichten „main“/„editor“, Render-Schleife per `requestAnimationFrame`.
+    - `app.js`: Rahmen, Kopfzeile mit Logo, Banner, optische Hinweise, Ansichten „main“/„editor“/„settings“/„music“, Render-Schleife per `requestAnimationFrame`. Checkliste und Musiksteuerung sind je ein Bedienfeld, das `place(panel, slot)` je Ansicht umhängt (rechte Spalte im Turnier, unter der Planauswahl ohne Turnier, Musiksteuerung auch in der Ansicht „Musik“).
     - `actions.js`: Turnierablauf, also Eingabe → Rückfrage → Ereignis, inkl. Datumsprüfung, Zurücksetzen, Speicher-Rückfrage, Korrektur übernehmen.
     - `planFiles.js`: Speichern, Speichern unter, Löschen, Import mit Namenskonflikt, Export.
-    - Ansichten: `mainView.js`, `blockListView.js`, `planPicker.js`, `editorView.js` (Planeditor und Plankorrektur), `controlBar.js` (feste Steuerleiste im Editor, 8.3), `settingsView.js` (Signale), `flash.js` (optisches Doppel).
+    - Ansichten: `mainView.js`, `blockListView.js`, `planPicker.js`, `editorView.js` (Planeditor und Plankorrektur), `controlBar.js` (feste Steuerleiste im Editor, 8.3), `settingsView.js` (Signale, Musikordner und Ausblenddauer, Logo, „Über“), `musicPanel.js` (Musiksteuerung), `musicView.js` (Ansicht „Musik“: Ordner mit Suche und Vorhören, Playlist bearbeiten), `checklistPanel.js` (einklappbare Checkliste), `flash.js` (optisches Doppel).
+    - Hauptzeit: Schriftgröße `min(30vh, 190cqi / Zeichenzahl)` (`--chars` aus `mainView.js`), damit sie im Querformat ≥ 20 % hoch ist und im Hochformat nicht überläuft. Zustände haben je eine Farbe (Zustandsleiste `--state-color`, Status-Schild).
     - `keyboard.js` (feste Tasten), `dialog.js` (`<dialog>`, Fokus auf „Abbrechen“ oder `focusValue`; `promptDialog` für Freitext), `dom.js` (`timeField`, `textField`, `selectField`, `checkboxField`), `format.js`.
     - Editor: Einfache Feldänderungen aktualisieren nur Zeiten und Hinweise (`update`); strukturelle Änderungen bauen die Blockliste neu auf (`structural`). So geht beim Wechsel zwischen Feldern kein Fokus verloren.
     - Elemente tragen `data-testid` für den Smoke-Test.
-  - `assets/plans/beispiel.json`: mitgelieferter Beispielplan (8.1).
+  - `assets/plans/beispiel.json`: mitgelieferter Beispielplan (8.1). `assets/icon.svg` und `icon.png`: neutrales App-Symbol (Fenster, Windows-Build), erzeugt von `scripts/make-icon.js`.
   - `main.js`: Einstiegspunkt. Die **einzige** Stelle, die die Plattform-Implementierung wählt und alles verdrahtet.
 - `electron/`:
-  - `main.js`: Fenster, Einzelinstanz, Protokoll `app://`.
-  - `app-protocol.js`: Pfadauflösung ohne Electron-Import, deshalb testbar.
+  - `main.js`: Fenster, Einzelinstanz, Protokoll `app://` (mit `stream: true` für Musik).
+  - `app-protocol.js`: Pfadauflösung ohne Electron-Import, deshalb testbar. Routen `/user-files/<id>` und `/music/<relativer Pfad>`.
+  - `musicFolder.js`: gewählter Musikordner (Pfad nur in `userData/musikordner.json`), Titelliste (bis 6 Ebenen, höchstens 5000 Titel, ohne Verknüpfungen), Auslieferung mit Range-Anfragen (206) und `realpath`-Prüfung, dass nichts außerhalb des Ordners gelesen wird; Playlist-Export/-Import per Dialog. Ohne Electron-Import testbar.
   - `planStore.js`: Plandateien in `userData/turnierplaene/`, atomares Schreiben, Dialoge werden übergeben, deshalb testbar.
   - `database.js`: `openDatabase(file)` mit `node:sqlite` (`userData/turniermanager.sqlite`), ohne Electron-Import testbar. Status `ok`, `unavailable` (jeder Zugriff wirft `UNAVAILABLE`) oder `newerVersion` (jeder Zugriff wirft `NEWER_VERSION`). Migrationen in Transaktionen. `ipc.js` schließt die Datenbank synchron bei `will-quit` und beim Prozessende.
   - `logFile.js`: technisches Protokoll `userData/logs/turniermanager.log`, rotiert auf `.1` ab 512 KB (11.5 Nr. 16). `system.logError({ source, message, level })` schreibt hinein; `level: 'info'` steht für Diagnosen. `web/main.js` protokolliert jede Signal-Entscheidung des Players bzw. der Signalausgabe und jede Bedienaktion mit Status und Restzeit (Quelle `signal`), ohne Plan- und Turnierinhalte.
     - **Bei gemeldeten Signal-Problemen zuerst diese Datei lesen** (unter Windows `%APPDATA%\Turniermanager\logs\turniermanager.log`).
-  - `userFiles.js`: eigene Dateien (Signaltöne, später Logo) werden nach `userData/dateien/` kopiert. Das Protokoll liefert sie unter `app://local/user-files/<id>` aus (`resolveUserFilePath`, nur direkt im Ordner).
+  - `userFiles.js`: eigene Dateien (Signaltöne, Logo) werden nach `userData/dateien/` kopiert. Das Protokoll liefert sie unter `app://local/user-files/<id>` aus (`resolveUserFilePath`, nur direkt im Ordner).
   - `ipc.js`: IPC-Handler. Jede Antwort ist ein **Umschlag** `{ ok, value } | { ok: false, code, message }`, weil Fehlerklassen IPC nicht überstehen; `web/platform/electron.js` macht daraus wieder `PlatformError`.
-  - `preload.cjs`: stellt `window.tmBridge` mit `system`, `plans`, `runtime`, `settings` und `media` (nur `importUserFile`, `getUserFileUrl`) bereit.
-- `scripts/serve-web.js`: Entwicklungsserver, nicht im Build.
+  - `preload.cjs`: stellt `window.tmBridge` mit `system`, `plans`, `runtime`, `settings` und `media` bereit.
+- `scripts/serve-web.js`: Entwicklungsserver; `scripts/make-icon.js`: App-Symbol ohne Fremdpakete. Beide nicht im Build.
 - `test/`: gleiche Gliederung wie `web/`.
   - `test/platform/contract.js` ist der gemeinsame Vertragstest. Jede Implementierung ruft `defineContractTests(name, () => ({ platform, controls }))` auf. Er läuft gegen `memory`, gegen `electron` mit nachgebildeter Brücke (`bridgeFake.js`) und gegen die echte Plandatei-Ablage in einem temporären Ordner.
   - `test/helpers.js`: `samplePlan()`, `BLOCK`-Indizes und `createDriver({ wall })`. Der Treiber bietet `advance(ms)` (Takte im 50-ms-Raster), `jump(ms)` (Standby) und `shiftWall(ms)` (Systemuhr verstellt). Der Einstiegsblock hängt von `wall` ab; Standard ist 09:00 am Turniertag, also vor dem Start.
@@ -113,7 +120,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Fünf Themen: `plans`, `runtime`, `settings`, `media`, `system`.
 - Alle Methoden liefern Promises mit Kopien der Daten. Fehler sind `PlatformError` mit `code`. Ein abgebrochener Dialog ist kein Fehler, sondern `{ status: 'cancelled' }`.
 - Wird eine Methode ergänzt, kommen in derselben Änderung dazu: Vertrag (`contract.js`), alle Implementierungen und der Vertragstest.
-- **Stand Electron-Adapter:** `system`, `plans`, `runtime`, `settings` sowie `media.importUserFile` und `media.getUserFileUrl` gehen über die Brücke an den Hauptprozess. Die Musikfunktionen von `media` nutzen bis Phase 5 eine interne Speicher-Implementierung.
+- **Stand Electron-Adapter:** Alle fünf Themen einschließlich aller `media`-Methoden gehen über die Brücke an den Hauptprozess. Der Vertragstest läuft gegen den echten Musikordner-Speicher in einem temporären Ordner (`test/electron/planStore.test.js`).
 
 **Signale:** Die Standardtöne erzeugt die App per Web Audio (Klangsynthese), es gibt keine Tondateien. Das jeweils nächste Signal wird im Web-Audio-System **vorausgeplant** und nach jeder Zustandsänderung neu geplant oder abgebrochen. Grenze: höchstens 100 ms Latenz.
 
@@ -152,6 +159,11 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - Pausen-Endsignal: `checkClockBlockEnd` feuert nur bei kontinuierlichem Überschreiten (keine Takt-Lücke). Scharf geschaltet wird es beim Aktivieren (wenn noch nicht überfällig) und durch „Pause anpassen“ (`moveClockBlockEnd(..., wall)`).
   - Spezifikation 1.5 korrigiert das Beispiel in 5.4: Bei 20:00 und 90 s ist die letzte Marke 00:30.
   - Eine **genau getroffene Marke** zählt bei Zeitablauf und Nachhol-Regel als erreicht. Bei einer Korrektur in stopped, paused oder finished ist sie dagegen nicht überschritten: Sie bleibt offen und ertönt beim Start bzw. bei „Weiter“ (Klarstellung in 5.5). `nextOpenMark` schließt deshalb die Marke auf der Restzeit ein.
+- **Musik (Phase 5, 7):**
+  - Wiedergabe nur auf Knopfdruck und nur, solange `levelTargets(state).musicAllowed` gilt (Pausenblock oder kein Turnier). Wird sie unzulässig, blendet der Controller aus und stoppt; der nächste Start setzt mit dem nächsten Titel fort.
+  - Musik ist nie Teil des Turnierzustands (kein Rückgängig, nicht im Laufzeitstand), sondern Geräteeinstellung `music`.
+  - Fehler der Musik melden nur Banner und berühren Timer und Signale nie; nicht abspielbare Titel werden übersprungen und gekennzeichnet.
+  - Der Musikordner-Pfad bleibt im Hauptprozess; die Oberfläche kennt nur Titel-IDs (relativer Pfad) und `app://local/music/…`-URLs.
 - Takt-Lücken (`web/core/ticks.js`, 11.5 Nr. 8) zählen nie als normaler Zeitablauf: `stall` bedeutet mehr als 2 s monotone Zeit zwischen zwei Takten (Standby oder Hintergrund), `wallJump` bedeutet, dass reale und monotone Zeit um mehr als 2 s auseinanderlaufen (Systemuhr verstellt).
 - Jede fachliche Regel des Kerns braucht automatisierte Tests mit simulierter Zeit (`createManualClock` oder direkt erzeugte Ereignisse) (11.4). Die Liste der zu testenden Regeln steht dort.
 - Feste Tasten (`ui/keyboard.js`): Leertaste, `S`, `↑`/`↓`, `Shift`+`↑`/`↓`.

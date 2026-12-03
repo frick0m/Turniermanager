@@ -36,6 +36,14 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Wiederherstellung nach Absturz oder Neustart: ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird mit Hinweis zum Abgleich angezeigt; Rückfrage „Neu beginnen / Fortsetzen“ bei einem Stand von einem anderen Tag.
   - Standby: laufendes Spiel wird pausiert und gespeichert, nach dem Aufwachen bleibt es pausiert.
   - Schutz der Daten: neuere Daten werden von einer älteren Programmversion nicht verändert; ohne `node:sqlite` erscheint eine Meldung beim Start; Speicherfehler werden gemeldet und wiederholt, der Timer läuft weiter.
+- Phase 5 – Musik, Oberfläche (Teil 1–4):
+  - Musik: Musikordner wählen (bleibt nach Neustart erhalten, Zugriff nur auf diesen Ordner), Titel suchen und vorhören, eine Playlist bearbeiten (hinzufügen, alle hinzufügen, entfernen, ziehen bzw. ↑/↓, leeren) mit Gesamtdauer und Kennzeichnung fehlender, gespielter und laufender Titel; Export und Import mit Liste fehlender Titel.
+  - Wiedergabe nur auf Knopfdruck, nur in Pausenblöcken bzw. ohne Turnier; Zufall (jeder Titel einmal, nächster Titel wird angezeigt), Wiederholen, Fortsetzen nach Neustart, „Von vorn beginnen“; Ausblenden beim Wechsel ins Spiel und bei „Stopp“ (Dauer einstellbar), Ducking bei jedem Signal; nicht abspielbare Titel werden übersprungen.
+  - Eigenes Logo (PNG, JPG, SVG) in der Kopfzeile; neutrales App-Symbol (Fenster, Windows-Build); Version, Plattform und Lizenz unter „Über“ in den Einstellungen.
+  - Touch-Oberfläche: alle Bedienelemente mindestens 64 × 64 px, große Taste ≥ 25 % breit und ≥ 120 px hoch (im Smoke-Test gemessen, auch im Hochformat); Kopfzeile bricht auf schmalen Bildschirmen um; Hauptzeit passt sich Höhe und Breite an; Rückmeldung beim Antippen.
+  - Zustände eindeutig: farbige Zustandsleiste an Hauptansicht und Steuerleiste, Status als farbiges Schild, abweichende Restzeit vor dem Anpfiff in Akzentfarbe.
+  - Einsatz-Checkliste (nicht modal) beim Laden eines Plans, jederzeit aufklappbar, Punkte je Plattform; automatisches Anbieten je Gerät abschaltbar.
+  - Druckbare Kurzanleitung für Zeitnehmer (`Doc/Kurzanleitung.md`).
 
 ### Geändert (Abgleich mit der Spezifikation)
 - „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.

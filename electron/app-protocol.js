@@ -9,6 +9,8 @@ export const APP_ENTRY_URL = `${APP_SCHEME}://${APP_HOST}/index.html`;
 
 /** Eigene Dateien aus dem App-Datenverzeichnis (userFiles.js) liegen unter diesem Pfad. */
 export const USER_FILES_PREFIX = '/user-files/';
+/** Titel aus dem gewählten Musikordner (musicFolder.js). */
+export const MUSIC_PREFIX = '/music/';
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -25,6 +27,7 @@ const MIME_TYPES = Object.freeze({
   '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg',
   '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
   '.m4a': 'audio/mp4',
   '.aac': 'audio/aac',
   '.flac': 'audio/flac',
@@ -91,6 +94,35 @@ export function isUserFileRequest(requestUrl) {
     return new URL(requestUrl).pathname.startsWith(USER_FILES_PREFIX);
   } catch {
     return false;
+  }
+}
+
+/** Gehört die Anfrage zum Musikordner? */
+export function isMusicRequest(requestUrl) {
+  try {
+    const url = new URL(requestUrl);
+    return url.host === APP_HOST && url.pathname.startsWith(MUSIC_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Titel-ID (relativer Pfad mit „/“) aus `app://local/music/<Pfad>` oder null.
+ * Ob die ID gültig ist und im Musikordner liegt, prüft musicFolder.js.
+ */
+export function musicTrackIdFromUrl(requestUrl) {
+  let url;
+  try {
+    url = new URL(requestUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== `${APP_SCHEME}:` || url.host !== APP_HOST || !url.pathname.startsWith(MUSIC_PREFIX)) return null;
+  try {
+    return url.pathname.slice(MUSIC_PREFIX.length).split('/').map(decodeURIComponent).join('/');
+  } catch {
+    return null;
   }
 }
 

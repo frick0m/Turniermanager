@@ -4,12 +4,15 @@
 
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import {
+  mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync, mkdirSync, readFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createPlanStore } from '../../electron/planStore.js';
 import { openDatabase } from '../../electron/database.js';
+import { createMusicFolderStore } from '../../electron/musicFolder.js';
 import { createElectronPlatform } from '../../web/platform/electron.js';
 import { createMemoryPlatform } from '../../web/platform/memory.js';
 import { defineContractTests } from '../platform/contract.js';
@@ -62,22 +65,57 @@ function sqliteStores(root) {
 
 const openStores = [];
 
-defineContractTests('electron mit Plandateien und SQLite', () => {
+/** Echter Musikordner in einem temporären Ordner; Dialoge aus einer Warteschlange. */
+function musicFolder(root) {
+  const openQueue = [];
+  const store = createMusicFolderStore(path.join(root, 'musikordner.json'), {
+    showOpenDialog: async () => openQueue.shift() ?? { canceled: true, filePaths: [] },
+    showSaveDialog: async ({ defaultPath }) => ({ canceled: false, filePath: path.join(root, `export-${defaultPath}`) }),
+  });
+  let current = null;
+  return {
+    store,
+    pickFile(name, content = '') {
+      const file = path.join(root, `musik-import-${name}`);
+      writeFileSync(file, content);
+      openQueue.push({ canceled: false, filePaths: [file] });
+    },
+    pickMusicFolder(name, tracks) {
+      current = path.join(root, 'ordner', name);
+      mkdirSync(current, { recursive: true });
+      for (const track of tracks) writeFileSync(path.join(current, track), 'ID3');
+      openQueue.push({ canceled: false, filePaths: [current] });
+    },
+    makeMusicFolderUnavailable() {
+      renameSync(current, `${current}-weg`);
+    },
+  };
+}
+
+defineContractTests('electron mit Plandateien, SQLite und Musikordner', () => {
   const files = createStore();
   const interim = createMemoryPlatform({ platformName: 'electron' });
+  const music = musicFolder(files.root);
   const stores = sqliteStores(files.root);
   openStores.push(stores);
-  const bridge = createFakeBridge(files.store, interim.media, stores);
+  const media = {
+    ...music.store,
+    // Eigene Dateien haben eigene Tests (userFiles.test.js).
+    importUserFile: interim.media.importUserFile,
+    getUserFileUrl: interim.media.getUserFileUrl,
+  };
+  const bridge = createFakeBridge(files.store, media, stores);
   const mediaDevices = new EventTarget();
   return {
-    platform: createElectronPlatform(bridge, { interim, mediaDevices }),
+    platform: createElectronPlatform(bridge, { mediaDevices }),
     controls: {
       pickFile: (name, content) => {
         files.pickFile(name, content);
+        music.pickFile(name, content);
         interim.simulate.pickFile(name, content);
       },
-      pickMusicFolder: (name, tracks) => interim.simulate.pickMusicFolder(name, tracks),
-      makeMusicFolderUnavailable: () => interim.simulate.makeMusicFolderUnavailable(),
+      pickMusicFolder: (name, tracks) => music.pickMusicFolder(name, tracks),
+      makeMusicFolderUnavailable: () => music.makeMusicFolderUnavailable(),
       emitLifecycle: (event) => bridge.emitLifecycle(event),
       emitAudioOutputChange: () => mediaDevices.dispatchEvent(new Event('devicechange')),
     },

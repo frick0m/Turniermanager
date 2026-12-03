@@ -9,15 +9,23 @@ import { button, el, setHidden, setText } from './dom.js';
 import { createControlBar } from './controlBar.js';
 
 const FILE_VALUE = 'file';
+/** Auswahl der Ausblenddauer der Musik in ms (7.3: Standard ca. 1,5 s, 0 = sofort). */
+const FADE_CHOICES_MS = [0, 500, 1000, 1500, 2000, 3000, 5000];
+
+function fadeOption(ms) {
+  return el('option', { text: ms === 0 ? 'sofort' : `${String(ms / 1000).replace('.', ',')} s`, attrs: { value: String(ms) } });
+}
 
 /**
  * @param {object} deps
  * @param {ReturnType<import('../audio/signalController.js').createSignalController>} deps.signals
+ * @param {ReturnType<import('../runtime/musicController.js').createMusicController>} deps.music
+ * @param {ReturnType<import('../runtime/logo.js').createLogo>} deps.logo
  * @param {(message: string) => void} deps.showHint
  * @param {ReturnType<import('./actions.js').createActions>} deps.actions
  * @param {() => void} deps.onClose
  */
-export function createSettingsView({ signals, actions, showHint, onClose }) {
+export function createSettingsView({ signals, music, logo, actions, showHint, onClose }) {
   // Feste Steuerleiste: Hauptzeit, Start/Pause/Weiter und Sync bleiben auch hier bedienbar.
   const controlBar = createControlBar(actions);
   const volumeInput = el('input', {
@@ -59,6 +67,58 @@ export function createSettingsView({ signals, actions, showHint, onClose }) {
     ]);
   }
 
+  // --- Musik (7.1, 7.3): Musikordner und Ausblenddauer
+  const musicFolderName = el('span', { class: 'setting-value', dataset: { testid: 'settings-music-folder' } });
+  const musicFolderProblem = el('p', { class: 'settings-warning' });
+  const fadeSelect = el('select', { class: 'select-field', attrs: { 'aria-label': 'Ausblenddauer der Musik' }, dataset: { testid: 'music-fade' } },
+    FADE_CHOICES_MS.map(fadeOption));
+  fadeSelect.addEventListener('change', () => {
+    music.setFadeMs(Number(fadeSelect.value));
+    fadeSelect.blur();
+  });
+  const chooseMusicFolder = button('Ordner wählen …', async () => {
+    try {
+      await music.chooseFolder();
+    } catch (error) {
+      showHint(`Musikordner konnte nicht gewählt werden: ${error.message}`);
+    }
+  }, { class: 'small-button', testid: 'settings-choose-music-folder' });
+
+  let renderedMusicVersion = -1;
+  function renderMusic() {
+    const view = music.view();
+    if (view.version === renderedMusicVersion) return;
+    renderedMusicVersion = view.version;
+    setText(musicFolderName, view.folder ? view.folder.name : 'kein Ordner gewählt');
+    setText(musicFolderProblem, view.folderProblem ?? '');
+    setHidden(musicFolderProblem, !view.folderProblem);
+    // Gespeicherter Wert, der nicht in der Auswahl steht, bleibt als eigene Option sichtbar.
+    if (!fadeSelect.querySelector(`option[value="${view.fadeMs}"]`)) fadeSelect.append(fadeOption(view.fadeMs));
+    if (document.activeElement !== fadeSelect) fadeSelect.value = String(view.fadeMs);
+  }
+
+  // --- Eigenes Logo (10.2)
+  const logoName = el('span', { class: 'setting-value', dataset: { testid: 'settings-logo-name' } });
+  const logoAction = (action, failure) => async () => {
+    try {
+      await action();
+    } catch (error) {
+      showHint(`${failure}: ${error.message}`);
+    }
+  };
+  const chooseLogo = button('Logo wählen …', logoAction(() => logo.choose(), 'Logo konnte nicht übernommen werden'), { class: 'small-button', testid: 'choose-logo' });
+  const removeLogo = button('Logo entfernen', logoAction(() => logo.remove(), 'Logo konnte nicht entfernt werden'), { class: 'small-button', testid: 'remove-logo' });
+  let renderedLogoVersion = -1;
+  function renderLogo() {
+    if (logo.version === renderedLogoVersion) return;
+    renderedLogoVersion = logo.version;
+    setText(logoName, logo.name ?? 'kein eigenes Logo');
+    setHidden(removeLogo, logo.name === null);
+  }
+
+  // --- Über (11.3): Version, Plattform, Lizenz
+  const aboutVersion = el('span', { class: 'app-info', dataset: { testid: 'about-version' } });
+
   const root = el('section', { class: 'settings-view', dataset: { testid: 'settings-view' } }, [
     el('div', { class: 'editor-head' }, [
       el('h2', { class: 'editor-title', text: 'Einstellungen' }),
@@ -71,6 +131,23 @@ export function createSettingsView({ signals, actions, showHint, onClose }) {
       ...SIGNAL_KINDS.map(soundRow),
       warning,
       el('p', { class: 'field-help', text: 'Eigene Tondateien werden in das App-Datenverzeichnis kopiert. Die Lautstärke der Signale ist unabhängig von der Musik.' }),
+    ]),
+    el('section', { class: 'panel settings-panel' }, [
+      el('h3', { class: 'panel-title', text: 'Musik' }),
+      el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Musikordner' }), musicFolderName, chooseMusicFolder]),
+      musicFolderProblem,
+      el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Ausblenden' }), fadeSelect]),
+      el('p', { class: 'field-help', text: 'Die Musik wird beim Umschalten auf einen Spiel- oder Penaltyblock und bei „Stopp“ ausgeblendet. Musikdateien werden nicht kopiert; die Playlist bearbeiten Sie in der Ansicht „Musik“.' }),
+    ]),
+    el('section', { class: 'panel settings-panel' }, [
+      el('h3', { class: 'panel-title', text: 'Eigenes Logo' }),
+      el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Logo' }), logoName, chooseLogo, removeLogo]),
+      el('p', { class: 'field-help', text: 'PNG, JPG oder SVG, z. B. das Logo des ausrichtenden Vereins. Das Bild wird in das App-Datenverzeichnis kopiert und in der Kopfzeile angezeigt.' }),
+    ]),
+    el('section', { class: 'panel settings-panel', dataset: { testid: 'about' } }, [
+      el('h3', { class: 'panel-title', text: 'Über' }),
+      el('p', { class: 'about-line' }, [el('strong', { text: 'Turniermanager' }), ' ', aboutVersion]),
+      el('p', { class: 'field-help', text: 'Zeitliche Steuerung von Eishockey-Turnieren – offline, ohne Konto und ohne Cloud. Open Source unter der MIT-Lizenz, vereinsneutral.' }),
     ]),
   ]);
 
@@ -94,7 +171,13 @@ export function createSettingsView({ signals, actions, showHint, onClose }) {
     root,
     open: render,
     /** Steuerleiste nur bei laufendem Turnier. */
+    /** Versionsanzeige unter „Über“ (11.3). */
+    setInfo({ appVersion, platform }) {
+      setText(aboutVersion, `Version ${appVersion} · Plattform ${platform}`);
+    },
     render(state, now) {
+      renderMusic();
+      renderLogo();
       const running = q.hasTournament(state);
       setHidden(controlBar.root, !running);
       if (running) controlBar.render(state, now);
