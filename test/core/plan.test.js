@@ -91,10 +91,16 @@ describe('Planprüfung (8)', () => {
     assert.ok(hints.some((h) => h.blockId === 'game-1' && /keine Reihenzeit/.test(h.message)));
   });
 
-  it('Endsignal nur bei Pausenblöcken', () => {
-    assert.match(errorMessages(withBlock(1, { endSignal: true })), /Endsignal/);
-    assert.match(errorMessages(withBlock(6, { endSignal: false })), /Endsignal/);
-    assert.match(errorMessages(withBlock(0, { endSignal: 'ja' })), /Endsignal/);
+  it('Endsignal bei Spiel- und Pausenblöcken an oder aus, nicht beim Penaltyblock', () => {
+    assert.deepEqual(validatePlan(withBlock(1, { endSignal: false })).errors, []);
+    assert.match(errorMessages(withBlock(1, { endSignal: 'ja' })), /an oder aus/);
+    assert.match(errorMessages(withBlock(6, { endSignal: false })), /nur bei Spiel- und Pausenblöcken/);
+    assert.match(errorMessages(withBlock(0, { endSignal: 'ja' })), /an oder aus/);
+  });
+
+  it('Standard-Endsignal der Spielblöcke: an oder aus', () => {
+    assert.deepEqual(validatePlan({ ...samplePlan(), defaultGameEndSignal: false }).errors, []);
+    assert.match(errorMessages({ ...samplePlan(), defaultGameEndSignal: 1 }), /Standard-Endsignal/);
   });
 
   it('feste Uhrzeit: gültig, nicht beim ersten Block, nicht vor dem Turnierstart', () => {

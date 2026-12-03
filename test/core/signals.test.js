@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { EventType as E } from '../../web/core/events.js';
 import * as q from '../../web/core/queries.js';
 import { CrossingMode, crossMarks, emptyMarks, markValues } from '../../web/core/marks.js';
-import { BLOCK, MIN, SEC, createDriver } from '../helpers.js';
+import {
+  BLOCK, MIN, SEC, createDriver, samplePlan,
+} from '../helpers.js';
 
 const mmss = (m, s = 0) => m * MIN + s * SEC;
 const wallAt = (h, m) => new Date(2026, 10, 21, h, m).getTime();
@@ -196,6 +198,48 @@ describe('Endsignal im Spielblock (5.7)', () => {
     d.takeSignals();
     d.dispatch(E.BLOCK_JUMP, { index: BLOCK.GAME_1, mode: 'continue' }).advance(5 * SEC);
     assert.deepEqual(d.takeSignals(), []);
+  });
+});
+
+describe('Endsignal im Spielblock abgeschaltet (5.7, Stadionsirene)', () => {
+  /** Spiel 1 (1 min, Reihenzeit 20 s) mit abgeschaltetem Endsignal, gestartet. */
+  function silentEndGame(intervalSeconds = 20) {
+    const plan = samplePlan();
+    plan.blocks[BLOCK.GAME_1].endSignal = false;
+    return createDriver().load(plan).dispatch(E.BLOCK_NEXT)
+      .dispatch(E.GAME_SET_DURATION, { durationMs: MIN }).dispatch(E.GAME_SET_INTERVAL, { intervalSeconds })
+      .dispatch(E.GAME_START);
+  }
+
+  it('bei 00:00 kein Signal, der Timer endet trotzdem; Buzzer-Marken bleiben', () => {
+    const d = silentEndGame().advance(MIN);
+    assert.deepEqual(kinds(d.takeSignals()), [`lineChange:${mmss(0, 40)}`, `lineChange:${mmss(0, 20)}`]);
+    assert.equal(clock(d).status, 'finished');
+    assert.equal(q.upcomingSignal(d.state), null);
+  });
+
+  it('auch bei Sync auf 00:00 kein Signal, auch kein Nachhol-Buzzer knapp darüber', () => {
+    const d = silentEndGame(57).advance(56 * SEC); // Marke bei 00:03, Restzeit 00:04
+    d.takeSignals();
+    d.dispatch(E.SYNC);
+    assert.deepEqual(d.takeSignals(), []);
+    assert.equal(clock(d).status, 'finished');
+  });
+
+  it('Vorausplanung: nach der letzten Marke nichts mehr', () => {
+    const d = silentEndGame().advance(40 * SEC);
+    assert.equal(q.upcomingSignal(d.state), null);
+    assert.equal(q.levelTargets(d.state).signal, null);
+  });
+
+  it('andere Spielblöcke behalten ihr Endsignal', () => {
+    const d = silentEndGame().advance(MIN).dispatch(E.BLOCK_NEXT).dispatch(E.BLOCK_NEXT)
+      .dispatch(E.GAME_SET_DURATION, { durationMs: MIN }).dispatch(E.GAME_SET_INTERVAL, { intervalSeconds: null })
+      .dispatch(E.GAME_START);
+    d.takeSignals();
+    assert.equal(q.upcomingSignal(d.state).kind, 'end');
+    d.advance(MIN);
+    assert.deepEqual(kinds(d.takeSignals()), ['end:1']);
   });
 });
 

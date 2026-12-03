@@ -519,11 +519,17 @@ async function runUiFlow(contents) {
   await u.click('new-plan');
   await wait(150);
   await u.click('add-game');
+  await wait(100);
+  check(await u.visible('row-endsignal-0') && await u.visible('default-endsignal'), 'Endsignal je Spielblock und als Standardwert einstellbar (5.7)');
+  await u.click('row-endsignal-0');
   await u.click('editor-save');
   await wait(300);
   await u.click('editor-close');
   await wait(300);
   check(/Neues Turnier/.test(await u.text('plan-list')), 'Neuer Plan im Editor angelegt und gespeichert', await u.text('plan-list'));
+  const newPlan = await u.js("window.tmBridge.plans.read('Neues Turnier')");
+  check(newPlan.ok && newPlan.value.blocks[0].endSignal === false && newPlan.value.defaultGameEndSignal === true,
+    'Abgeschaltetes Endsignal des Spielblocks gespeichert', JSON.stringify(newPlan.value?.blocks?.[0] ?? newPlan).slice(0, 120));
 }
 
 async function runChecks(window) {

@@ -4,13 +4,14 @@
 
 import { isKnownBlockType, kindOf, kindOfType } from './blockKinds.js';
 import {
-  DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, planGameMinutes, planIntervalSeconds,
+  DEFAULT_GAME_END_SIGNAL, DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, blockEndSignal, planGameEndSignal,
+  planGameMinutes, planIntervalSeconds,
 } from './blockTypes.js';
 import { PLAN_FORMAT_VERSION } from './plan.js';
 
 const DEFAULT_START_TIME = '10:00';
 
-/** Neuer, leerer Plan mit Standardwerten 24 min / 60 s (8.2). */
+/** Neuer, leerer Plan mit Standardwerten 24 min / 60 s / Endsignal an (8.2). */
 export function createNewPlan(date) {
   return {
     formatVersion: PLAN_FORMAT_VERSION,
@@ -18,6 +19,7 @@ export function createNewPlan(date) {
     plannedStart: `${date}T${DEFAULT_START_TIME}`,
     defaultGameMinutes: DEFAULT_GAME_MINUTES,
     defaultIntervalSeconds: DEFAULT_INTERVAL_SECONDS,
+    defaultGameEndSignal: DEFAULT_GAME_END_SIGNAL,
     blocks: [],
   };
 }
@@ -109,19 +111,33 @@ export function updatePlanInfo(plan, changes) {
 
 const isGameBlock = (block) => isKnownBlockType(block.type) && kindOf(block).hasGameTimer;
 
+/** Standardwerte des Plans für Spielblöcke: Spieldauer, Reihenzeit, Endsignal (8.2). */
+function gameDefaults(plan) {
+  return {
+    durationMinutes: planGameMinutes(plan),
+    intervalSeconds: planIntervalSeconds(plan),
+    endSignal: planGameEndSignal(plan),
+  };
+}
+
+function differsFromDefaults(block, defaults) {
+  return block.durationMinutes !== defaults.durationMinutes
+    || (block.intervalSeconds ?? null) !== defaults.intervalSeconds
+    || blockEndSignal(block) !== defaults.endSignal;
+}
+
 /** Spielblöcke, deren Werte von den Standardwerten abweichen (für die Rückfrage, 8.2). */
 export function gameBlocksDifferingFromDefaults(plan) {
-  return plan.blocks.filter((block) => isGameBlock(block)
-    && (block.durationMinutes !== planGameMinutes(plan) || (block.intervalSeconds ?? null) !== planIntervalSeconds(plan)));
+  const defaults = gameDefaults(plan);
+  return plan.blocks.filter((block) => isGameBlock(block) && differsFromDefaults(block, defaults));
 }
 
 /** „Standardwerte auf alle Spielblöcke anwenden“ (8.2). */
 export function applyDefaultsToGameBlocks(plan) {
+  const defaults = gameDefaults(plan);
   return {
     ...plan,
-    blocks: plan.blocks.map((block) => (isGameBlock(block)
-      ? { ...block, durationMinutes: planGameMinutes(plan), intervalSeconds: planIntervalSeconds(plan) }
-      : block)),
+    blocks: plan.blocks.map((block) => (isGameBlock(block) ? { ...block, ...defaults } : block)),
   };
 }
 

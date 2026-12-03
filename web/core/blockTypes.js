@@ -10,6 +10,7 @@ export const BlockType = Object.freeze({
 
 export const DEFAULT_GAME_MINUTES = 24;
 export const DEFAULT_INTERVAL_SECONDS = 60;
+export const DEFAULT_GAME_END_SIGNAL = true;
 
 /** Grenzen für Dauern (Minuten) und Reihenzeiten (Sekunden) im Plan (8). */
 export const PLAN_DURATION_MIN = 1;
@@ -22,7 +23,7 @@ export function blockIntervalSeconds(block) {
   return block.intervalSeconds ?? null;
 }
 
-/** Endsignal eines Pausenblocks; fehlend gilt als an. */
+/** Endsignal eines Spiel- oder Pausenblocks; fehlend gilt als an. */
 export function blockEndSignal(block) {
   return block.endSignal ?? true;
 }
@@ -35,4 +36,9 @@ export function planGameMinutes(plan) {
 /** Standard-Reihenzeit eines Plans in Sekunden (fehlend: 60, null = aus). */
 export function planIntervalSeconds(plan) {
   return plan.defaultIntervalSeconds === undefined ? DEFAULT_INTERVAL_SECONDS : plan.defaultIntervalSeconds;
+}
+
+/** Standard-Endsignal neuer Spielblöcke (fehlend: an), z. B. aus bei automatischer Stadionsirene. */
+export function planGameEndSignal(plan) {
+  return plan.defaultGameEndSignal ?? DEFAULT_GAME_END_SIGNAL;
 }

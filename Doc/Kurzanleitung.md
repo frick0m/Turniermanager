@@ -21,7 +21,7 @@
 | Stadionuhr springt auf einen glatten 10-s-Wert (z. B. 23:50) | **`S`** = Sync: Restzeit auf genau diesen Wert |
 | Abweichung größer als 5 s | **↑ / ↓** = ±1 s, **Shift + ↑ / ↓** = ±10 s, oder Restzeit direkt eingeben |
 | Reihenwechsel | Buzzer ertönt von selbst an den Marken (Spieldauer − n × Reihenzeit) |
-| 00:00 | Endsignal ertönt; danach **„Nächster Block“** |
+| 00:00 | Endsignal ertönt (außer im Plan für das Spiel abgeschaltet, z. B. wegen Stadionsirene); danach **„Nächster Block“** |
 
 Die Tasten wirken immer, auch wenn ein Zeitfeld den Fokus hat – nur nicht in Namensfeldern und in offenen Dialogen. Ist eine Funktion gerade nicht möglich, erscheint ein deutlicher Hinweis.
 

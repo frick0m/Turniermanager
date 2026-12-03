@@ -3,12 +3,12 @@
 // Strategie des Blocks: kindOf(block). Das gilt für den Turnierablauf ebenso
 // wie für Planprüfung, Normalisierung und Planeditor.
 //
-// Spielblock (`normal`): eigener Spieltimer, Reihenzeit, Endsignal bei 00:00.
+// Spielblock (`normal`): eigener Spieltimer, Reihenzeit, Endsignal bei 00:00 (abschaltbar).
 // Uhrzeitblöcke (`pause`, `penalty`): kein eigener Timer; Countdown nach der
 // Uhrzeit. Sie unterscheiden sich bei Musik und Endsignal.
 
 import {
-  BlockType, PLAN_INTERVAL_MAX, PLAN_INTERVAL_MIN, blockEndSignal, planGameMinutes, planIntervalSeconds,
+  BlockType, PLAN_INTERVAL_MAX, PLAN_INTERVAL_MIN, blockEndSignal, planGameEndSignal, planGameMinutes, planIntervalSeconds,
 } from './blockTypes.js';
 import * as timer from './gameTimer.js';
 import { emptyMarks } from './marks.js';
@@ -21,6 +21,13 @@ export const CompletionStatus = Object.freeze({
 
 const isIntegerIn = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
+/** Endsignal-Feld (8): nur bei Blockarten mit Endsignal, dann an oder aus. */
+function validateEndSignal(block, label, endSignalField, addError) {
+  if (block.endSignal === undefined) return;
+  if (!endSignalField) addError(`${label}: Das Endsignal ist nur bei Spiel- und Pausenblöcken einstellbar.`);
+  else if (typeof block.endSignal !== 'boolean') addError(`${label}: Das Endsignal muss an oder aus sein.`);
+}
+
 const gameKind = Object.freeze({
   type: BlockType.GAME,
   hasGameTimer: true,
@@ -28,11 +35,11 @@ const gameKind = Object.freeze({
 
   // ---------------------------------------------------------------- Plan (8)
   /** Welche typabhängigen Felder der Editor zeigt. */
-  editorFields: Object.freeze({ interval: true, endSignal: false }),
+  editorFields: Object.freeze({ interval: true, endSignal: true }),
 
-  /** Typabhängige Felder eines neuen Blocks: Standard-Reihenzeit des Plans (8.2). */
+  /** Typabhängige Felder eines neuen Blocks: Standard-Reihenzeit und -Endsignal des Plans (8.2). */
   defaultFields(plan) {
-    return { intervalSeconds: planIntervalSeconds(plan) };
+    return { intervalSeconds: planIntervalSeconds(plan), endSignal: planGameEndSignal(plan) };
   },
 
   /** Dauer eines neuen Blocks: Standard-Spieldauer des Plans (8.2). */
@@ -47,24 +54,24 @@ const gameKind = Object.freeze({
     return `Spiel ${plan.blocks.filter((block) => block.type === BlockType.GAME).length + 1}`;
   },
 
-  /** Typabhängige Prüfungen (8): Reihenzeit 15–300 oder aus; kein Endsignal-Feld. */
+  /** Typabhängige Prüfungen (8): Reihenzeit 15–300 oder aus; Endsignal an oder aus. */
   validateFields(block, label, addError, addHint) {
     const interval = block.intervalSeconds ?? null;
     if (interval !== null && !isIntegerIn(interval, PLAN_INTERVAL_MIN, PLAN_INTERVAL_MAX)) {
       addError(`${label}: Die Reihenzeit muss eine ganze Zahl von 15 bis 300 Sekunden sein oder „aus“.`);
     }
     if (interval === null) addHint(`${label} („${block.name}“) hat keine Reihenzeit – das Spiel läuft ohne Reihenwechsel-Buzzer.`);
-    if (block.endSignal !== undefined) addError(`${label}: Das Endsignal ist nur bei Pausenblöcken einstellbar.`);
+    validateEndSignal(block, label, true, addError);
   },
 
   normalizeFields(block) {
-    return { intervalSeconds: block.intervalSeconds ?? null };
+    return { intervalSeconds: block.intervalSeconds ?? null, endSignal: blockEndSignal(block) };
   },
 
   // -------------------------------------------------------- Ablauf (4, 5)
-  /** Endsignal bei 00:00 (5.7). */
-  endSignalEnabled() {
-    return true;
+  /** Endsignal bei 00:00, je Block abschaltbar (Standard an), z. B. bei automatischer Stadionsirene (5.7). */
+  endSignalEnabled(block) {
+    return blockEndSignal(block);
   },
 
   /** Neuer Durchlauf mit den gegebenen Werten, Status `stopped` (4.4). */
@@ -151,9 +158,7 @@ function clockKind({ type, musicAllowed, endSignal, defaultName, defaultDuration
     /** Uhrzeitblöcke haben keine Reihenzeit; ein Endsignal-Feld nur der Pausenblock (8). */
     validateFields(block, label, addError) {
       if ((block.intervalSeconds ?? null) !== null) addError(`${label}: Eine Reihenzeit ist nur bei Spielblöcken erlaubt.`);
-      if (block.endSignal === undefined) return;
-      if (!endSignal) addError(`${label}: Das Endsignal ist nur bei Pausenblöcken einstellbar.`);
-      else if (typeof block.endSignal !== 'boolean') addError(`${label}: Das Endsignal muss an oder aus sein.`);
+      validateEndSignal(block, label, endSignal, addError);
     },
 
     normalizeFields(block) {

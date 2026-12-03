@@ -7,7 +7,9 @@
 
 import * as q from '../core/queries.js';
 import * as edit from '../core/planEditing.js';
-import { BlockType, planStartDate, planStartTime, validatePlan } from '../core/plan.js';
+import {
+  BlockType, blockEndSignal, planGameEndSignal, planStartDate, planStartTime, validatePlan,
+} from '../core/plan.js';
 import {
   computeSchedule, localDateString, parsePlannedStart, parseTimeOfDay,
 } from '../core/schedule.js';
@@ -34,6 +36,9 @@ function intervalOptions(current) {
 
 const intervalValue = (seconds) => (seconds === null || seconds === undefined ? 'off' : String(seconds));
 const parseIntervalValue = (value) => (value === 'off' ? null : Number(value));
+
+const GAME_END_SIGNAL_HELP = 'Aus, wenn die Stadionuhr bei 00:00 selbst eine Sirene auslöst';
+const onOff = (value) => (value ? 'an' : 'aus');
 
 const TYPE_OPTIONS = [BlockType.GAME, BlockType.PAUSE, BlockType.PENALTY]
   .map((type) => ({ value: type, label: blockTypeLabel(type) }));
@@ -152,9 +157,15 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
         label: 'Standard-Reihenzeit', testid: 'default-interval',
         onChange: (value) => update(edit.updatePlanInfo(draft, { defaultIntervalSeconds: parseIntervalValue(value) })),
       });
+      const endSignalCheck = checkboxField({
+        checked: planGameEndSignal(draft), label: 'Standard-Endsignal', testid: 'default-endsignal',
+        onChange: (checked) => update(edit.updatePlanInfo(draft, { defaultGameEndSignal: checked })),
+      });
+      endSignalCheck.title = GAME_END_SIGNAL_HELP;
       children.push(
         el('label', { class: 'info-field' }, [el('span', { text: 'Standard-Spieldauer (min)' }), minutesField]),
         el('label', { class: 'info-field' }, [el('span', { text: 'Standard-Reihenzeit' }), intervalSelect]),
+        endSignalCheck,
         button('Standardwerte auf alle Spielblöcke anwenden', () => applyDefaults(), { class: 'editor-button', testid: 'apply-defaults' }),
       );
     }
@@ -171,7 +182,7 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
       title: 'Standardwerte auf alle Spielblöcke anwenden?',
       lines: ['Folgende Spielblöcke haben abweichende Werte und werden überschrieben:', ...differing.map((b) => {
         const interval = b.intervalSeconds === null || b.intervalSeconds === undefined ? 'aus' : `${b.intervalSeconds} s`;
-        return `• ${b.name}: ${b.durationMinutes} min, Reihenzeit ${interval}`;
+        return `• ${b.name}: ${b.durationMinutes} min, Reihenzeit ${interval}, Endsignal ${onOff(blockEndSignal(b))}`;
       })],
       confirmLabel: 'Anwenden',
     });
@@ -219,20 +230,23 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
     });
     durationField.value = String(block.durationMinutes ?? '');
 
-    let typeSpecific = el('span', { class: 'row-extra' });
+    // Typabhängige Felder: Reihenzeit (Spielblock), Endsignal (Spiel- und Pausenblock).
+    const typeSpecific = [];
     const fields = edit.editorFieldsOf(block);
     if (fields.interval) {
-      typeSpecific = selectField({
+      typeSpecific.push(selectField({
         options: intervalOptions(block.intervalSeconds), value: intervalValue(block.intervalSeconds),
         label: 'Reihenzeit', testid: `row-interval-${index}`,
         onChange: (value) => update(edit.updateBlock(draft, index, { intervalSeconds: parseIntervalValue(value) })),
-      });
-    } else if (fields.endSignal) {
-      typeSpecific = checkboxField({
-        checked: block.endSignal ?? true, label: 'Endsignal', testid: `row-endsignal-${index}`,
-        onChange: (checked) => update(edit.updateBlock(draft, index, { endSignal: checked })),
-      });
+      }));
     }
+    if (fields.endSignal) {
+      typeSpecific.push(checkboxField({
+        checked: blockEndSignal(block), label: 'Endsignal', testid: `row-endsignal-${index}`,
+        onChange: (checked) => update(edit.updateBlock(draft, index, { endSignal: checked })),
+      }));
+    }
+    if (typeSpecific.length === 0) typeSpecific.push(el('span', { class: 'row-extra' }));
 
     const startSelect = selectField({
       options: START_OPTIONS, value: block.fixedStart ? 'fixed' : 'after', label: 'Beginn', testid: `row-start-${index}`,
@@ -270,8 +284,12 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
     setDisabled(remove, isCorrection() && (lock.locked || lock.fixedPosition));
     for (const node of [nameField, typeSelect, startSelect, fixedField]) if (readOnly) setDisabled(node, true);
     if (lock.locked) setDisabled(durationField, true);
-    if (readOnly) typeSpecific.querySelectorAll?.('input,select').forEach((n) => setDisabled(n, true));
-    if (readOnly && typeSpecific.tagName === 'SELECT') setDisabled(typeSpecific, true);
+    if (readOnly) {
+      for (const node of typeSpecific) {
+        const controls = node.matches('input,select') ? [node] : [...node.querySelectorAll('input,select')];
+        controls.forEach((control) => setDisabled(control, true));
+      }
+    }
 
     const item = el('li', { class: 'editor-row', dataset: { type: block.type, testid: `editor-row-${index}` } }, [
       el('div', { class: 'row-main' }, [
@@ -280,7 +298,7 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
         nameField,
         typeSelect,
         el('label', { class: 'row-field' }, [durationField, el('span', { text: 'min' })]),
-        typeSpecific,
+        ...typeSpecific,
         startSelect,
         fixedField,
         el('div', { class: 'row-actions' }, [up, down, duplicate, remove]),

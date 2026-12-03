@@ -149,6 +149,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - Die Restzeit wird **aufgerundet** angezeigt, wie auf der Stadiontafel (5.1).
 - Buzzer-Marken sind feste Werte der Restzeit: `Spieldauer − n × Reihenzeit`. Eine Marke ist *offen*, *ertönt* oder *still übersprungen*. Dazu gehört die Nachhol-Regel mit der 5-Sekunden-Grenze (5.4, 5.5).
 - Wann ein Endsignal ertönt und wann nicht, regelt 5.7. Die Liste der Ausnahmen ist lang, darunter Wiederherstellung, Rückgängig, Uhrzeitsprung und manuelle Korrektur auf 00:00.
+  - Das Endsignal ist je Spiel- und Pausenblock abschaltbar (`endSignal`, Standard an; für neue Spielblöcke gilt `defaultGameEndSignal` des Plans, gedacht für Hallen mit automatischer Stadionsirene). Abfrage nur über `kindOf(block).endSignalEnabled(block)` bzw. `activeEndSignalEnabled(tournament)`. Abgeschaltet im Spielblock: kein Ton, kein Aufblinken, keine Vorausplanung, auch kein Nachhol-Buzzer bei Sync auf 00:00; der Timer wechselt trotzdem in `finished`.
 - Jede Blockaktivierung erzeugt einen **Durchlauf**. Er wird beim Verlassen festgeschrieben und ist danach unveränderlich. Ein nie gestarteter Spieldurchlauf wird verworfen. Rückgängig ist nur einstufig, gilt 10 Sekunden und wird nicht gespeichert (4.1, 4.7).
 - **Signale (Phase 3):**
   - Der Kern liefert Signale als Ereignis-Effekt `{ type: 'signal', key, payload: { kind, key } }`. Schlüssel sind `buzzer:<runId>:<markeMs>` und `end:<runId>:<Zähler>`.

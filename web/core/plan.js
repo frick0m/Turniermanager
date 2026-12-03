@@ -3,13 +3,14 @@
 
 import { isKnownBlockType, kindOf } from './blockKinds.js';
 import {
-  PLAN_DURATION_MAX, PLAN_DURATION_MIN, PLAN_INTERVAL_MAX, PLAN_INTERVAL_MIN, planGameMinutes, planIntervalSeconds,
+  PLAN_DURATION_MAX, PLAN_DURATION_MIN, PLAN_INTERVAL_MAX, PLAN_INTERVAL_MIN, planGameEndSignal, planGameMinutes,
+  planIntervalSeconds,
 } from './blockTypes.js';
 import { computeSchedule, parsePlannedStart, parseTimeOfDay } from './schedule.js';
 
 export {
-  BlockType, DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, PLAN_DURATION_MAX, PLAN_DURATION_MIN,
-  blockEndSignal, blockIntervalSeconds,
+  BlockType, DEFAULT_GAME_END_SIGNAL, DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, PLAN_DURATION_MAX, PLAN_DURATION_MIN,
+  blockEndSignal, blockIntervalSeconds, planGameEndSignal,
 } from './blockTypes.js';
 
 export const PLAN_FORMAT_VERSION = 1;
@@ -54,6 +55,7 @@ export function normalizePlan(plan) {
     plannedStart: plan.plannedStart,
     defaultGameMinutes: planGameMinutes(plan),
     defaultIntervalSeconds: planIntervalSeconds(plan),
+    defaultGameEndSignal: planGameEndSignal(plan),
     blocks: plan.blocks.map(normalizeBlock),
   };
 }
@@ -110,6 +112,9 @@ export function validatePlan(plan, { running = false } = {}) {
   if (plan.defaultIntervalSeconds !== undefined && plan.defaultIntervalSeconds !== null
       && !isIntegerIn(plan.defaultIntervalSeconds, PLAN_INTERVAL_MIN, PLAN_INTERVAL_MAX)) {
     error('Die Standard-Reihenzeit muss eine ganze Zahl von 15 bis 300 Sekunden sein oder „aus“.');
+  }
+  if (plan.defaultGameEndSignal !== undefined && typeof plan.defaultGameEndSignal !== 'boolean') {
+    error('Das Standard-Endsignal der Spielblöcke muss an oder aus sein.');
   }
 
   if (!Array.isArray(plan.blocks) || plan.blocks.length === 0) {

@@ -18,6 +18,7 @@
 | Laufzeitvorgabe | Klarstellung: „für alle folgenden Spiele übernehmen“ gilt nur für Änderungen, solange es angehakt ist; Abhaken hebt eine Vorgabe nicht auf. Der Block, an dem eine Vorgabe hängt, ist in der Plankorrektur nicht löschbar | 4.4, 4.12, 8.3 |
 | Mitternacht | Kein Block darf nach Mitternacht enden, nicht nur der letzte | 8 |
 | Technisches Protokoll | Vorgezogen aus Phase 4, ergänzt um Diagnosen der Signalausgabe und Bedienaktionen (ohne Turnierinhalte) | 11.5 Nr. 16, 13 |
+| Endsignal im Spielblock | Je Spielblock abschaltbar (z. B. bei automatischer Stadionsirene), Standardwert `defaultGameEndSignal` in den Turnierangaben | 2, 5.7, 8, 8.2 |
 
 ## Änderungen gegenüber 1.3
 
@@ -40,7 +41,7 @@
 | Durchläufe | Jede Aktivierung eines Blocks wird als eigener, später unveränderlicher Durchlauf geführt | 4.1 |
 | Springen | Jederzeit zu jedem Block, bei Spielblöcken mit Rückfrage „Neu starten / Weitermachen“ | 4.6 |
 | Rückgängig | „Nächster Block“, Sprünge und „Block neu starten“ 10 Sekunden lang rückgängig machbar | 4.7 |
-| Endsignal | Eigener Ton bei 00:00 in Spielblöcken und – abschaltbar je Block – in Pausenblöcken | 5.7 |
+| Endsignal | Eigener Ton bei 00:00 in Spiel- und Pausenblöcken, je Block abschaltbar | 5.7 |
 | Signale | Optisches Doppel, eigene Lautstärke, Testton, wählbare Töne, Warnung bei Wechsel des Ausgabegeräts | 5.8 |
 | Turnierstartzeit | Änderbar beim Laden (Datumsprüfung) und über die Plankorrektur, auch während des Turniers | 3.2 |
 | Letzter Block | Anzeige des geplanten Turnierendes | 6.1 |
@@ -98,7 +99,7 @@ Ein Turnier besteht aus einer frei definierbaren, geordneten Folge von Zeitblöc
 
 | Typ | Bezeichnung | Bedeutung | Zeitanzeige | Reihenwechsel-Buzzer | Endsignal | Musik |
 |---|---|---|---|---|---|---|
-| `normal` | **Spielblock** | Spiel | Spieltimer (Start mit Pfiff) | Optional | Ja | Nein |
+| `normal` | **Spielblock** | Spiel | Spieltimer (Start mit Pfiff) | Optional | Je Block abschaltbar (Standard aus den Turnierangaben, sonst an) | Nein |
 | `pause` | **Pausenblock** | Vorbereitung, Pause, Abbau | Countdown bis zum geplanten Start des nächsten Blocks | Nein | Je Block abschaltbar (Standard an) | Ja |
 | `penalty` | **Penaltyblock** | Penaltyschießen | Countdown bis zum geplanten Start des nächsten Blocks | Nein | Nein | Nein |
 
@@ -411,10 +412,10 @@ Jede Marke ist in einem von drei Zuständen: **offen**, **ertönt** oder **still
 
 - Das Endsignal ist ein eigener Ton, der sich deutlich vom Reihenwechsel-Buzzer unterscheidet.
 - Es ertönt:
-  - **in Spielblöcken**, wenn der Spieltimer im Status `running` durch Zeitablauf oder durch Sync 00:00 erreicht. Wird danach Zeit hinzugefügt und läuft die Restzeit erneut auf 00:00, ertönt es erneut.
+  - **in Spielblöcken**, sofern es für den Block eingeschaltet ist (Standard: an, 8), wenn der Spieltimer im Status `running` durch Zeitablauf oder durch Sync 00:00 erreicht. Wird danach Zeit hinzugefügt und läuft die Restzeit erneut auf 00:00, ertönt es erneut. Abschalten ist für Hallen gedacht, deren Stadionuhr bei 00:00 selbst eine Sirene auslöst; der Timer wechselt dann trotzdem in `finished`, die Buzzer-Marken bleiben unberührt.
   - **in Pausenblöcken**, sofern es für den Block eingeschaltet ist (Standard: an, 8), wenn der Countdown bei aktivem Block und laufender App kontinuierlich 00:00 erreicht. Es ertönt einmal; erneut nur, wenn der Countdown durch „Pause anpassen“ (4.3) wieder positiv geworden ist und dann erneut 00:00 erreicht.
 - Es ertönt **nicht**:
-  - in Penaltyblöcken und in Pausenblöcken mit ausgeschaltetem Endsignal,
+  - in Penaltyblöcken und in Spiel- bzw. Pausenblöcken mit ausgeschaltetem Endsignal (auch kein optisches Doppel und kein Nachhol-Buzzer bei Sync auf 00:00),
   - bei einer manuellen Korrektur auf 00:00 (z. B. Spielabbruch),
   - bei der Wiederherstellung nach Neustart, nach der Rückkehr aus Standby bzw. Hintergrund,
   - wenn der Countdown durch eine Änderung der Turnierstartzeit, eine Plankorrektur (8.3) oder eine Änderung der Systemuhr über 00:00 springt,
@@ -589,6 +590,7 @@ Felder des Plans:
 | `plannedStart` | String | Ja | Turnierstart, lokale Zeit im Format `YYYY-MM-DDTHH:MM` |
 | `defaultGameMinutes` | Ganze Zahl | Nein | Standard-Spieldauer für neue Spielblöcke (1–180); fehlend gilt 24 |
 | `defaultIntervalSeconds` | Ganze Zahl oder `null` | Nein | Standard-Reihenzeit für neue Spielblöcke (15–300 oder `null` = aus); fehlend gilt 60 |
+| `defaultGameEndSignal` | Boolean | Nein | Standard-Endsignal für neue Spielblöcke; fehlend gilt `true` |
 | `blocks` | Array | Ja | Blöcke in Ablaufreihenfolge (mindestens ein Block) |
 
 Die Standardwerte sind Vorgaben für den Editor (8.2). Maßgeblich für den Ablauf sind immer die Werte am einzelnen Block.
@@ -603,7 +605,7 @@ Felder eines Blocks:
 | `durationMinutes` | Ganze Zahl | Ja | Geplante Dauer in Minuten (bei `normal`: geplante Spieldauer) |
 | `intervalSeconds` | Ganze Zahl oder `null` | Nein | Reihenzeit (nur `normal`); fehlend gilt als `null` = aus |
 | `fixedStart` | String oder `null` | Nein | Feste Startzeit `HH:MM` am Turniertag; fehlend = im Anschluss an den Vorgänger |
-| `endSignal` | Boolean | Nein | Nur `pause`: Endsignal bei 00:00; fehlend gilt `true` |
+| `endSignal` | Boolean | Nein | Nur `normal` und `pause`: Endsignal bei 00:00; fehlend gilt `true` |
 
 Die Reihenfolge der Blöcke ist die Reihenfolge im Array. Unbekannte Zusatzfelder werden ignoriert.
 
@@ -617,8 +619,8 @@ Validierung – **Fehler** (Plan kann gespeichert, aber nicht geladen werden):
 - `durationMinutes` ist keine ganze Zahl von 1 bis 180.
 - `intervalSeconds` ist bei `pause` oder `penalty` gesetzt (ungleich `null`).
 - `intervalSeconds` ist bei `normal` gesetzt, aber keine ganze Zahl von 15 bis 300.
-- `endSignal` ist bei `normal` oder `penalty` gesetzt.
-- `defaultGameMinutes` bzw. `defaultIntervalSeconds` sind gesetzt, aber außerhalb ihres Bereichs.
+- `endSignal` ist bei `penalty` gesetzt oder bei `normal` bzw. `pause` kein Boolean.
+- `defaultGameMinutes` bzw. `defaultIntervalSeconds` sind gesetzt, aber außerhalb ihres Bereichs; `defaultGameEndSignal` ist gesetzt, aber kein Boolean.
 - `fixedStart` ist keine gültige Uhrzeit, liegt vor dem Turnierstart oder ist beim ersten Block gesetzt.
 - Das geplante Turnierende liegt nach Mitternacht des Turniertags.
 
@@ -643,9 +645,9 @@ Der Planeditor ermöglicht es, einen Turnierplan am Vortag vollständig im Tool 
 
 Funktionen:
 - Neuen Plan anlegen, vorhandenen Plan öffnen, bearbeiten, unter neuem Namen speichern, löschen.
-- Turnierangaben: Name, Datum, Startzeit, **Standard-Spieldauer** und **Standard-Reihenzeit** (bei einem neuen Plan vorbelegt mit 24 min und 60 s).
+- Turnierangaben: Name, Datum, Startzeit, **Standard-Spieldauer**, **Standard-Reihenzeit** und **Standard-Endsignal** der Spielblöcke (bei einem neuen Plan vorbelegt mit 24 min, 60 s und an).
 - Blöcke hinzufügen, löschen, duplizieren und in der Reihenfolge verschieben.
-- Je Block: Name, Typ, Dauer in Minuten, Reihenzeit (nur bei `normal`, optional), Endsignal an/aus (nur bei `pause`) und Beginn („im Anschluss“ oder „feste Uhrzeit“).
+- Je Block: Name, Typ, Dauer in Minuten, Reihenzeit (nur bei `normal`, optional), Endsignal an/aus (bei `normal` und `pause`) und Beginn („im Anschluss“ oder „feste Uhrzeit“).
 - Neue Spielblöcke übernehmen beim Anlegen die Standardwerte. Wird ein Block auf den Typ `normal` umgestellt, erhält er ebenfalls die Standardwerte. Danach kann jeder Block abweichend eingestellt werden.
 - Funktion „Standardwerte auf alle Spielblöcke anwenden“ (mit Bestätigung): Die App listet vorher die Spielblöcke mit abweichenden Werten auf, die dabei überschrieben würden.
 - Die geplanten Start- und Endzeiten aller Blöcke werden beim Bearbeiten sofort als Uhrzeiten angezeigt. Ändert sich eine Dauer, verschieben sich alle folgenden Blöcke ohne feste Uhrzeit.
@@ -972,7 +974,7 @@ Ergänzend gilt:
 - Verhalten bei 00:00
 
 ### Phase 2 – Zeitplan, Turnierablauf und Planeditor
-- Planeditor (Anlegen, Bearbeiten, Speichern, Import, Export, Namenskonflikte, Standardwerte, Endsignal je Pausenblock)
+- Planeditor (Anlegen, Bearbeiten, Speichern, Import, Export, Namenskonflikte, Standardwerte, Endsignal je Spiel- und Pausenblock)
 - Geplante Zeiten berechnen (Anschluss und feste Uhrzeiten), Turnierende
 - Einstiegsblock nach Uhrzeit beim Laden; Datumsprüfung
 - Uhrzeitblöcke (Pause, Penalty) mit Countdown bis zum nächsten Block
@@ -987,7 +989,7 @@ Ergänzend gilt:
 ### Phase 3 – Signale
 - Reihenwechsel-Buzzer an festen Restzeit-Marken ab Spieldauer
 - Markenzustände (offen / ertönt / still übersprungen), Nachhol-Regel und Verhalten bei Pause, Korrektur (auch in `stopped`), Sync und Rückgängig
-- Endsignal für Spielblöcke und – sofern eingeschaltet – Pausenblöcke
+- Endsignal für Spiel- und Pausenblöcke, sofern für den Block eingeschaltet
 - Optisches Doppel, eigene Signallautstärke, wählbare Signaltöne, Testton, Warnung bei Wechsel des Ausgabegeräts
 - Anzeige des nächsten Reihenwechsels
 
@@ -1051,8 +1053,8 @@ Die erste produktiv nutzbare Version gilt als fertig, wenn:
 
 **Planung**
 - [ ] ein Turnierplan im Tool erstellt, bearbeitet, gespeichert, exportiert und importiert werden kann,
-- [ ] Standard-Spieldauer und Standard-Reihenzeit je Turnier hinterlegt und von neuen bzw. auf `normal` umgestellten Spielblöcken übernommen werden,
-- [ ] das Endsignal je Pausenblock ein- und ausgeschaltet werden kann,
+- [ ] Standard-Spieldauer, Standard-Reihenzeit und Standard-Endsignal je Turnier hinterlegt und von neuen bzw. auf `normal` umgestellten Spielblöcken übernommen werden,
+- [ ] das Endsignal je Spiel- und Pausenblock ein- und ausgeschaltet werden kann,
 - [ ] geplante Uhrzeiten aus Turnierstart, Dauern und festen Uhrzeiten korrekt berechnet werden,
 - [ ] beliebig viele Blöcke unterstützt werden, mit den Typen `normal`, `pause` und `penalty`,
 - [ ] der Plan während des Turniers über die Turnierkopie korrigiert werden kann, ohne bisherige Durchläufe zu verlieren, inkl. der Dauer des aktiven Uhrzeitblocks.
@@ -1082,7 +1084,7 @@ Die erste produktiv nutzbare Version gilt als fertig, wenn:
 - [ ] Reihenwechsel-Buzzer an festen Restzeit-Marken ab Spieldauer ertönen und nach einer Korrektur synchron zur Stadionuhr bleiben,
 - [ ] jede Buzzer-Marke je Durchlauf höchstens einmal ertönt, still übersprungene Marken nach einer Korrektur nach oben wieder offen sind und die Nachhol-Regel eingehalten wird,
 - [ ] Reihenwechsel-Buzzer nur in Spielblöcken ertönen,
-- [ ] das Endsignal in Spielblöcken und in Pausenblöcken mit eingeschaltetem Endsignal bei 00:00 ertönt, nicht aber in Penaltyblöcken,
+- [ ] das Endsignal in Spiel- und Pausenblöcken mit eingeschaltetem Endsignal bei 00:00 ertönt, nicht aber in Penaltyblöcken,
 - [ ] jedes Signal optisch gedoppelt wird, Signale eine eigene Lautstärke, wählbare Töne und einen Testton haben,
 - [ ] bei Wechsel oder Wegfall des Audio-Ausgabegeräts gewarnt wird,
 - [ ] Signale bei Kabelverbindung nachweislich (Latenzmessung) spätestens 100 ms nach ihrem Zeitpunkt ertönen,

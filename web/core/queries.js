@@ -103,7 +103,6 @@ export function upcomingSignal(state) {
   const t = state.tournament;
   if (!t) return null;
   const run = tm.activeRun(t);
-  const block = tm.activeBlock(t);
   if (run?.game) {
     const { timer } = run.game;
     if (timer.status !== TimerStatus.RUNNING) return null;
@@ -111,9 +110,10 @@ export function upcomingSignal(state) {
     if (mark !== null) {
       return { ...tm.lineChangeSignal(run.id, mark), atMono: timer.anchorMono + (timer.remainingMs - mark) };
     }
+    if (!tm.activeEndSignalEnabled(t)) return null;
     return { ...tm.endSignal(run.id, run.game.endCount + 1), atMono: timer.anchorMono + timer.remainingMs };
   }
-  if (run?.clock?.endArmed && kindOf(block).endSignalEnabled(block) && state.ticks.last) {
+  if (run?.clock?.endArmed && tm.activeEndSignalEnabled(t) && state.ticks.last) {
     const { targetMs } = clockBlocks.nextBlockTarget(t);
     const offset = state.ticks.last.wall - state.ticks.last.mono;
     const atMono = Math.round((targetMs - offset) / CLOCK_SIGNAL_GRID_MS) * CLOCK_SIGNAL_GRID_MS;

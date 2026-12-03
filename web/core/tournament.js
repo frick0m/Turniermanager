@@ -140,6 +140,12 @@ export function activeRun(tournament) {
   return tournament.runs.find((run) => run.id === tournament.activeRunId) ?? null;
 }
 
+/** Ertönt im aktiven Block ein Endsignal (5.7)? Beim Spielblock je Block abschaltbar. */
+export function activeEndSignalEnabled(tournament) {
+  const block = activeBlock(tournament);
+  return block !== null && kindOf(block).endSignalEnabled(block);
+}
+
 /** Letzter Durchlauf eines Blocks (einschließlich des aktiven) oder null. */
 export function lastRunOf(tournament, blockId) {
   for (let i = tournament.runs.length - 1; i >= 0; i -= 1) {
@@ -319,6 +325,7 @@ function updateActiveTimer(tournament, update) {
  * werden übersprungene Marken wieder offen.
  */
 function correctActiveGame(tournament, at, changeTimer) {
+  const endSignalOn = activeEndSignalEnabled(tournament);
   return changeActiveGame(tournament, (game, run) => {
     const from = timer.remainingAt(game.timer, at.mono);
     const wasRunning = game.timer.status === timer.TimerStatus.RUNNING;
@@ -330,8 +337,12 @@ function correctActiveGame(tournament, at, changeTimer) {
     let { endCount } = game;
     if (reachedZero) {
       // Bei 00:00 nur das Endsignal, auch wenn eine Marke knapp darüber nachgeholt würde (5.4, 5.7).
-      endCount += 1;
-      signals = [endSignal(run.id, endCount)];
+      // Ist es abgeschaltet (Stadionsirene), ertönt gar nichts.
+      signals = [];
+      if (endSignalOn) {
+        endCount += 1;
+        signals.push(endSignal(run.id, endCount));
+      }
     }
     return { game: { ...game, timer: next, marks: crossing.marks, endCount }, signals };
   });
@@ -352,11 +363,12 @@ export const syncGame = (t, at) => correctActiveGame(t, at, (tm) => timer.sync(t
 
 /**
  * Zeitablauf von `fromMono` bis `toMono` (5.5, 5.7): erreichte offene Marken
- * ertönen, bei 00:00 folgt das Endsignal.
+ * ertönen, bei 00:00 folgt das Endsignal, sofern es für den Block an ist.
  * Mit `replay` (Rückgängig, 4.7) gilt stattdessen die Nachhol-Regel und es gibt kein Endsignal.
  * @returns {{ tournament, signals }}
  */
 export function advanceTime(tournament, fromMono, toMono, { replay = false } = {}) {
+  const endSignalOn = activeEndSignalEnabled(tournament);
   return changeActiveGame(tournament, (game, run) => {
     if (game.timer.status !== timer.TimerStatus.RUNNING) return { game };
     const start = fromMono === null ? game.timer.anchorMono : Math.max(fromMono, game.timer.anchorMono);
@@ -367,7 +379,7 @@ export function advanceTime(tournament, fromMono, toMono, { replay = false } = {
     if (next === game.timer && crossing.marks === game.marks) return { game };
     const signals = crossing.soundedMark === null ? [] : [lineChangeSignal(run.id, crossing.soundedMark)];
     let { endCount } = game;
-    if (reachedZero && !replay) {
+    if (reachedZero && !replay && endSignalOn) {
       endCount += 1;
       signals.push(endSignal(run.id, endCount));
     }
