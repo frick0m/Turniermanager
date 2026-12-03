@@ -20,6 +20,7 @@
 | Technisches Protokoll | Vorgezogen aus Phase 4, ergänzt um Diagnosen der Signalausgabe und Bedienaktionen (ohne Turnierinhalte) | 11.5 Nr. 16, 13 |
 | Endsignal im Spielblock | Je Spielblock abschaltbar (z. B. bei automatischer Stadionsirene), Standardwert `defaultGameEndSignal` in den Turnierangaben | 2, 5.7, 8, 8.2 |
 | Uhrzeitblock vor fester Uhrzeit | Ein Uhrzeitblock direkt vor einem Block mit fester Uhrzeit endet mit dieser; seine Dauer ergibt sich, statt eine Lücke oder Überschneidung zu erzeugen. Im Editor Anzeige statt Dauerfeld | 3.2, 4.3, 8, 8.2, 8.3 |
+| Größe der Hauptzeit | Klarstellung: 20 % Ziffernhöhe gelten im Querformat für „MM:SS“; im Hochformat so groß, wie die Breite zulässt; lange Anzeigen dürfen kleiner sein | 10 |
 
 ## Änderungen gegenüber 1.3
 
@@ -767,7 +768,7 @@ Die Oberfläche muss auf Laptop-Bildschirmen sowie auf Tablets im Quer- und Hoch
 
 **Messbare Mindestanforderungen:**
 - Unterstützte Bildschirmgrößen: Laptop bzw. PC ab **1280 × 720** Pixel Fensterfläche, Tablet ab ca. **10 Zoll** (Quer- und Hochformat). Smartphones werden nicht unterstützt.
-- Hauptzeit: Ziffernhöhe mindestens 20 % der Fensterhöhe.
+- Hauptzeit: Ziffernhöhe mindestens 20 % der Fensterhöhe **im Querformat** (Anzeige „MM:SS“). Im Hochformat ist die Hauptzeit so groß, wie die Fensterbreite es zulässt (bei 10-Zoll-Tablets ca. 15 %). Lange Anzeigen (Countdown ab 1 Stunde, Spieldauer ab 100 Minuten) dürfen kleiner sein, damit die Ansicht beim Wechsel auf „MM:SS“ nicht umspringt.
 - Start/Pause/Weiter-Taste: mindestens 25 % der Fensterbreite und mindestens 120 px hoch.
 - Alle übrigen Bedienelemente: mindestens 64 × 64 px Trefferfläche.
 
