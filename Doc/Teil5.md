@@ -1,6 +1,6 @@
 # Phase 5 Teil 5 – Windows-EXE, Latenzmessung, Abnahmetest
 
-Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Pakete 4 und 3) umgesetzt.** Jeder weitere Schritt wird einzeln freigegeben.
+Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Pakete 4 und 3) umgesetzt, Build (Paket 1) erstellt und geprüft; EXE-Test und Startzeit (Paket 2) durch den Nutzer stehen aus.** Jeder weitere Schritt wird einzeln freigegeben.
 
 ## Ist-Zustand
 
@@ -41,6 +41,18 @@ Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Paket
 - Dateieigenschaften der EXE prüfen: Produktname, Version, Symbol.
 - Build-Schritte in `Doc/Doku.md`: Voraussetzungen, Befehl, Ausgabe, was weitergegeben wird.
 
+**Ergebnis (03.12.2026, Version 0.1.0, electron-builder 26.18.0):**
+- Der Build läuft ohne Fehler. Beim ersten Mal lädt electron-builder NSIS und 7-Zip nach, es gibt keine Probleme mit winCodeSign.
+- **Ausgabe:**
+  - `dist/Turniermanager 0.1.0.exe`: 105,6 MB.
+  - `dist/win-unpacked/`: 357,8 MB in 73 Dateien. Davon entfallen 239 MB auf die Electron-EXE und 49 MB auf 55 Sprachdateien unter `locales/`.
+- **`app.asar`:** enthält nur `web/`, `electron/` und `package.json`, ohne `ASSETS/`, Tests, Skripte, Doku und `node_modules`. Daneben liegt nur das `elevate.exe` von electron-builder.
+- **Dateieigenschaften beider EXE:**
+  - Produktname „Turniermanager“, Version 0.1.0, Hersteller `frick0m`, Copyright 2026.
+  - Beschreibung der portablen EXE: Text aus `package.json`.
+  - Symbol: Stoppuhr (aus der EXE ausgelesen, nicht gestartet).
+- Die Build-Schritte stehen in `Doc/Doku.md` unter „Windows-Build“.
+
 ### 2. Startzeit
 
 - Der Nutzer misst mit der Stoppuhr vom Doppelklick bis zum Fenster:
@@ -49,6 +61,26 @@ Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Paket
 - Gemessen wird je zweimal (erster und wiederholter Start). Der Unterschied ist die Entpackzeit.
 - Braucht die EXE länger als 5 s (Entscheidung 2), gibt es zusätzlich ein ZIP.
 - Die portable EXE entpackt nach `%TEMP%` und startet von dort. Meldet Defender das fälschlich, ist das ZIP die Lösung.
+- **Möglicher Hebel, falls es knapp wird:** Mit `electronLanguages` nur Deutsch und Englisch mitliefern. Das spart ca. 47 MB beim Entpacken. Es ist nur eine Einstellung, wird aber erst nach Rückfrage umgesetzt.
+
+**Prüfliste für den EXE-Test (führt der Nutzer aus):**
+
+*Vorbereitung:*
+- Die App muss vor jedem Start ganz geschlossen sein. Es läuft nur eine Instanz, ein zweiter Start holt sonst nur das offene Fenster nach vorn.
+- Die EXE nutzt dieselben Daten wie `npm start` (`%APPDATA%\Turniermanager`). Vorhandene Pläne und Einstellungen sind also schon da.
+
+*Messen und prüfen:*
+1. **Startzeit EXE:** `dist\Turniermanager 0.1.0.exe` doppelklicken. Mit der Stoppuhr messen, bis die Oberfläche (Planauswahl) erscheint. Schließen, ein zweites Mal messen. Beim ersten Mal auch notieren, ob SmartScreen oder Defender sich melden.
+2. **Startzeit entpackt:** `dist\win-unpacked\Turniermanager.exe` ebenso zweimal messen.
+3. **Über:** Unter Einstellungen → Über steht „Version 0.1.0 · Plattform electron“. „Protokollordner öffnen“ öffnet den Explorer im Ordner `logs`.
+4. **Signale:** Testton für Reihenwechsel und Endsignal ist hörbar.
+5. **Musik:** Musikordner bzw. Playlist abspielen, ohne laufendes Turnier.
+6. **Turnier:** Beispielplan laden, Spiel starten, einen Buzzer abwarten oder per Korrektur auslösen, Sync drücken.
+7. **Wiederherstellung:** Bei laufendem Spiel die App schließen und neu starten. Das Spiel kommt pausiert zurück, mit Hinweis auf die Unterbrechung.
+
+*Auswertung:* Die gemessenen Zeiten und Auffälligkeiten an mich. Das Protokoll lese ich selbst. Die Startzeilen zeigen „gebaut, portable EXE“ bzw. „gebaut, entpackt“ und die Startzeiten ohne Entpacken.
+
+Ist ein anderer Laptop das Einsatzgerät, die Startzeit dort noch einmal messen (EXE per USB-Stick kopieren).
 
 ### 3. Diagnose für die EXE-Tests
 
@@ -151,7 +183,7 @@ Vom Nutzer am 03.12.2026 getroffen:
 ## Reihenfolge nach Freigabe
 
 1. Pakete 4 und 3: klein und im Smoke-Test prüfbar. **Erledigt** (467 Tests, 118 Smoke-Prüfungen).
-2. Paket 1: Build; der Nutzer testet die EXE und misst die Startzeit (Paket 2).
+2. Paket 1: Build; der Nutzer testet die EXE und misst die Startzeit (Paket 2). **Build erledigt**, der Test durch den Nutzer steht aus.
 3. Paket 5: Latenzmessung.
 4. Paket 6: Protokoll, dann der Abnahmetest in der Halle.
 5. Paket 7: Abschluss.
