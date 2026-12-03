@@ -29,6 +29,7 @@ export function createFakeBridge(plans, media = null, stores = null) {
   const system = envelope({
     getInfo: async () => ({ appVersion: '1.2.3', platform: 'electron' }),
     logError: async (entry) => { calls.push(['logError', entry]); },
+    openLogFolder: async () => { calls.push(['openLogFolder']); return { status: 'ok' }; },
     setKeepAwake: async (on) => { calls.push(['setKeepAwake', on]); },
   });
   system.onLifecycle = (callback) => {

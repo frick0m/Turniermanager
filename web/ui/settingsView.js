@@ -24,8 +24,11 @@ function fadeOption(ms) {
  * @param {(message: string) => void} deps.showHint
  * @param {ReturnType<import('./actions.js').createActions>} deps.actions
  * @param {() => void} deps.onClose
+ * @param {() => Promise<{ status: string }>} deps.openLogFolder Protokollordner im Dateimanager öffnen
  */
-export function createSettingsView({ signals, music, logo, actions, showHint, onClose }) {
+export function createSettingsView({
+  signals, music, logo, actions, showHint, onClose, openLogFolder,
+}) {
   // Feste Steuerleiste: Hauptzeit, Start/Pause/Weiter und Sync bleiben auch hier bedienbar.
   const controlBar = createControlBar(actions);
   const volumeInput = el('input', {
@@ -118,6 +121,15 @@ export function createSettingsView({ signals, music, logo, actions, showHint, on
 
   // --- Über (11.3): Version, Plattform, Lizenz
   const aboutVersion = el('span', { class: 'app-info', dataset: { testid: 'about-version' } });
+  // Technisches Protokoll (11.5 Nr. 16): Der Ordner liegt versteckt im App-Datenverzeichnis.
+  const openLog = button('Protokollordner öffnen', async () => {
+    try {
+      const result = await openLogFolder();
+      if (result.status === 'unavailable') showHint('Auf dieser Plattform gibt es keinen Protokollordner.');
+    } catch (error) {
+      showHint(`Protokollordner konnte nicht geöffnet werden: ${error.message}`);
+    }
+  }, { class: 'small-button', testid: 'open-log-folder' });
 
   const root = el('section', { class: 'settings-view', dataset: { testid: 'settings-view' } }, [
     el('div', { class: 'editor-head' }, [
@@ -148,6 +160,8 @@ export function createSettingsView({ signals, music, logo, actions, showHint, on
       el('h3', { class: 'panel-title', text: 'Über' }),
       el('p', { class: 'about-line' }, [el('strong', { text: 'Turniermanager' }), ' ', aboutVersion]),
       el('p', { class: 'field-help', text: 'Zeitliche Steuerung von Eishockey-Turnieren – offline, ohne Konto und ohne Cloud. Open Source unter der MIT-Lizenz, vereinsneutral.' }),
+      el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Protokoll' }), openLog]),
+      el('p', { class: 'field-help', text: 'Technisches Protokoll mit Signalen, Bedienschritten und Fehlern, ohne Turnierinhalte. Bei Problemen mit Signalen zuerst dort nachsehen.' }),
     ]),
   ]);
 

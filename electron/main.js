@@ -1,6 +1,6 @@
 // Electron-Hauptprozess (Spezifikation 11.2, 11.5 Nr. 2, Nr. 3).
 
-import { app, BrowserWindow, protocol } from 'electron';
+import { app, BrowserWindow, protocol, session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -12,6 +12,8 @@ import {
 } from './app-protocol.js';
 import { openTrackResponse } from './musicFolder.js';
 import { registerIpcHandlers } from './ipc.js';
+import { createPermissionPolicy, installPermissionPolicy } from './permissions.js';
+import { describeStartTimes } from './startDiagnostics.js';
 import { USER_FILES_DIRECTORY } from './userFiles.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -45,11 +47,22 @@ function start() {
   app.on('window-all-closed', () => app.quit());
 
   app.whenReady().then(() => {
-    const { music } = registerIpcHandlers();
+    const readyMs = uptimeMs();
+    const { music, logFile } = registerIpcHandlers();
+    // Vor dem ersten Fenster: Berechtigungen sind gesperrt, Ablehnungen werden protokolliert.
+    installPermissionPolicy(session.defaultSession, createPermissionPolicy({
+      log: (message) => logFile.info('security', message),
+    }));
     registerAppProtocol(music);
     mainWindow = createMainWindow();
     mainWindow.on('closed', () => { mainWindow = null; });
+    logFile.info('app', describeStartTimes({ readyMs, windowMs: uptimeMs() }));
   });
+}
+
+/** Zeit seit dem Start des Hauptprozesses (ms). */
+function uptimeMs() {
+  return process.uptime() * 1000;
 }
 
 /** Musik nur aus dem gewählten Ordner, mit Teilbereichen für die Wiedergabe (7.1, 11.2). */

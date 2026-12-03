@@ -1,0 +1,157 @@
+# Phase 5 Teil 5 – Windows-EXE, Latenzmessung, Abnahmetest
+
+Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Pakete 4 und 3) umgesetzt.** Jeder weitere Schritt wird einzeln freigegeben.
+
+## Ist-Zustand
+
+- **Build:** `npm run dist` ruft `electron-builder --win portable` auf. `build.files` umfasst nur `web/**`, `electron/**` und `package.json`, das Symbol ist `web/assets/icon.png` (512 × 512). Ein Build liegt derzeit nicht vor (`dist/` fehlt), die EXE ist noch nicht getestet.
+- **Version:** `0.1.0` in `package.json`, Anzeige unter „Über“, `CHANGELOG.md` vorhanden.
+- **Tests:** 452 Kerntests (Node) und 110 Smoke-Prüfungen. Der Smoke-Test startet die Entwicklungs-App (`electron .`), nicht die gebaute EXE.
+- **Signale:** Das nächste Signal wird über `getOutputTimestamp` auf die monotone Zeit umgerechnet und im Audiosystem vorausgeplant. Die vom System gemeldete Ausgabelatenz ist damit berücksichtigt; ein Nachweis der tatsächlichen Latenz fehlt.
+- **Technisches Protokoll** (`%APPDATA%\Turniermanager\logs\turniermanager.log`, 2 × 512 KB), ohne Plan- und Turnierinhalte:
+  - Start mit App- und Electron-Version, Status der Datenbank.
+  - Jede Signal-Entscheidung von Player und Signalausgabe, mit Audio-Zustand und `outputLatency` laut System.
+  - Jede Bedienaktion mit Status und Restzeit, alle Fehler.
+- **Berechtigungen:** Der Hauptprozess setzt keinen Handler für Berechtigungsanfragen (`setPermissionRequestHandler`, `setPermissionCheckHandler`). Electron genehmigt Anfragen der Seite dann standardmäßig, z. B. den Mikrofonzugriff. Die Inhalte kommen nur über `app://local/` mit CSP, das Risiko ist klein, widerspricht aber „secure by default“.
+- **Rahmen:** Eigene EXE-Dateien starte ich nicht selbst und steuere sie nicht fern (Fehlalarm von Windows Defender). Tests der EXE führt der Nutzer aus.
+
+## Anforderungen (Spezifikation v1.5)
+
+- **11.3:**
+  - Windows 10/11 (x64) als Portable EXE, ohne App-Store, manuelle Updates, kein Auto-Update.
+  - Startzeit der EXE messen (sie entpackt sich bei jedem Start). Ist sie zu lang, ein ZIP mit entpackter Anwendung als Alternative vorlegen.
+  - Der Build enthält nur Programmdateien, App-Symbol und Beispielplan, nie Musik oder `ASSETS/`.
+  - Die Build-Schritte werden dokumentiert.
+- **5.8:** Bei Kabelverbindung (1.1) ertönt ein Signal spätestens 100 ms nach seinem Zeitpunkt. Bei Bluetooth gibt es keine Zusage.
+- **13, Phase 5:**
+  - Windows-Build erstellen und testen, Startzeit messen.
+  - Latenzmessung der Signale bei Kabelverbindung.
+  - Abnahmetest mit echter Stadionuhr vor der ersten Freigabe: ein vollständiges Probespiel, Reihenwechsel-Buzzer nach Start und Sync synchron zur Tafel.
+- **15, Definition of Done:**
+  - Signale ertönen nachweislich (Latenzmessung) spätestens 100 ms nach ihrem Zeitpunkt.
+  - Ein lauffähiger Windows-Build ist bereitgestellt.
+  - Der Abnahmetest mit echter Stadionuhr ist bestanden.
+- **Offene-Punkte, Entscheidung 7:** Ducking beim Abnahmetest in der Halle prüfen.
+
+## Arbeitspakete (Vorschlag)
+
+### 1. Build und Paketprüfung
+
+- `npm run dist` ausführen und den Paketinhalt prüfen (`app.asar` auflisten): nur `web/`, `electron/` und `package.json`; kein `ASSETS/`, kein `test/`, keine `scripts/`.
+- Dateieigenschaften der EXE prüfen: Produktname, Version, Symbol.
+- Build-Schritte in `Doc/Doku.md`: Voraussetzungen, Befehl, Ausgabe, was weitergegeben wird.
+
+### 2. Startzeit
+
+- Der Nutzer misst mit der Stoppuhr vom Doppelklick bis zum Fenster:
+  - die portable EXE,
+  - den entpackten Ordner `dist/win-unpacked`, der beim Build ohnehin entsteht.
+- Gemessen wird je zweimal (erster und wiederholter Start). Der Unterschied ist die Entpackzeit.
+- Braucht die EXE länger als 5 s (Entscheidung 2), gibt es zusätzlich ein ZIP.
+- Die portable EXE entpackt nach `%TEMP%` und startet von dort. Meldet Defender das fälschlich, ist das ZIP die Lösung.
+
+### 3. Diagnose für die EXE-Tests
+
+Das Protokoll deckt Signale, Bedienung und Fehler schon im Normalbetrieb ab. Es fehlen einmalige Angaben, die beim Test der EXE helfen:
+
+- **Start:** App-, Electron- und Chromium-Version, gebaut oder Entwicklung (`app.isPackaged`), portabel ja/nein, Windows-Version.
+- **Startphasen in ms:** Prozessstart → `ready` → Fenster sichtbar → Oberfläche bereit. Das zeigt den Anteil der App an der Startzeit, ohne die Entpackzeit.
+- **Audio beim Start und bei jedem Gerätewechsel:** Abtastrate, `baseLatency`, `outputLatency`, Zustand des Audio-Kontexts.
+
+Weitere Punkte:
+
+- **Knopf „Protokollordner öffnen“** unter „Über“, weil `%APPDATA%` versteckt ist. Das ist eine neue Plattformmethode; dazu kommen Vertrag, alle Implementierungen und der Vertragstest.
+- **Kein Verbose-Schalter:** Er lohnte nur für sehr häufige Einträge (jedes Speichern, jede Sekunde), dafür gibt es derzeit keinen Bedarf (Entscheidung 6).
+
+### 4. Berechtigungen sperren
+
+- Im Hauptprozess lehnen `setPermissionRequestHandler` und `setPermissionCheckHandler` alles ab: Nicht Konfiguriertes ist verboten.
+- Ausnahme nur bei Variante B in Paket 5: der Audioeingang, solange die Latenzmessung läuft.
+- Prüfen, dass die Warnung zum Ausgabegerät (`devicechange`, `enumerateDevices`) weiter funktioniert.
+  - **Ergebnis der Probe:** Werden alle Prüfungen abgelehnt, liefert `enumerateDevices` nur einen leeren Eintrag je Geräteart. Ein Wechsel wäre dann nie erkennbar.
+  - Deshalb ist als einzige Prüfung `speaker-selection` erlaubt: Die Audio-Ausgänge sind mit Kennung sichtbar, Mikrofone und Kameras bleiben verborgen, `getUserMedia` wird abgelehnt.
+- Der Smoke-Test prüft, dass eine Berechtigungsanfrage abgelehnt wird.
+
+### 5. Latenzmessung
+
+**Variante A (pragmatisch, ohne neuen Code):** Als Messung gelten die Werte im Protokoll (`outputLatency`, Abgleich über `getOutputTimestamp`) und der Höreindruck beim Abnahmetest. Das ist kein unabhängiger Nachweis, denn die Werte sind Angaben des Treibers.
+
+**Variante B (entschieden): Messmodus in den Einstellungen.**
+
+- **Freigabe:**
+  - Im Auslieferungszustand aus.
+  - Nur ohne Turnier oder außerhalb von Spiel- und Penaltyblock startbar.
+  - Die Musik ist während der Messung aus.
+- **Aufbau:** ein Mikrofon (eingebaut oder extern) nahe am Lautsprecher der Anlage, oder ein Kabel vom Ausgang in einen Line- oder Mikrofoneingang.
+- **Ablauf:**
+  - Die App plant ca. 20 kurze Klicks im Abstand von ca. 1 s auf demselben Weg wie die Signale voraus.
+  - Sie nimmt den Eingang über denselben Audio-Kontext auf, ohne Echounterdrückung, Rauschunterdrückung und automatische Pegelanpassung.
+  - Sie erkennt den Einsatz jedes Klicks.
+- **Ergebnis:**
+  - Verzögerung je Klick, dazu Minimum, Median und Maximum.
+  - „Bestanden“ bei einem Maximum ≤ 100 ms; Eintrag ins Protokoll.
+- **Was gemessen wird:** die Zeit vom Abspielen im Audiosystem bis zum Wiedereintreffen am Eingang, also Ausgang + Eingang + Schallweg (ca. 3 ms je Meter).
+  - Das ist eine Obergrenze für die Verspätung eines Signals. Liegt sie unter 100 ms, ist die Anforderung nachgewiesen.
+  - Mit dem Mikrofon am Hallenlautsprecher zählt die ganze Kette mit (Mischpult, Verstärker).
+  - Liegt sie darüber, ist das Ergebnis nicht eindeutig, weil die Eingangslatenz unbekannt ist. Dann wird mit einem anderen Eingang wiederholt.
+- **Bausteine:**
+  - Aufnahme und Klickplanung in `web/audio/` mit Standard-Web-APIs (Android-tauglich).
+  - Einsatzerkennung und Auswertung als reine Funktionen in `web/core/` mit Tests.
+  - Ein Abschnitt in `settingsView.js`.
+- **Ressourcen:** nur während der Messung, ca. 25 s Aufnahme (48 kHz Mono, ca. 5 MB).
+
+### 6. Abnahmetest mit Stadionuhr
+
+`Doc/Abnahmetest.md` wird ein Protokoll zum Ausdrucken und Ausfüllen in der Halle.
+
+- **Vorbereitung:**
+  - Einsatz-Checkliste, Kabel zur Anlage, Lautstärken.
+  - Latenzmessung, Ergebnis eintragen.
+  - Plan für den Test.
+- **Testplan:**
+  - Probespiel mit hallenüblicher Spieldauer und Reihenzeit, z. B. 20:00 und 90 s (13 Marken, letzte bei 00:30).
+  - Danach ein Pausenblock mit Musik.
+  - Endsignal an oder aus, je nach Hallensirene.
+- **Ablauf:**
+  - Start gleichzeitig mit der Tafel.
+  - Jede Marke festhalten: Buzzer synchron zur Tafel (ja/nein, geschätzte Abweichung).
+  - Eine Unterbrechung mit Pause und Weiter.
+  - Mindestens ein Sync mitten im Spiel, danach weitere Marken.
+  - Endsignal bzw. Sirene bei 00:00.
+  - Im Pausenblock: Musik, Ducking beim Pausen-Endsignal (Entscheidung 7).
+- **Ergebnis:** bestanden/nicht bestanden, Auffälligkeiten; die Protokolldatei sichern.
+- **Auswertung:** Ich lese danach `turniermanager.log` (Signal-Entscheidungen mit Restzeit).
+
+### 7. Abschluss
+
+- **Version:** Testbuilds als `0.x`, nach bestandenem Abnahmetest `1.0.0` (Entscheidung 5); Eintrag in `CHANGELOG.md`.
+- **Dokumentation:**
+  - `Doc/Doku.md`, `CLAUDE.md`, `AGENTS.md`.
+  - Kurzanleitung: Hinweis auf die SmartScreen-Warnung beim ersten Start, ggf. das ZIP.
+- **Definition of Done (15)** abhaken.
+
+## Offene Punkte
+
+Keine. Alle Punkte sind entschieden (siehe unten).
+
+## Entscheidungen
+
+Vom Nutzer am 03.12.2026 getroffen:
+
+1. **Latenzmessung:** Variante B, ein Messmodus in den Einstellungen. Grund: 15 verlangt einen Nachweis, A gibt nur Treiberangaben wieder.
+2. **Startzeit:** Das ZIP kommt nur dazu, wenn die EXE länger als 5 s bis zum Fenster braucht.
+3. **Eingang am Einsatzgerät:** das eingebaute Mikrofon. Der Messmodus nimmt den Standard-Eingang von Windows; der Laptop steht bei der Messung nahe am Hallenlautsprecher. Eine Auswahl des Eingangs entfällt vorerst.
+4. **Berechtigungen:** werden in Teil 5 gesperrt (Paket 4). Der Audioeingang wird nur während der Latenzmessung freigegeben.
+5. **Versionsschema:** Testbuilds als `0.x` (z. B. `0.2.0`), erste Freigabe nach bestandenem Abnahmetest als `1.0.0`.
+6. **Diagnose (Paket 3):**
+   - Die Startangaben kommen fest ins normale Protokoll, ohne eigenen Verbose-Schalter.
+   - Unter „Über“ kommt der Knopf „Protokollordner öffnen“. Er öffnet nur den festen Ordner `logs` im App-Datenverzeichnis, ohne Parameter von der Oberfläche.
+7. **Code-Signierung:** keine. Die Kurzanleitung erklärt die SmartScreen-Warnung „Unbekannter Herausgeber“ („Weitere Informationen“ → „Trotzdem ausführen“).
+
+## Reihenfolge nach Freigabe
+
+1. Pakete 4 und 3: klein und im Smoke-Test prüfbar. **Erledigt** (467 Tests, 118 Smoke-Prüfungen).
+2. Paket 1: Build; der Nutzer testet die EXE und misst die Startzeit (Paket 2).
+3. Paket 5: Latenzmessung.
+4. Paket 6: Protokoll, dann der Abnahmetest in der Halle.
+5. Paket 7: Abschluss.

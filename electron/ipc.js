@@ -6,7 +6,10 @@
 // Alle Themen der Plattformschnittstelle: `system`, `plans` (Plandateien),
 // `runtime` und `settings` (SQLite) sowie `media` (Musikordner, eigene Dateien).
 
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor, powerSaveBlocker } from 'electron';
+import {
+  app, BrowserWindow, dialog, ipcMain, powerMonitor, powerSaveBlocker, shell,
+} from 'electron';
+import os from 'node:os';
 import path from 'node:path';
 
 import { PlatformErrorCode } from '../web/platform/contract.js';
@@ -15,6 +18,7 @@ import { USER_FILES_DIRECTORY, createUserFileStore } from './userFiles.js';
 import { LOG_DIRECTORY, createLogFile } from './logFile.js';
 import { DATABASE_FILE, DatabaseStatus, openDatabase } from './database.js';
 import { MUSIC_FOLDER_FILE, createMusicFolderStore } from './musicFolder.js';
+import { describeStart, isPortable } from './startDiagnostics.js';
 
 let keepAwakeBlockerId = null;
 
@@ -56,7 +60,13 @@ export function registerIpcHandlers() {
 
   // Technisches Protokoll: rotierende Logdatei im App-Datenverzeichnis (11.5 Nr. 16).
   const logFile = createLogFile(path.join(app.getPath('userData'), LOG_DIRECTORY));
-  logFile.append(`[info] [app] Start, Version ${app.getVersion()}, Electron ${process.versions.electron}`);
+  logFile.info('app', describeStart({
+    appVersion: app.getVersion(),
+    versions: process.versions,
+    packaged: app.isPackaged,
+    portable: isPortable(process.env),
+    system: { platform: process.platform, release: os.release(), arch: process.arch },
+  }));
   handle('system:logError', (entry) => {
     const level = entry?.level === 'info' ? 'info' : 'error';
     const source = typeof entry?.source === 'string' ? entry.source : 'unbekannt';
@@ -65,6 +75,9 @@ export function registerIpcHandlers() {
     if (level === 'error') console.error(`[${source}] ${message}`);
     return logFile.append(`[${level}] [${source}] ${message}${stack}`);
   });
+
+  // Öffnet nur den festen Protokollordner; die Oberfläche übergibt keinen Pfad.
+  handle('system:openLogFolder', () => logFile.openFolder((folder) => shell.openPath(folder)));
 
   handle('system:setKeepAwake', (on) => setKeepAwake(Boolean(on)));
 
@@ -121,5 +134,5 @@ export function registerIpcHandlers() {
   powerMonitor.on('suspend', () => sendLifecycle('suspend'));
   powerMonitor.on('resume', () => sendLifecycle('resume'));
 
-  return { music };
+  return { music, logFile };
 }

@@ -435,6 +435,8 @@ async function runUiFlow(contents) {
   await u.click('test-end');
   await u.js(`(() => { const f = document.querySelector('[data-testid="signal-volume"]'); f.value = '55'; f.dispatchEvent(new Event('change')); })()`);
   check(/^Version \d+\.\d+\.\d+ · Plattform electron$/.test(await u.text('about-version')), 'Version unter „Über“ angezeigt (11.3)', await u.text('about-version'));
+  // Nur vorhanden, nicht klicken: Der Knopf öffnet ein Explorer-Fenster.
+  check(await u.visible('open-log-folder'), 'Knopf „Protokollordner öffnen“ unter „Über“');
   const smallInSettings = await smallControls(u);
   check(smallInSettings.length === 0, 'Einstellungen: alle Bedienelemente mindestens 64 × 64 px (10)', smallInSettings.join(', '));
   check(!(await u.visible('app-logo')) && await u.text('settings-logo-name') === 'kein eigenes Logo', 'Ohne eigenes Logo nur der Titel in der Kopfzeile (10.2)');
@@ -535,6 +537,44 @@ async function runUiFlow(contents) {
     'Abgeschaltetes Endsignal des Spielblocks gespeichert', JSON.stringify(newPlan.value?.blocks?.[0] ?? newPlan).slice(0, 120));
 }
 
+// ------------------------------------------------- Teil 5: Berechtigungen und Startdiagnose
+
+/** Berechtigungen gesperrt (Doc/Teil5.md Paket 4): kein Mikrofon, aber die Liste der Audio-Ausgänge. */
+async function checkPermissions(contents) {
+  const result = await contents.executeJavaScript(`(async () => {
+    let microphone;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      microphone = 'erlaubt';
+    } catch (error) {
+      microphone = error.name;
+    }
+    const outputs = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audiooutput');
+    return { microphone, outputIds: outputs.map((device) => device.deviceId) };
+  })()`);
+  check(result.microphone === 'NotAllowedError', 'Mikrofon ohne Freigabe gesperrt (secure by default)', result.microphone);
+  check(result.outputIds.every((id) => id !== ''), 'Audio-Ausgänge mit Kennung sichtbar (Warnung zum Ausgabegerät, 5.8)', result.outputIds.join(', '));
+}
+
+/** Startdiagnose und abgelehnte Berechtigung im technischen Protokoll (Doc/Teil5.md Paket 3). */
+async function checkStartDiagnostics() {
+  const logPath = path.join(userData, 'logs', 'turniermanager.log');
+  const readLog = () => {
+    try {
+      return readFileSync(logPath, 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  const log = await poll(async () => readLog(), (text) => text.includes('[security] Berechtigung abgelehnt'), { attempts: 30 });
+  check(/\[app\] Start, Version \d+\.\d+\.\d+, Electron [\d.]+, Chromium [\d.]+, Node [\d.]+, Entwicklung, System \S+ \S+ \S+/.test(log), 'Protokoll: Start mit Versionen, Art des Builds und System');
+  check(/\[app\] Startzeiten ab Prozessstart: App bereit nach \d+ ms, Fenster angelegt nach \d+ ms/.test(log), 'Protokoll: Startzeiten des Hauptprozesses');
+  check(/\[app\] Oberfläche bereit nach \d+ ms ab Seitenaufruf/.test(log), 'Protokoll: Oberfläche bereit');
+  check(/\[audio\] Audio \w+, \d+ Hz, Basislatenz \S+ ms, Ausgabelatenz/.test(log), 'Protokoll: Kenndaten des Audio-Kontexts', log.match(/\[audio\].*/)?.[0] ?? 'fehlt');
+  check(log.includes('[security] Berechtigung abgelehnt: media (audio)'), 'Protokoll: abgelehnte Berechtigung');
+}
+
 async function runChecks(window) {
   const contents = window.webContents;
 
@@ -573,6 +613,9 @@ async function runChecks(window) {
   } catch (error) {
     check(false, 'Wachhalten über die Brücke schaltbar', error.message);
   }
+
+  await checkPermissions(contents);
+  await checkStartDiagnostics();
 
   const status = await contents.executeJavaScript(
     "fetch('app://local/../package.json').then((r) => r.status, () => 'blockiert')",

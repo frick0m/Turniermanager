@@ -92,9 +92,12 @@ export function createSignalPlayer({
       // bewusst ignoriert
     }
   };
+  /** Latenz in ms; null, wenn der Browser sie nicht meldet. */
+  const latencyMs = (seconds) => (Number.isFinite(seconds) ? Math.round(seconds * 1000) : null);
   const audioState = () => {
     const audio = context();
-    const latency = Number.isFinite(audio.outputLatency) ? ` latenz=${Math.round(audio.outputLatency * 1000)}ms` : '';
+    const outputMs = latencyMs(audio.outputLatency);
+    const latency = outputMs === null ? '' : ` latenz=${outputMs}ms`;
     return `audio=${audio.state} t=${audio.currentTime.toFixed(3)}${latency}`;
   };
 
@@ -205,6 +208,17 @@ export function createSignalPlayer({
 
     isRunning() {
       return context().state === 'running';
+    },
+
+    /** Kenndaten des Audio-Kontexts fürs technische Protokoll (Doc/Teil5.md Paket 3). */
+    describeAudio() {
+      const audio = context();
+      const describeLatency = (seconds) => {
+        const value = latencyMs(seconds);
+        return value === null ? 'unbekannt' : `${value} ms`;
+      };
+      return `Audio ${audio.state}, ${audio.sampleRate} Hz, Basislatenz ${describeLatency(audio.baseLatency)}, `
+        + `Ausgabelatenz ${describeLatency(audio.outputLatency)}`;
     },
 
     /**

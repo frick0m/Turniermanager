@@ -86,6 +86,7 @@ export function createElectronPlatform(bridge, {
     system: {
       getInfo: () => unwrap(bridge.system.getInfo()),
       logError: (entry) => unwrap(bridge.system.logError(entry)),
+      openLogFolder: () => unwrap(bridge.system.openLogFolder()),
       setKeepAwake: (on) => unwrap(bridge.system.setKeepAwake(Boolean(on))),
       onLifecycle(callback) {
         return bridge.system.onLifecycle((event) => {

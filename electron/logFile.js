@@ -5,6 +5,8 @@
 import { appendFile, mkdir, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import { PlatformError, PlatformErrorCode } from '../web/platform/contract.js';
+
 export const LOG_DIRECTORY = 'logs';
 export const LOG_FILE_NAME = 'turniermanager.log';
 
@@ -29,12 +31,29 @@ export function createLogFile(directory, { maxBytes = 512 * 1024, now = () => ne
     await appendFile(file, `${now().toISOString()} ${line.replace(/\r?\n/g, ' ⏎ ')}\n`, 'utf8');
   }
 
+  /** Hängt eine Zeile an; Schreibvorgänge laufen nacheinander, Fehler werden verschluckt. */
+  function append(line) {
+    queue = queue.then(() => write(line)).catch(() => {});
+    return queue;
+  }
+
   return {
     path: file,
-    /** Hängt eine Zeile an; Schreibvorgänge laufen nacheinander, Fehler werden verschluckt. */
-    append(line) {
-      queue = queue.then(() => write(line)).catch(() => {});
-      return queue;
+    append,
+    /** Diagnose-Eintrag (Stufe info). */
+    info(source, message) {
+      return append(`[info] [${source}] ${message}`);
+    },
+    /**
+     * Öffnet den Protokollordner im Dateimanager (Doc/Teil5.md Paket 3). Nur dieser
+     * feste Ordner, ohne Angaben von der Oberfläche.
+     * @param {(folder: string) => Promise<string>} openPath wie `shell.openPath`: '' bei Erfolg, sonst Fehlermeldung
+     */
+    async openFolder(openPath) {
+      await mkdir(directory, { recursive: true });
+      const problem = await openPath(directory);
+      if (problem) throw new PlatformError(PlatformErrorCode.FOLDER_UNAVAILABLE, problem);
+      return { status: 'ok' };
     },
   };
 }

@@ -46,11 +46,13 @@ const platform = assertImplementsContract(selectPlatform());
 let showBanner = (message) => console.error(message);
 let flashSignal = () => {};
 
-// --- Signale (5.8, 11.5 Nr. 7)
-// Diagnose der Signalausgabe ins technische Protokoll (11.5 Nr. 16), ohne Turnierinhalte.
-const signalDiagnostic = (message) => {
-  platform.system.logError({ source: 'signal', level: 'info', message }).catch(() => {});
+// Diagnose ins technische Protokoll (11.5 Nr. 16), ohne Turnierinhalte.
+const diagnostic = (source) => (message) => {
+  platform.system.logError({ source, level: 'info', message }).catch(() => {});
 };
+
+// --- Signale (5.8, 11.5 Nr. 7)
+const signalDiagnostic = diagnostic('signal');
 
 // Der Musikplayer entsteht vor dem Controller; seine Rückmeldungen gehen danach an `music`.
 let music = null;
@@ -163,11 +165,19 @@ window.addEventListener('pointerdown', resumeAudio, true);
 window.addEventListener('keydown', resumeAudio, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeAudio(); });
 
+// Kenndaten des Audio-Kontexts beim Start und nach jedem Gerätewechsel (Doc/Teil5.md Paket 3).
+const audioDiagnostic = diagnostic('audio');
+// Erst nach dem Umschalten des Audiosystems lesen, sonst ist die Ausgabelatenz noch die alte.
+const AUDIO_SETTLE_MS = 1000;
+
 // Wechsel oder Wegfall des Audio-Ausgabegeräts (5.8, 12).
-platform.system.onAudioOutputChange(() => showBanner(
-  'Audio-Ausgabegerät wurde gewechselt oder entfernt – Verbindung zur Lautsprecheranlage prüfen. Signale werden weiterhin auch optisch angezeigt.',
-  'audio-output',
-));
+platform.system.onAudioOutputChange(() => {
+  showBanner(
+    'Audio-Ausgabegerät wurde gewechselt oder entfernt – Verbindung zur Lautsprecheranlage prüfen. Signale werden weiterhin auch optisch angezeigt.',
+    'audio-output',
+  );
+  setTimeout(() => audioDiagnostic(`Ausgabegerät gewechselt oder entfernt; ${player.describeAudio()}`), AUDIO_SETTLE_MS);
+});
 
 // Signaltöne vor dem ersten Takt bereitstellen, damit kein Signal ohne Klang geplant wird.
 try {
@@ -269,6 +279,10 @@ platform.system.onLifecycle((event) => {
 });
 
 await ui.start();
+
+// Startdiagnose: Anteil der Oberfläche an der Startzeit und Audio-Kenndaten.
+diagnostic('app')(`Oberfläche bereit nach ${Math.round(performance.now())} ms ab Seitenaufruf`);
+audioDiagnostic(player.describeAudio());
 
 // Stand von einem anderen Kalendertag: „Neu beginnen“ oder „Fortsetzen“ (4.2, 9.1).
 if (restored && snapshotFromOtherDay(restored, systemClock.now().wall)) {

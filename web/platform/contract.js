@@ -51,7 +51,10 @@
 //   getInfo()              → { appVersion, platform }  (platform: 'memory' | 'electron' | 'capacitor')
 //   logError(entry)        → technisches Protokoll; entry: { source, message, stack?, level? }
 //                            level: 'error' (Standard) oder 'info' (Diagnose, z. B. Signalausgabe)
-//   setKeepAwake(on)       → System und Bildschirm wach halten ein/aus
+//   openLogFolder()        → { status: 'ok' } (Ordner des Protokolls im Dateimanager geöffnet)
+//                            | { status: 'unavailable' } (Plattform ohne Protokollordner);
+//                            FOLDER_UNAVAILABLE, wenn er sich nicht öffnen lässt
+//   setKeepAwake(on)      → System und Bildschirm wach halten ein/aus
 //   onLifecycle(cb)        → Abmeldefunktion; cb(event) mit event aus LifecycleEvent
 //   onAudioOutputChange(cb)→ Abmeldefunktion; cb() bei Wechsel/Wegfall des Ausgabegeräts
 
@@ -63,7 +66,7 @@ export const PLATFORM_CONTRACT = Object.freeze({
     'chooseMusicFolder', 'getMusicFolder', 'listTracks', 'getTrackUrl',
     'importUserFile', 'getUserFileUrl', 'exportPlaylist', 'importPlaylist',
   ]),
-  system: Object.freeze(['getInfo', 'logError', 'setKeepAwake', 'onLifecycle', 'onAudioOutputChange']),
+  system: Object.freeze(['getInfo', 'logError', 'openLogFolder', 'setKeepAwake', 'onLifecycle', 'onAudioOutputChange']),
 });
 
 export const LifecycleEvent = Object.freeze({

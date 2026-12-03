@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('tmBridge', {
   system: {
     getInfo: invoke('system:getInfo'),
     logError: invoke('system:logError'),
+    openLogFolder: invoke('system:openLogFolder'),
     setKeepAwake: (on) => ipcRenderer.invoke('system:setKeepAwake', Boolean(on)),
     onLifecycle(callback) {
       const listener = (_event, lifecycleEvent) => callback(lifecycleEvent);

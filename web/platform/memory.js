@@ -166,6 +166,10 @@ export function createMemoryPlatform({ appVersion = '0.0.0-dev', platformName = 
       async logError(entry) {
         errorLog.push({ ...entry, loggedAt: Date.now() });
       },
+      async openLogFolder() {
+        // Das Protokoll liegt nur im Speicher, einen Ordner gibt es nicht.
+        return { status: 'unavailable' };
+      },
       async setKeepAwake(on) {
         keepAwake = Boolean(on);
       },

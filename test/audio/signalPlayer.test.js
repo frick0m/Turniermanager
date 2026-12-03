@@ -155,6 +155,14 @@ describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
     assert.equal(player.play('lineChange', 'a'), false);
   });
 
+  it('beschreibt den Audio-Kontext fürs technische Protokoll', () => {
+    const { player, ctx } = createFake();
+    Object.assign(ctx, { sampleRate: 48_000, baseLatency: 0.0107, outputLatency: 0.042 });
+    assert.equal(player.describeAudio(), 'Audio running, 48000 Hz, Basislatenz 11 ms, Ausgabelatenz 42 ms');
+    ctx.outputLatency = undefined;
+    assert.match(player.describeAudio(), /Ausgabelatenz unbekannt$/);
+  });
+
   it('meldet einen nicht aktiven Audio-Kontext', async () => {
     const { player, problems } = createFake({ state: 'suspended' });
     assert.equal(player.play('end', 'x'), false);

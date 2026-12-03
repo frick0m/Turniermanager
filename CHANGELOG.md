@@ -49,6 +49,10 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Endsignal auch je Spielblock abschaltbar (z. B. wenn die Stadionuhr bei 00:00 selbst eine Sirene auslöst), mit Standardwert in den Turnierangaben (`defaultGameEndSignal`), der für neue Spielblöcke und „Standardwerte auf alle Spielblöcke anwenden“ gilt. Abgeschaltet ertönt bei 00:00 nichts (auch nicht bei Sync), der Timer endet trotzdem; die Buzzer-Marken bleiben.
   - Pausen- und Penaltyblöcke direkt vor einem Block mit fester Uhrzeit reichen bis zu dieser; ihre Dauer ergibt sich (Editor zeigt „bis 12:30 (22 min)“ statt des Dauerfelds). Blockliste, Editorzeiten und Einstiegsblock stimmen damit mit dem Countdown überein; beim Zurückstellen auf „im Anschluss“ bleibt das Ende erhalten.
   - Planeditor: IDs gelöschter Blöcke werden nicht mehr neu vergeben.
+- Phase 5 Teil 5, Schritt 1:
+  - Berechtigungen der Oberfläche gesperrt: Anfragen wie Mikrofon oder Kamera werden abgelehnt und protokolliert. Nur die Liste der Audio-Ausgänge bleibt sichtbar, damit die Warnung bei Wechsel oder Wegfall des Ausgabegeräts weiter funktioniert.
+  - Startdiagnose im technischen Protokoll: Versionen, Art des Builds, Betriebssystem, Startzeiten und Kenndaten des Audio-Kontexts, auch nach jedem Wechsel des Ausgabegeräts.
+  - Knopf „Protokollordner öffnen“ unter „Über“.
 
 ### Geändert (Abgleich mit der Spezifikation)
 - „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.

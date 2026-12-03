@@ -216,6 +216,12 @@ export function defineContractTests(name, createSubject) {
         await platform.system.setKeepAwake(false);
       });
 
+      it('öffnet den Protokollordner oder meldet, dass es keinen gibt', async () => {
+        const { platform } = createSubject();
+        const result = await platform.system.openLogFolder();
+        assert.ok(['ok', 'unavailable'].includes(result.status), result.status);
+      });
+
       it('meldet Standby-Ereignisse bis zur Abmeldung', () => {
         const { platform, controls } = createSubject();
         const received = [];
