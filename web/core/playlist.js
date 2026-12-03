@@ -10,6 +10,9 @@
 //   gezogenen nächsten Titel, damit er angezeigt werden kann.
 // - Fortsetzen: Ein neuer Start beginnt mit dem Titel nach dem zuletzt gespielten.
 // - Zufall ohne Wiederholung: Jeder Titel läuft einmal, bevor sich einer wiederholt.
+// - Import: eigene Exportdatei (JSON) oder M3U eines anderen Programms (m3u.js).
+
+import { createTrackMatcher, m3uEntries } from './m3u.js';
 
 export const MUSIC_SETTINGS_KEY = 'music';
 export const PLAYLIST_FORMAT = 'turniermanager-playlist';
@@ -278,12 +281,20 @@ export function exportPlaylist(settings) {
 }
 
 /**
- * Liest eine Exportdatei und ordnet die Titel dem Musikordner dieses Geräts zu.
- * @param {string} content
- * @param {(name: string) => boolean} isAvailable Titel im Musikordner vorhanden?
+ * Liest eine Playlist-Datei – Export des Turniermanagers (JSON) oder M3U eines
+ * anderen Programms – und ordnet die Titel dem Musikordner dieses Geräts zu.
+ * @param {string} content Inhalt der Datei als Text
+ * @param {Iterable<string>} availableNames Titel im Musikordner
  * @returns {{ ok: true, names: string[], missing: string[] } | { ok: false, error: string }}
  */
-export function parsePlaylistImport(content, isAvailable) {
+export function parsePlaylistImport(content, availableNames) {
+  const text = content.trimStart();
+  return text.startsWith('{') || text.startsWith('[')
+    ? parseExportFile(text, new Set(availableNames))
+    : parseM3uFile(text, availableNames);
+}
+
+function parseExportFile(content, available) {
   let data;
   try {
     data = JSON.parse(content);
@@ -296,13 +307,36 @@ export function parsePlaylistImport(content, isAvailable) {
   if (!Number.isInteger(data.formatVersion) || data.formatVersion > PLAYLIST_FORMAT_VERSION) {
     return { ok: false, error: 'Die Playlist stammt von einer neueren Programmversion.' };
   }
+  return collectImport(data.tracks, (name) => (available.has(name) ? name : null));
+}
+
+function parseM3uFile(content, availableNames) {
+  const entries = m3uEntries(content);
+  if (entries.length === 0) return { ok: false, error: 'Die Datei enthält keine Titel.' };
+  return collectImport(entries, createTrackMatcher(availableNames));
+}
+
+/**
+ * Gefundene Titel in der Reihenfolge der Datei, ohne Doppelte; nicht gefundene
+ * Einträge so, wie sie in der Datei stehen (7.2: werden aufgelistet).
+ * @param {unknown[]} entries
+ * @param {(entry: string) => string | null} resolve Eintrag → Titel im Musikordner
+ */
+function collectImport(entries, resolve) {
   const names = [];
   const missing = [];
-  const seen = new Set();
-  for (const name of data.tracks.slice(0, MAX_PLAYLIST_TRACKS)) {
-    if (!isTrackName(name) || seen.has(name)) continue;
-    seen.add(name);
-    (isAvailable(name) ? names : missing).push(name);
+  const seenNames = new Set();
+  const seenMissing = new Set();
+  for (const entry of entries.slice(0, MAX_PLAYLIST_TRACKS)) {
+    if (!isTrackName(entry)) continue;
+    const name = resolve(entry);
+    if (name === null) {
+      if (!seenMissing.has(entry)) missing.push(entry);
+      seenMissing.add(entry);
+    } else if (!seenNames.has(name)) {
+      names.push(name);
+      seenNames.add(name);
+    }
   }
   return { ok: true, names, missing };
 }

@@ -44,6 +44,8 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Zustände eindeutig: farbige Zustandsleiste an Hauptansicht und Steuerleiste, Status als farbiges Schild, abweichende Restzeit vor dem Anpfiff in Akzentfarbe.
   - Einsatz-Checkliste (nicht modal) beim Laden eines Plans, jederzeit aufklappbar, Punkte je Plattform; automatisches Anbieten je Gerät abschaltbar.
   - Druckbare Kurzanleitung für Zeitnehmer (`Doc/Kurzanleitung.md`).
+  - 16:9 ohne Scrollen: Die Turnieransicht füllt genau das Fenster, im Querformat steht die große Taste neben der Hauptzeit; der Ablauf scrollt für sich und hält den aktiven Block im Blick; die Musiksteuerung ist im Spielblock eingeklappt. Bei 1366 × 768 und größer passt alles ohne Scrollen, bei 1280 × 720 scrollt nur vor dem Anpfiff die Hauptspalte ein Stück.
+  - Playlist-Import auch aus M3U-Dateien anderer Programme (`.m3u`, `.m3u8`): Zuordnung über das Pfadende bzw. einen eindeutigen Dateinamen, auch für Playlists von einem anderen Gerät; ältere Dateien in Windows-1252 werden erkannt.
 
 ### Geändert (Abgleich mit der Spezifikation)
 - „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.

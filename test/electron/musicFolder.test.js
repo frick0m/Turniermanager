@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
-  MAX_PLAYLIST_FILE_BYTES, createMusicFolderStore, openTrackResponse, parseRangeHeader, trackSegments,
+  MAX_PLAYLIST_FILE_BYTES, PLAYLIST_IMPORT_FILTER, createMusicFolderStore, openTrackResponse, parseRangeHeader, trackSegments,
 } from '../../electron/musicFolder.js';
 import { isMusicRequest, musicTrackIdFromUrl } from '../../electron/app-protocol.js';
 
@@ -96,6 +96,18 @@ describe('Musikordner (7.1)', () => {
     writeFileSync(big, 'x'.repeat(MAX_PLAYLIST_FILE_BYTES + 1));
     openQueue.push({ canceled: false, filePaths: [big] });
     await assert.rejects(store.importPlaylist(), (error) => error.code === 'INVALID_ARGUMENT');
+  });
+
+  it('Playlist-Import bietet auch M3U an und liest UTF-8 (mit BOM) und Windows-1252', async () => {
+    assert.deepEqual(PLAYLIST_IMPORT_FILTER[0].extensions, ['json', 'm3u', 'm3u8']);
+    const { root, store, openQueue } = setup({});
+    const utf8 = path.join(root, 'liste.m3u8');
+    writeFileSync(utf8, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('#EXTM3U\r\nÄrger.mp3\r\n', 'utf8')]));
+    const legacy = path.join(root, 'alt.m3u');
+    writeFileSync(legacy, Buffer.from([...Buffer.from('Gr'), 0xfc, ...Buffer.from('n.mp3\r\n')])); // „Grün.mp3“ in Windows-1252
+    openQueue.push({ canceled: false, filePaths: [utf8] }, { canceled: false, filePaths: [legacy] });
+    assert.deepEqual(await store.importPlaylist(), { status: 'ok', content: '#EXTM3U\r\nÄrger.mp3\r\n' });
+    assert.deepEqual(await store.importPlaylist(), { status: 'ok', content: 'Grün.mp3\r\n' });
   });
 
   it('prüft Titel-IDs streng', () => {

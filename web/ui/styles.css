@@ -643,3 +643,83 @@ button:active:not(:disabled) { filter: brightness(1.3); transform: scale(0.98); 
 .checklist-items .check { align-items: center; padding: 0.25rem 0; border-bottom: 1px solid var(--border); line-height: 1.3; }
 .checklist-items .check input { flex: 0 0 auto; }
 .checklist-footer .check { color: var(--muted); font-size: 0.9rem; }
+
+/* ------------------------ Phase 5: 16:9 ohne Scrollen (Turnieransicht) */
+
+/* Hauptzeit und große Taste: im Querformat nebeneinander, im Hochformat untereinander.
+   Die Zeilenhöhe 0,85 spart den Leerraum über den Ziffern, ohne sie anzuschneiden. */
+.hero { display: grid; gap: 0.75rem; }
+.time-column { display: grid; gap: 0.35rem; align-content: start; min-width: 0; }
+.main-time { line-height: 0.85; }
+.app-header { padding-block: 0.3rem; }
+.tournament-view { grid-template-columns: minmax(0, 1fr) clamp(16rem, 25vw, 24rem); }
+
+/* Zeitkorrektur in einer Zeile; reicht die Breite nicht, rückt die absolute Eingabe nach unten. */
+.correction-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.corrections { flex: 1 1 24rem; }
+.correction-panel .absolute-correction { flex: 0 1 auto; gap: 0.5rem 0.75rem; }
+.correction-panel .field-label { min-width: 0; }
+
+/* Hilfetext der absoluten Korrektur nur, wenn er in dieselbe Zeile passt (sonst Tooltip). */
+@container (max-width: 1300px) {
+  .correction-panel .field-help { display: none; }
+}
+
+/* Ablauf zweizeilig: Name, darunter Dauer/Typ und Status – mehr Blöcke auf einen Blick. */
+.block-entry {
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  grid-template-areas: "time title title" "time details status";
+}
+.block-status { text-align: right; }
+
+/* „Playlist …“ steht rechts in der Kopfzeile der Musiksteuerung. */
+.music-head { justify-content: flex-start; }
+.music-head .music-edit { margin-left: auto; }
+/* Eingeklappte Checkliste ist nur noch ihr Knopf. */
+.checklist-panel:not(.open) { padding: 0; border: 0; background: none; }
+
+/* Musik im Spielblock: nur in der rechten Spalte eingeklappt (musicPanel.js). */
+.music-collapse { display: none; width: 100%; text-align: left; font-weight: 600; }
+.side-column .music-panel.not-allowed .music-collapse { display: block; }
+.side-column .music-panel.collapsed { padding: 0.5rem; }
+.side-column .music-panel.collapsed > :not(.music-collapse) { display: none; }
+
+@media (orientation: landscape) {
+  .hero { grid-template-columns: auto minmax(25vw, 1fr); gap: 0.5rem; align-items: stretch; }
+  .hero .primary-row { flex-direction: column; gap: 0.5rem; }
+  .hero .primary-button { min-height: 120px; }
+  .hero .sync-button { flex: none; }
+  /* Breite für die Zeit = Hauptspalte − große Taste (25vw) − Abstand (0,5rem); Faktor 1,9 wie oben.
+     Die Ränder sind schmal, damit die Ziffern auch bei 1280 × 800 noch 20 % der Höhe erreichen. */
+  .main-time { font-size: min(30vh, calc((190cqi - 47.5vw - 0.95rem) / var(--chars))); }
+  .main-view { border-left-width: 6px; padding-left: 0.6rem; }
+
+  /* Rahmen genau auf Fensterhöhe, die Seite scrollt nie (app.js: fixed-frame).
+     Der Ablauf scrollt für sich; die Hauptspalte nur, wenn sie trotzdem nicht passt. */
+  .fixed-frame { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .fixed-frame > .app-header { flex: none; }
+  .fixed-frame > .tournament-view {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.6rem;
+  }
+  .fixed-frame .main-view { min-height: 0; overflow-y: auto; gap: 0.5rem; }
+  .fixed-frame .main-view .panel { padding: 0.5rem 0.75rem; }
+  .fixed-frame .block-name { font-size: 2rem; line-height: 1.15; }
+  .fixed-frame .line-change { line-height: 1.15; }
+  .fixed-frame .schedule-line { font-size: 1.1rem; gap: 0.25rem 1.25rem; }
+  /* Einstellungen vor dem Anpfiff: je Wert eine Zeile, auch bei 1280 px Breite. */
+  .fixed-frame .setting-row { gap: 0.5rem; }
+  .fixed-frame .settings-panel { gap: 0.5rem; }
+  .fixed-frame .settings-panel .field-label { min-width: 6rem; }
+  .fixed-frame .settings-panel .check { font-size: 0.9rem; }
+  .fixed-frame .main-view .time-field, .fixed-frame .main-view .interval-select { width: 6.5rem; }
+  .fixed-frame .main-view .step-button, .fixed-frame .main-view .correction-button { padding: 0 0.6rem; }
+  .fixed-frame .side-column { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow-y: auto; }
+  .fixed-frame .side-column > * { flex: none; }
+  .fixed-frame .side-column .music-panel:not(.collapsed) { gap: 0.4rem; padding: 0.75rem; }
+  .fixed-frame .block-list-panel { flex: 1 1 0; min-height: 9rem; align-self: stretch; display: flex; flex-direction: column; }
+  .fixed-frame .block-list { flex: 1 1 0; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; }
+}

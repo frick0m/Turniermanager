@@ -361,7 +361,7 @@ export function createMusicController({
     async readImport() {
       const result = await platform.media.importPlaylist();
       if (result.status !== 'ok') return null;
-      return pl.parsePlaylistImport(result.content, (name) => byName.has(name));
+      return pl.parsePlaylistImport(result.content, byName.keys());
     },
 
     applyImport(names) {

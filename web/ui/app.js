@@ -231,6 +231,8 @@ export function mountApp(root, {
     setHidden(settingsView.root, !inSettings);
     setHidden(musicView.root, !inMusic);
     root.dataset.view = view;
+    // Turnieransicht genau auf Fensterhöhe: Die Seite scrollt nie, die Spalten für sich.
+    root.classList.toggle('fixed-frame', loaded && !elsewhere && !pickerRequested);
 
     const slots = panelSlots(loaded);
     place(checklistPanel, slots.checklist);

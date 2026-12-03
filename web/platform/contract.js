@@ -45,6 +45,7 @@
 //   getUserFileUrl(fileId) → nutzbare URL; NOT_FOUND
 //   exportPlaylist(content)→ { status: 'cancelled' } | { status: 'ok' }  (content: String)
 //   importPlaylist()       → { status: 'cancelled' } | { status: 'ok', content }
+//                            (content: Text der Datei, eigener Export als JSON oder M3U)
 //
 // system – Systemfunktionen (9.2, 11.5 Nr. 16)
 //   getInfo()              → { appVersion, platform }  (platform: 'memory' | 'electron' | 'capacitor')

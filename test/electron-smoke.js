@@ -181,6 +181,51 @@ function primarySize(u) {
   })()`);
 }
 
+/** Ziffernhöhe der Hauptzeit im Verhältnis zur Fensterhöhe (10: ≥ 20 %). */
+function digitShare(u) {
+  return u.js(`(() => {
+    const el = document.querySelector('[data-testid="main-time"]');
+    const canvas = document.createElement('canvas').getContext('2d');
+    const style = getComputedStyle(el);
+    canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const m = canvas.measureText('0123456789');
+    return (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / window.innerHeight;
+  })()`);
+}
+
+/**
+ * 16:9 ohne Scrollen: Überhang der Seite und der Hauptspalte in px, ob der
+ * Ablauf für sich scrollt und ob der aktive Block darin sichtbar ist.
+ */
+function layoutFit(u) {
+  return u.js(`(() => {
+    const main = document.querySelector('[data-testid="main-view"]');
+    const list = document.querySelector('[data-testid="block-list"]');
+    const listRect = list.getBoundingClientRect();
+    const activeRect = list.querySelector('[aria-current="step"]')?.getBoundingClientRect();
+    return {
+      size: innerWidth + '×' + innerHeight,
+      page: document.documentElement.scrollHeight - innerHeight,
+      main: main.scrollHeight - main.clientHeight,
+      listScrolls: getComputedStyle(list).overflowY === 'auto' && list.scrollHeight > list.clientHeight,
+      activeVisible: Boolean(activeRect) && activeRect.top >= listRect.top - 0.5 && activeRect.bottom <= listRect.bottom + 0.5,
+    };
+  })()`);
+}
+
+/** Fenstergröße nachbilden (Geräte-Emulation); `null` = zurück zum echten Fenster. */
+async function emulate(contents, size) {
+  if (size) {
+    const [width, height] = size;
+    contents.enableDeviceEmulation({
+      screenPosition: 'desktop', screenSize: { width, height }, viewSize: { width, height }, deviceScaleFactor: 1, scale: 1,
+    });
+  } else {
+    contents.disableDeviceEmulation();
+  }
+  await wait(300);
+}
+
 const toSeconds = (mmss) => {
   const [m, s] = String(mmss).split(':').map(Number);
   return m * 60 + s;
@@ -231,7 +276,8 @@ async function runUiFlow(contents) {
   await wait(100);
   await u.click('checklist-toggle');
   await wait(100);
-  check(await u.text('checklist-toggle') === 'Einsatz-Checkliste · 1/7' && !(await u.visible('checklist-items')), 'Checkliste abhaken und einklappen', await u.text('checklist-toggle'));
+  check(await u.text('checklist-toggle') === 'Einsatz-Checkliste · 1/7' && !(await u.visible('checklist-items')), 'Checkliste abhaken und einklappen',
+    `${await u.text('checklist-toggle')} – gespeichert: ${JSON.stringify(await u.js("window.tmBridge.settings.get('checklist')"))}`);
   check((await u.text('primary'))?.startsWith('Weiter zu: Spiel 1'), 'Große Taste im Uhrzeitblock: „Weiter zu …“', await u.text('primary'));
   check(/^\d+:\d{2}:\d{2}$/.test(await u.text('main-time')), 'Countdown im Uhrzeitblock ab 60 min als H:MM:SS', await u.text('main-time'));
   const longTime = await u.js(`(() => {
@@ -257,37 +303,41 @@ async function runUiFlow(contents) {
   check(await u.text('main-time') === '24:00', 'Restzeit = Spieldauer 24:00', await u.text('main-time'));
   const lockedStatus = await poll(() => u.text('music-status'), (t) => t === 'gesperrt', { attempts: 40 });
   check(lockedStatus === 'gesperrt', 'Spielblock blendet die Musik aus und stoppt sie (7.3)', lockedStatus);
+  check(await u.visible('music-collapse') && !(await u.visible('music-play')), 'Musiksteuerung im Spielblock neben dem Ablauf eingeklappt');
+  await u.click('music-collapse');
+  await wait(100);
+  check(await u.visible('music-play'), 'Eingeklappte Musiksteuerung lässt sich aufklappen');
   await u.click('music-play');
   await wait(100);
   check(/Musik nur in Pausenblöcken/.test(await u.text('hint')), 'Musik im Spielblock gesperrt: optischer Hinweis', await u.text('hint'));
-  const digitShare = await u.js(`(() => {
-    const el = document.querySelector('[data-testid="main-time"]');
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const canvas = document.createElement('canvas').getContext('2d');
-    const style = getComputedStyle(el);
-    canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
-    const m = canvas.measureText('0123456789');
-    return (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / window.innerHeight;
-  })()`);
-  check(digitShare >= 0.2, 'Hauptzeit: Ziffernhöhe mindestens 20 % der Fensterhöhe (10)', digitShare.toFixed(3));
+  await u.click('music-collapse');
+  await wait(100);
+  const digits = await digitShare(u);
+  check(digits >= 0.2, 'Hauptzeit: Ziffernhöhe mindestens 20 % der Fensterhöhe (10)', digits.toFixed(3));
   const smallInGame = await smallControls(u);
   check(smallInGame.length === 0, 'Spielblock: alle Bedienelemente mindestens 64 × 64 px (10)', smallInGame.join(', '));
   const primaryLandscape = await primarySize(u);
   check(primaryLandscape.share >= 0.25 && primaryLandscape.height >= 120 && primaryLandscape.overflow <= 0,
     'Große Taste ≥ 25 % breit und ≥ 120 px hoch, kein waagrechtes Scrollen (10)', JSON.stringify(primaryLandscape));
+  // 16:9 (10: ab 1280 × 720): Die Seite scrollt nie; der Ablauf scrollt für sich.
+  // Bei Full HD passt die Hauptspalte vor dem Anpfiff ganz; bei 1280 × 720 darf sie dann für sich scrollen.
+  await emulate(contents, [1920, 1080]);
+  const fullHd = { fit: await layoutFit(u), digits: await digitShare(u), primary: await primarySize(u) };
+  check(fullHd.fit.page <= 0 && fullHd.fit.main <= 0 && fullHd.digits >= 0.2 && fullHd.primary.share >= 0.25 && fullHd.primary.height >= 120,
+    '1920 × 1080 vor dem Anpfiff: alles sichtbar ohne Scrollen, Mindestgrößen erfüllt', JSON.stringify(fullHd));
+  await emulate(contents, [1280, 720]);
+  const small = { fit: await layoutFit(u), digits: await digitShare(u), primary: await primarySize(u), controls: await smallControls(u) };
+  check(small.fit.page <= 0 && small.fit.listScrolls && small.fit.activeVisible && small.digits >= 0.2
+    && small.primary.share >= 0.25 && small.primary.height >= 120 && small.primary.overflow <= 0 && small.controls.length === 0,
+  '1280 × 720: Seite scrollt nicht, Ablauf scrollt für sich mit sichtbarem aktivem Block, Mindestgrößen erfüllt', JSON.stringify(small));
   // Tablet im Hochformat (10): 10 Zoll, 800 × 1280.
-  contents.enableDeviceEmulation({
-    screenPosition: 'desktop', screenSize: { width: 800, height: 1280 }, viewSize: { width: 800, height: 1280 }, deviceScaleFactor: 1, scale: 1,
-  });
-  await wait(300);
+  await emulate(contents, [800, 1280]);
   const portrait = await u.js("({ portrait: matchMedia('(orientation: portrait)').matches, width: innerWidth })");
   const primaryPortrait = await primarySize(u);
   const smallPortrait = await smallControls(u);
   check(portrait.portrait && primaryPortrait.share >= 0.25 && primaryPortrait.height >= 120 && primaryPortrait.overflow <= 0 && smallPortrait.length === 0,
     'Tablet im Hochformat: Mindestgrößen erfüllt, kein waagrechtes Scrollen (10)', JSON.stringify({ portrait, primaryPortrait, smallPortrait }));
-  contents.disableDeviceEmulation();
-  await wait(200);
+  await emulate(contents, null);
 
   check(await u.visible('undo'), 'Rückgängig nach Blockwechsel angeboten');
 
@@ -310,6 +360,10 @@ async function runUiFlow(contents) {
   await wait(1300);
   const afterRun = await u.text('main-time');
   check(toSeconds(afterRun) < 24 * 60 && toSeconds(afterRun) >= 24 * 60 - 3, 'Restzeit läuft herunter', afterRun);
+  await emulate(contents, [1280, 720]);
+  const runningSmall = await layoutFit(u);
+  check(runningSmall.page <= 0 && runningSmall.main <= 0, '1280 × 720 bei laufendem Spiel: alles sichtbar ohne Scrollen', JSON.stringify(runningSmall));
+  await emulate(contents, null);
 
   await u.key('Space');
   check(await u.text('status-label') === 'Pausiert', 'Leertaste pausiert', await u.text('status-label'));

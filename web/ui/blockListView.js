@@ -11,6 +11,7 @@ export function createBlockListView(actions) {
     list,
   ]);
   let signature = '';
+  let revealedIndex = null;
 
   function row(block) {
     const details = [`${block.durationMinutes} min`, blockTypeLabel(block.type)];
@@ -39,12 +40,27 @@ export function createBlockListView(actions) {
     return el('li', {}, [entry]);
   }
 
+  /**
+   * Rollt nur die Liste (nie die Seite): Der vorherige Block steht oben, der
+   * aktive direkt darunter. Ohne eigenen Bildlauf (Hochformat) wirkungslos.
+   */
+  function reveal(index) {
+    const item = list.querySelector(`[data-testid="block-${index}"]`)?.parentElement;
+    const target = item?.previousElementSibling ?? item;
+    if (!target) return;
+    list.scrollTop += target.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  }
+
   function render(state, wall) {
     const blocks = q.blockList(state, wall);
     const next = JSON.stringify(blocks);
     if (next === signature) return;
     signature = next;
     list.replaceChildren(...blocks.map(row));
+    // Nur bei einem Blockwechsel nachführen, damit ein Blick voraus erhalten bleibt.
+    const activeIndex = blocks.find((block) => block.status === q.BlockListStatus.ACTIVE)?.index ?? null;
+    if (activeIndex !== null && activeIndex !== revealedIndex) reveal(activeIndex);
+    revealedIndex = activeIndex;
   }
 
   return { root, render };

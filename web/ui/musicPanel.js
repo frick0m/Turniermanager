@@ -58,22 +58,47 @@ export function createMusicPanel({ music, showHint, onOpenMusicView }) {
     volume.blur();
   });
 
+  // Im Spielblock ist die Musik gesperrt: Neben dem Ablauf bleibt dann nur ein
+  // Knopf zum Aufklappen (styles.css, nur in der rechten Spalte). Jeder neue
+  // Spielblock klappt sie wieder ein.
+  let expandedWhileLocked = false;
+  let wasAllowed = true;
+  const collapseToggle = button('', () => {
+    expandedWhileLocked = !expandedWhileLocked;
+    renderCollapse();
+  }, { class: 'music-collapse', testid: 'music-collapse' });
+
   const root = el('section', { class: 'panel music-panel', dataset: { testid: 'music-panel' } }, [
-    el('div', { class: 'music-head' }, [el('h2', { class: 'panel-title', text: 'Musik' }), statusChip]),
+    collapseToggle,
+    el('div', { class: 'music-head' }, [
+      el('h2', { class: 'panel-title', text: 'Musik' }),
+      statusChip,
+      button('Playlist …', () => onOpenMusicView(), { class: 'music-edit', testid: 'open-music', title: 'Playlist bearbeiten' }),
+    ]),
     el('div', { class: 'music-now' }, [title, time]),
     upcoming,
     notAllowed,
     el('div', { class: 'music-buttons' }, [previous, playPause, stop, next]),
     el('div', { class: 'music-toggles' }, [shuffle, repeat]),
     el('label', { class: 'music-volume-row' }, [el('span', { class: 'field-label', text: 'Lautstärke' }), volume, volumeValue]),
-    button('Playlist bearbeiten', () => onOpenMusicView(), { class: 'music-edit', testid: 'open-music' }),
   ]);
 
   let renderedVersion = -1;
 
+  function renderCollapse() {
+    const collapsed = !wasAllowed && !expandedWhileLocked;
+    root.classList.toggle('collapsed', collapsed);
+    setText(collapseToggle, collapsed ? 'Musik · gesperrt' : 'Musik einklappen');
+  }
+
   function renderState(view) {
     root.dataset.status = view.status;
     root.classList.toggle('not-allowed', !view.allowed);
+    if (view.allowed !== wasAllowed) {
+      wasAllowed = view.allowed;
+      expandedWhileLocked = false;
+      renderCollapse();
+    }
     setText(statusChip, view.allowed || view.status !== MusicStatus.STOPPED ? STATUS_LABELS[view.status] : 'gesperrt');
     setHidden(notAllowed, view.allowed);
     setText(title, view.current

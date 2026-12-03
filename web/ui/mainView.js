@@ -12,6 +12,7 @@ import {
 const INTERVAL_CHOICES = [15, 20, 30, 40, 45, 50, 60, 70, 75, 80, 90, 100, 105, 120, 150, 180, 210, 240, 270, 300];
 /** Länge von „MM:SS“; längere Anzeigen (z. B. „1:05:00“, „180:00“) bekommen eine kleinere Schrift. */
 const SHORT_TIME_LENGTH = 5;
+const REMAINING_HELP = 'Bestätigen, wenn die Tafel auf diesen Wert springt';
 
 function intervalOptions(current) {
   const values = new Set(INTERVAL_CHOICES);
@@ -79,12 +80,14 @@ export function createMainView(actions) {
     testid: 'remaining-field',
     onCommit: (text) => { if (actions.setRemaining(text)) remainingField.value = ''; },
   });
+  // Der Hilfetext entfällt bei schmaler Hauptspalte (styles.css) und bleibt dann als Tooltip.
+  remainingField.title = REMAINING_HELP;
   const remainingSet = button('Setzen', () => {
     if (actions.setRemaining(remainingField.value)) remainingField.value = '';
-  }, { class: 'correction-button', testid: 'remaining-set' });
+  }, { class: 'correction-button', testid: 'remaining-set', title: REMAINING_HELP });
   const absolute = el('div', { class: 'absolute-correction' }, [
     el('label', { class: 'field-label', text: 'Restzeit' }), remainingField, remainingSet,
-    el('span', { class: 'field-help', text: 'Bestätigen, wenn die Tafel auf diesen Wert springt' }),
+    el('span', { class: 'field-help', text: REMAINING_HELP }),
   ]);
   const correctionPanel = el('section', { class: 'panel correction-panel' }, [corrections, absolute]);
 
@@ -151,17 +154,20 @@ export function createMainView(actions) {
   const restartButton = button('Block neu starten', () => actions.restartBlock(), { class: 'nav-button danger', testid: 'restart-block' });
   const undoButton = button('', () => actions.undo(), { class: 'nav-button undo-button', testid: 'undo' });
 
+  // Hauptzeit und große Taste bilden eine Einheit: im Querformat nebeneinander
+  // (16:9 ohne Scrollen), im Hochformat untereinander (styles.css).
+  const hero = el('div', { class: 'hero' }, [
+    el('div', { class: 'time-column' }, [mainTime, gameInfo, lineChange, clockBlockInfo]),
+    el('div', { class: 'primary-row' }, [primary, syncButton]),
+  ]);
+
   const root = el('section', { class: 'main-view', dataset: { testid: 'main-view' } }, [
     el('div', { class: 'block-head' }, [typeBadge, blockName, statusLabel, plannedLabel]),
-    mainTime,
-    gameInfo,
-    lineChange,
-    clockBlockInfo,
+    hero,
     scheduleLine,
     defaultsPanel,
     deviationHint,
     interruptionHint,
-    el('div', { class: 'primary-row' }, [primary, syncButton]),
     adjustPanel,
     settingsPanel,
     correctionPanel,
@@ -254,6 +260,8 @@ export function createMainView(actions) {
     setHidden(adjustPanel, Boolean(clock));
     primary.classList.toggle('attention', Boolean(countdown?.overdue));
 
+    // Vor dem Anpfiff zeigen die Einstellungen Spieldauer und Reihenzeit selbst.
+    setHidden(gameInfo, !clock || clock.settingsEditable);
     if (clock) {
       setText(gameInfo, `Spieldauer ${formatDuration(clock.durationMs)} · Reihenzeit ${formatInterval(clock.intervalSeconds)}`);
       setText(deviationHint, clock.remainingDiffersFromDuration

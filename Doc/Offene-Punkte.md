@@ -1,6 +1,6 @@
 # Offene Punkte
 
-Stand: 03.12.2026, nach Phase 5 Teil 1–4 (Musik, Logo und „Über“, Touch-Oberfläche, Checkliste und Kurzanleitung).
+Stand: 03.12.2026, nach Phase 5 Teil 1–4 (Musik, Logo und „Über“, Touch-Oberfläche, Checkliste und Kurzanleitung) sowie 16:9-Layout und M3U-Import.
 
 Alle Fehler und Kleinigkeiten aus dem Abgleich sind behoben (Commits nach `98dac14`, Tests in `test/core/specReview.test.js` und im Smoke-Test). Nächster Schritt: Phase 5 Teil 5 (Windows-EXE, Latenzmessung, Abnahmetest mit Stadionuhr – braucht den Nutzer vor Ort).
 
@@ -21,6 +21,14 @@ Teil 1–4 wurden ohne vorheriges Arbeitsdokument umgesetzt („mach gleich alle
 11. **App-Symbol:** Stoppuhr mit grünem Restzeit-Sektor, erzeugt von `scripts/make-icon.js` (SVG und PNG 512 × 512 aus derselben Geometrie, ohne Fremdpakete).
 12. **Logo-Wechsel:** das alte Bild bleibt im Ordner `dateien` liegen (wenige KB; kein Aufräumen).
 13. **Entwicklungsserver** (`npm run dev:web`): Musik spielt dort nicht, weil die Speicher-Implementierung keine echten Dateien liefert.
+
+Nach der Rückmeldung „16:9 ohne Scrollen, Ablauf für sich scrollbar“ und „M3U-Import“ (große Variante freigegeben):
+
+14. **Querformat:** große Taste rechts neben der Hauptzeit (Sync darunter), darunter Zeitplanzeile, Einstellungen bzw. „Pause anpassen“, Zeitkorrektur und Blockwechsel. Das Hochformat bleibt untereinander und scrollt wie bisher als Seite.
+15. **Was passt (gemessen):** Die Seite scrollt in der Turnieransicht nie. Bei 1920 × 1080, 1536 × 864 und 1366 × 768 passt alles in jedem Zustand ohne Scrollen. Bei 1280 × 720 scrollt nur vor dem Anpfiff die Hauptspalte ein Stück (ca. 50 px, „Nächster Block“ unten). Der Ablauf scrollt immer für sich und rückt beim Blockwechsel den vorherigen und den aktiven Block nach oben.
+16. **Lange Anzeigen** (Countdown ab 1 Stunde, Spieldauer ab 100 min) werden neben der Taste kleiner als 20 % der Fensterhöhe – sonst würde die Ansicht beim Wechsel auf „MM:SS“ mitten im Block umspringen. „MM:SS“ erreicht ≥ 20 % ab 1280 × 720 (gemessen).
+17. **Platz sparen:** Vor dem Anpfiff entfällt die Zeile „Spieldauer · Reihenzeit“ über der Zeit (die Einstellungen zeigen beide Werte). Der Hilfetext der absoluten Korrektur steht nur bei breiter Hauptspalte daneben, sonst als Tooltip. Der Ablauf ist zweizeilig (Name; Dauer, Typ und Status). Die Musiksteuerung ist im Spielblock neben dem Ablauf eingeklappt („Musik · gesperrt“, aufklappbar), „Playlist …“ steht in ihrer Kopfzeile.
+18. **M3U-Import:** Zuordnung über das Pfadende (z. B. „D:\Musik\Pause\Titel 1.mp3“ → „Pause/Titel 1.mp3“, egal wo der Ordner liegt), sonst über einen im Musikordner eindeutigen Dateinamen; Groß- und Kleinschreibung zählt nicht. Web-Adressen und `#EXTINF` werden übergangen, nicht gefundene Einträge wie geschrieben aufgelistet. Dateien ohne gültiges UTF-8 werden als Windows-1252 gelesen. Export bleibt JSON.
 
 ## Entscheidungen des Nutzers
 

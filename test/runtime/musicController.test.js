@@ -167,6 +167,12 @@ describe('Musiksteuerung (7)', () => {
     assert.match(platform.simulate.exportedFiles[0].content, /"c\.mp3"/);
   });
 
+  it('Import einer M3U-Datei ordnet Pfade über das Pfadende zu', async () => {
+    const { music, platform } = await setup({ playlist: [] });
+    platform.simulate.pickFile('liste.m3u', '#EXTM3U\r\nD:\\Musik\\B.MP3\r\nD:\\Musik\\fehlt.mp3\r\n');
+    assert.deepEqual(await music.readImport(), { ok: true, names: ['b.mp3'], missing: ['D:\\Musik\\fehlt.mp3'] });
+  });
+
   it('nicht lesbarer Musikordner: Meldung, keine Titel', async () => {
     const platform = createMemoryPlatform();
     platform.simulate.pickMusicFolder('USB', ['a.mp3']);

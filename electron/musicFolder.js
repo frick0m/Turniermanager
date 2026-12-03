@@ -26,9 +26,25 @@ export const MAX_TRACKS = 5000;
 export const MAX_DEPTH = 6;
 export const MAX_PLAYLIST_FILE_BYTES = 2 * 1024 * 1024;
 
-const PLAYLIST_FILTER = [{ name: 'Playlist (JSON)', extensions: ['json'] }];
+const PLAYLIST_EXPORT_FILTER = [{ name: 'Playlist (JSON)', extensions: ['json'] }];
+/** Import auch aus anderen Programmen (M3U); die Zuordnung macht der Kern (web/core/m3u.js). */
+export const PLAYLIST_IMPORT_FILTER = Object.freeze([{ name: 'Playlist (JSON, M3U)', extensions: ['json', 'm3u', 'm3u8'] }]);
 
 const isAudioFile = (name) => AUDIO_EXTENSIONS.includes(path.extname(name).toLowerCase());
+
+/**
+ * Text einer Playlist-Datei. UTF-8 (eigener Export, .m3u8; ein BOM entfällt);
+ * ältere .m3u-Dateien ohne gültiges UTF-8 stammen meist aus Windows-Programmen
+ * und sind dann Windows-1252 kodiert (Umlaute bleiben richtig).
+ * @param {Uint8Array} bytes
+ */
+export function decodePlaylistText(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
 
 /** Prüft eine Titel-ID (relativer Pfad mit „/“) und liefert ihre Bestandteile oder null. */
 export function trackSegments(trackId) {
@@ -164,7 +180,7 @@ export function createMusicFolderStore(stateFile, { showOpenDialog, showSaveDial
       if (typeof content !== 'string') {
         throw new PlatformError(PlatformErrorCode.INVALID_ARGUMENT, 'Playlist muss ein String sein');
       }
-      const result = await showSaveDialog({ title: 'Playlist exportieren', defaultPath: 'playlist.json', filters: PLAYLIST_FILTER });
+      const result = await showSaveDialog({ title: 'Playlist exportieren', defaultPath: 'playlist.json', filters: PLAYLIST_EXPORT_FILTER });
       if (result.canceled || !result.filePath) return { status: 'cancelled' };
       try {
         await writeFile(result.filePath, content, 'utf8');
@@ -175,14 +191,14 @@ export function createMusicFolderStore(stateFile, { showOpenDialog, showSaveDial
     },
 
     async importPlaylist() {
-      const result = await showOpenDialog({ title: 'Playlist importieren', filters: PLAYLIST_FILTER, properties: ['openFile'] });
+      const result = await showOpenDialog({ title: 'Playlist importieren', filters: PLAYLIST_IMPORT_FILTER, properties: ['openFile'] });
       if (result.canceled || result.filePaths.length === 0) return { status: 'cancelled' };
       const file = result.filePaths[0];
       try {
         if ((await stat(file)).size > MAX_PLAYLIST_FILE_BYTES) {
           throw new PlatformError(PlatformErrorCode.INVALID_ARGUMENT, 'Die Datei ist zu groß für eine Playlist.');
         }
-        return { status: 'ok', content: await readFile(file, 'utf8') };
+        return { status: 'ok', content: decodePlaylistText(await readFile(file)) };
       } catch (error) {
         if (error instanceof PlatformError) throw error;
         throw new PlatformError(PlatformErrorCode.UNREADABLE, `Playlist konnte nicht gelesen werden: ${error.message}`);

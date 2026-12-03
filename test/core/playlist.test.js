@@ -166,7 +166,7 @@ describe('Export und Import (7.2)', () => {
   it('exportiert Titel relativ zum Musikordner und importiert sie wieder', () => {
     const content = pl.exportPlaylist(playlist(['Pause/a.mp3', 'b.mp3']));
     assert.deepEqual(JSON.parse(content), { format: 'turniermanager-playlist', formatVersion: 1, tracks: ['Pause/a.mp3', 'b.mp3'] });
-    const parsed = pl.parsePlaylistImport(content, (name) => name !== 'b.mp3');
+    const parsed = pl.parsePlaylistImport(content, ['Pause/a.mp3', 'c.mp3']);
     assert.deepEqual(parsed, { ok: true, names: ['Pause/a.mp3'], missing: ['b.mp3'] });
     const replaced = pl.replaceTracks(playMany(playlist(), 2).settings, parsed.names);
     assert.deepEqual(pl.trackNames(replaced), ['Pause/a.mp3']);
@@ -174,9 +174,27 @@ describe('Export und Import (7.2)', () => {
   });
 
   it('lehnt fremde, kaputte und neuere Dateien verständlich ab', () => {
-    assert.equal(pl.parsePlaylistImport('{', all).ok, false);
-    assert.equal(pl.parsePlaylistImport('["a.mp3"]', all).ok, false);
+    assert.equal(pl.parsePlaylistImport('{', NAMES).ok, false);
+    assert.equal(pl.parsePlaylistImport('["a.mp3"]', NAMES).ok, false);
     const newer = JSON.stringify({ format: 'turniermanager-playlist', formatVersion: 2, tracks: [] });
-    assert.match(pl.parsePlaylistImport(newer, all).error, /neueren Programmversion/);
+    assert.match(pl.parsePlaylistImport(newer, NAMES).error, /neueren Programmversion/);
+  });
+
+  it('importiert M3U anderer Programme: Reihenfolge der Datei, ohne Doppelte, fehlende wie geschrieben', () => {
+    const content = [
+      '#EXTM3U',
+      '#EXTINF:120,Titel c',
+      'D:\\Musik\\c.mp3',
+      'D:\\Musik\\fehlt.mp3',
+      'A.MP3',
+      'D:\\Musik\\c.mp3',
+      'D:\\Musik\\fehlt.mp3',
+    ].join('\r\n');
+    assert.deepEqual(pl.parsePlaylistImport(content, NAMES), { ok: true, names: ['c.mp3', 'a.mp3'], missing: ['D:\\Musik\\fehlt.mp3'] });
+  });
+
+  it('M3U ohne Titel wird verständlich abgelehnt', () => {
+    assert.deepEqual(pl.parsePlaylistImport('#EXTM3U\r\n#EXTINF:1,x\r\n', NAMES), { ok: false, error: 'Die Datei enthält keine Titel.' });
+    assert.equal(pl.parsePlaylistImport('', NAMES).ok, false);
   });
 });
