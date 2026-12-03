@@ -25,16 +25,49 @@ describe('Zeitplan (3.2)', () => {
     assert.equal(schedule.startMs, at(10, 0));
     assert.equal(schedule.endMs, at(13, 32));
   });
+
+  it('Uhrzeitblock vor einer festen Uhrzeit endet mit dieser; die eingetragene Dauer zählt nicht', () => {
+    const plan = samplePlan();
+    plan.blocks[4].durationMinutes = 5;
+    const pause = computeSchedule(plan).blocks[4];
+    assert.deepEqual([pause.startMs, pause.endMs, pause.untilFixedStart], [at(12, 8), at(12, 30), true]);
+    assert.equal(computeSchedule(plan).blocks[3].untilFixedStart, false, 'Spielblock: immer seine Dauer');
+  });
+
+  it('auch Penaltyblock und erster Block; länger als 180 min ist erlaubt', () => {
+    const plan = samplePlan();
+    plan.blocks[1].fixedStart = '14:00';
+    plan.blocks[7].fixedStart = '17:00';
+    const { blocks } = computeSchedule(plan);
+    assert.deepEqual([blocks[0].startMs, blocks[0].endMs], [at(10, 0), at(14, 0)], 'Vorbereitung 240 min');
+    assert.deepEqual([blocks[6].endMs, blocks[6].untilFixedStart], [at(17, 0), true], 'Penalty bis 17:00');
+    assert.deepEqual(validatePlan(plan).errors, []);
+  });
+
+  it('nur der direkte Vorgänger passt sich an', () => {
+    const plan = samplePlan();
+    plan.blocks.splice(1, 0, { id: 'warm', name: 'Aufwärmen', type: 'pause', durationMinutes: 10 });
+    plan.blocks[2].fixedStart = '11:30';
+    const { blocks } = computeSchedule(plan);
+    assert.deepEqual([blocks[0].endMs, blocks[0].untilFixedStart], [at(11, 15), false]);
+    assert.deepEqual([blocks[1].startMs, blocks[1].endMs], [at(11, 15), at(11, 30)]);
+  });
 });
 
 describe('Planprüfung (8)', () => {
-  it('der Beispielplan ist fehlerfrei; Lücke vor „Spiel 3“ ist ein Hinweis', () => {
+  it('der Beispielplan ist fehlerfrei; die Pause vor „Spiel 3“ füllt die Zeit bis zur festen Uhrzeit', () => {
     const result = validatePlan(samplePlan());
     assert.deepEqual(result.errors, []);
     assert.deepEqual(result.warnings, []);
-    assert.equal(result.hints.length, 1);
-    assert.equal(result.hints[0].blockId, 'game-3');
-    assert.match(result.hints[0].message, /Lücke von 2 min/);
+    assert.deepEqual(result.hints, []);
+  });
+
+  it('Lücke nach einem Spielblock vor einer festen Uhrzeit ist ein Hinweis', () => {
+    const { errors, hints } = validatePlan(withBlock(6, { fixedStart: '13:00' })); // Spiel 3 endet 12:54
+    assert.deepEqual(errors, []);
+    assert.equal(hints.length, 1);
+    assert.equal(hints[0].blockId, 'penalty');
+    assert.match(hints[0].message, /Lücke von 6 min/);
   });
 
   it('unbekannte Zusatzfelder werden ignoriert', () => {
@@ -110,10 +143,30 @@ describe('Planprüfung (8)', () => {
   });
 
   it('Überschneidung durch feste Uhrzeit ist eine Warnung', () => {
-    const { errors, warnings } = validatePlan(withBlock(5, { fixedStart: '12:20' }));
+    const { errors, warnings } = validatePlan(withBlock(6, { fixedStart: '12:50' })); // Spiel 3 endet 12:54
     assert.deepEqual(errors, []);
     assert.equal(warnings.length, 1);
     assert.match(warnings[0].message, /Überschneidung/);
+  });
+
+  it('feste Uhrzeit vor dem Beginn der Pause davor: Pause 0 min, nur die Überschneidung wird gemeldet', () => {
+    const { errors, warnings } = validatePlan(withBlock(5, { fixedStart: '12:00' })); // Pause 2 beginnt 12:08
+    assert.deepEqual(errors, []);
+    assert.deepEqual(warnings.map((w) => w.blockId), ['game-3']);
+    assert.match(warnings[0].message, /Überschneidung/);
+  });
+
+  it('feste Uhrzeit genau beim Beginn der Pause davor: Warnung „0 min“', () => {
+    const { errors, warnings } = validatePlan(withBlock(5, { fixedStart: '12:08' }));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(warnings.map((w) => w.blockId), ['pause-2']);
+    assert.match(warnings[0].message, /0 min/);
+  });
+
+  it('Dauer eines Uhrzeitblocks vor einer festen Uhrzeit wird nicht geprüft (ergibt sich)', () => {
+    assert.deepEqual(validatePlan(withBlock(4, { durationMinutes: 0 })).errors, []);
+    assert.deepEqual(validatePlan(withBlock(4, { durationMinutes: undefined })).errors, []);
+    assert.match(errorMessages(withBlock(2, { durationMinutes: 0 })), /Dauer/);
   });
 
   it('Turnierende nach Mitternacht ist ein Fehler, genau Mitternacht nicht', () => {

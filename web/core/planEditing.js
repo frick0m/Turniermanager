@@ -8,6 +8,7 @@ import {
   planGameMinutes, planIntervalSeconds,
 } from './blockTypes.js';
 import { PLAN_FORMAT_VERSION } from './plan.js';
+import { computeScheduleIfPossible, endsAtFixedStart, scheduledMinutes } from './schedule.js';
 
 const DEFAULT_START_TIME = '10:00';
 
@@ -28,7 +29,7 @@ export function createNewPlan(date) {
 export function nextBlockId(plan) {
   let max = 0;
   for (const block of plan.blocks) {
-    const match = /^b(d+)$/.exec(block.id ?? '');
+    const match = /^b(\d+)$/.exec(block.id ?? '');
     if (match) max = Math.max(max, Number(match[1]));
   }
   let candidate = max + 1;
@@ -102,6 +103,20 @@ export function updateBlock(plan, index, changes) {
     if (kind.takesDefaultDurationOnTypeChange) block.durationMinutes = kind.defaultDuration(plan);
   }
   return { ...plan, blocks: plan.blocks.map((b, i) => (i === index ? block : b)) };
+}
+
+/**
+ * Stellt Block `index` auf „im Anschluss“ (8.2). Lief der Uhrzeitblock davor
+ * bis zu dessen fester Uhrzeit, übernimmt er die bis dahin abgeleitete Dauer,
+ * damit sich der Zeitplan nicht verschiebt – außer mit `keepPrevious`
+ * (z. B. wenn er in der Plankorrektur gesperrt ist).
+ */
+export function startAfterPrevious(plan, index, { keepPrevious = false } = {}) {
+  const changed = updateBlock(plan, index, { fixedStart: null });
+  if (keepPrevious || !endsAtFixedStart(plan, index - 1)) return changed;
+  const schedule = computeScheduleIfPossible(plan);
+  if (!schedule) return changed;
+  return updateBlock(changed, index - 1, { durationMinutes: scheduledMinutes(schedule.blocks[index - 1]) });
 }
 
 /** Ändert Turnierangaben (Name, Turnierstart, Standardwerte). */

@@ -5,7 +5,9 @@
 import { CompletionStatus, kindOf } from './blockKinds.js';
 import { TimerStatus, remainingAt } from './gameTimer.js';
 import { nextOpenMark } from './marks.js';
-import { computeSchedule, isPlanForOtherDay, localDateString } from './schedule.js';
+import {
+  computeSchedule, isPlanForOtherDay, localDateString, scheduledMinutes,
+} from './schedule.js';
 import { UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
 import * as clockBlocks from './clockBlocks.js';
@@ -394,7 +396,8 @@ export function blockList(state, wall = null) {
     }
     return {
       ...blockSummary(block, index),
-      durationMinutes: block.durationMinutes,
+      // Laut Zeitplan: vor einer festen Uhrzeit ergibt sich die Dauer eines Uhrzeitblocks (3.2).
+      durationMinutes: scheduledMinutes(schedule.blocks[index]),
       plannedStartMs: schedule.blocks[index].startMs,
       status,
       interruptedRemainingMs: status === BlockListStatus.INTERRUPTED ? last.game.timer.remainingMs : null,

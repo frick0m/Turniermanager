@@ -68,13 +68,24 @@ describe('Endsignal im Pausenblock nach Plankorrektur (5.7, 8.3)', () => {
     d.dispatch(E.CORRECTION_APPLY, { plan }).advance(4 * MIN);
     assert.deepEqual(kinds(d.takeSignals()), ['end']);
   });
+
+  it('auch über die feste Uhrzeit des Folgeblocks, bis zu der die Pause reicht (3.2)', () => {
+    const d = loadAt(12, 29).advance(2 * MIN); // Pause 2 bis 12:30, jetzt überfällig
+    assert.equal(q.activeBlockInfo(d.state).index, BLOCK.PAUSE_2);
+    d.takeSignals();
+    const plan = q.tournamentPlan(d.state);
+    plan.blocks[BLOCK.GAME_3].fixedStart = '12:35';
+    d.dispatch(E.CORRECTION_APPLY, { plan }).advance(4 * MIN);
+    assert.deepEqual(kinds(d.takeSignals()), ['end']);
+  });
 });
 
 describe('Pause anpassen meldet neue zeitliche Konflikte (3.2, 8.3)', () => {
-  it('Überschneidung durch Verschieben der festen Uhrzeit des Folgeblocks', () => {
-    const d = loadAt(12, 15); // Pause 2, Folgeblock Spiel 3 fest um 12:30
-    const target = q.clockCountdown(d.state, d.now.wall).plannedStartMs - 5 * MIN;
-    const preview = q.clockBlockEndPreview(d.state, target);
+  it('Überschneidung erst, wenn die feste Uhrzeit des Folgeblocks vor den Beginn der Pause rückt', () => {
+    const d = loadAt(12, 15); // Pause 2 ab 12:08, Folgeblock Spiel 3 fest um 12:30
+    const planned = q.clockCountdown(d.state, d.now.wall).plannedStartMs;
+    assert.deepEqual(q.clockBlockEndPreview(d.state, planned - 5 * MIN).warnings, [], 'Pause endet einfach früher');
+    const preview = q.clockBlockEndPreview(d.state, planned - 25 * MIN);
     assert.equal(preview.possible, true);
     assert.match(preview.warnings[0].message, /Überschneidung/);
   });

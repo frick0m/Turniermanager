@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import * as edit from '../../web/core/planEditing.js';
 import { normalizePlan, plansEqual, validatePlan, withStartDate } from '../../web/core/plan.js';
+import { computeSchedule } from '../../web/core/schedule.js';
 import { samplePlan } from '../helpers.js';
 
 describe('Planeditor (8.2)', () => {
@@ -38,6 +39,27 @@ describe('Planeditor (8.2)', () => {
     const plan = edit.addBlock(samplePlan(), 'pause', 1);
     assert.equal(plan.blocks[1].id, 'b1');
     assert.equal(new Set(plan.blocks.map((b) => b.id)).size, plan.blocks.length);
+  });
+
+  it('neue Block-ID folgt auf die höchste; IDs gelöschter Blöcke werden nicht wieder vergeben', () => {
+    let plan = edit.createNewPlan('2026-12-05');
+    for (let count = 0; count < 3; count += 1) plan = edit.addBlock(plan, 'pause');
+    plan = edit.removeBlock(plan, 1);
+    assert.deepEqual(plan.blocks.map((b) => b.id), ['b1', 'b3']);
+    assert.equal(edit.nextBlockId(plan), 'b4');
+  });
+
+  it('„im Anschluss“ statt fester Uhrzeit: die Pause davor behält ihr Ende (3.2)', () => {
+    const plan = edit.startAfterPrevious(samplePlan(), 5);
+    assert.equal(plan.blocks[5].fixedStart, null);
+    assert.equal(plan.blocks[4].durationMinutes, 22, 'abgeleitete Dauer 12:08–12:30 übernommen');
+    assert.equal(computeSchedule(plan).blocks[5].startMs, computeSchedule(samplePlan()).blocks[5].startMs);
+
+    const kept = edit.startAfterPrevious(samplePlan(), 5, { keepPrevious: true });
+    assert.equal(kept.blocks[4].durationMinutes, 20, 'z. B. gesperrt in der Plankorrektur');
+
+    const afterGame = edit.startAfterPrevious(edit.updateBlock(samplePlan(), 6, { fixedStart: '13:00' }), 6);
+    assert.equal(afterGame.blocks[5].durationMinutes, 24, 'Spielblock davor bleibt unverändert');
   });
 
   it('Umstellen auf „normal“ übernimmt die Standardwerte; typfremde Felder entfallen', () => {

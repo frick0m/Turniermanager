@@ -381,6 +381,7 @@ button.danger { border-color: var(--danger); }
 .row-name { flex: 1 1 12rem; }
 .row-field { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); }
 .row-duration { width: 5rem; }
+.row-derived { min-width: 7.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .row-fixed { width: 6.5rem; }
 .row-button { font-size: 0.95rem; padding: 0 0.75rem; }
 .row-lock { margin: 0.35rem 0 0 2.25rem; color: var(--warning); font-size: 0.9rem; }

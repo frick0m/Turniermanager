@@ -47,6 +47,8 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - 16:9 ohne Scrollen: Die Turnieransicht füllt genau das Fenster, im Querformat steht die große Taste neben der Hauptzeit; der Ablauf scrollt für sich und hält den aktiven Block im Blick; die Musiksteuerung ist im Spielblock eingeklappt. Bei 1366 × 768 und größer passt alles ohne Scrollen, bei 1280 × 720 scrollt nur vor dem Anpfiff die Hauptspalte ein Stück.
   - Playlist-Import auch aus M3U-Dateien anderer Programme (`.m3u`, `.m3u8`): Zuordnung über das Pfadende bzw. einen eindeutigen Dateinamen, auch für Playlists von einem anderen Gerät; ältere Dateien in Windows-1252 werden erkannt.
   - Endsignal auch je Spielblock abschaltbar (z. B. wenn die Stadionuhr bei 00:00 selbst eine Sirene auslöst), mit Standardwert in den Turnierangaben (`defaultGameEndSignal`), der für neue Spielblöcke und „Standardwerte auf alle Spielblöcke anwenden“ gilt. Abgeschaltet ertönt bei 00:00 nichts (auch nicht bei Sync), der Timer endet trotzdem; die Buzzer-Marken bleiben.
+  - Pausen- und Penaltyblöcke direkt vor einem Block mit fester Uhrzeit reichen bis zu dieser; ihre Dauer ergibt sich (Editor zeigt „bis 12:30 (22 min)“ statt des Dauerfelds). Blockliste, Editorzeiten und Einstiegsblock stimmen damit mit dem Countdown überein; beim Zurückstellen auf „im Anschluss“ bleibt das Ende erhalten.
+  - Planeditor: IDs gelöschter Blöcke werden nicht mehr neu vergeben.
 
 ### Geändert (Abgleich mit der Spezifikation)
 - „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.

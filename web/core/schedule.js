@@ -1,6 +1,7 @@
 // Geplanter Zeitplan (Spezifikation 3.2). Die Plan-Uhrzeiten sind lokale Zeit
 // des Geräts; alle Ergebnisse sind Millisekunden seit Epoche.
 
+import { isKnownBlockType, kindOf } from './blockKinds.js';
 import { MINUTE_MS } from './time.js';
 
 /** Liest `YYYY-MM-DDTHH:MM`. Liefert { year, month, day, hour, minute } oder null. */
@@ -80,31 +81,59 @@ export function entryBlockIndex(schedule, wallMs) {
 }
 
 /**
+ * Endet der Block `index` mit dem festen Beginn des Folgeblocks (3.2, 4.3)?
+ * Das gilt für Uhrzeitblöcke (Pause, Penalty): Ihre Dauer ergibt sich dann aus
+ * dem Zeitplan, die eingetragene Dauer hat keine Bedeutung.
+ */
+export function endsAtFixedStart(plan, index) {
+  const block = plan.blocks[index];
+  const next = plan.blocks[index + 1];
+  return Boolean(next?.fixedStart) && isKnownBlockType(block?.type) && kindOf(block).endsAtNextFixedStart;
+}
+
+/**
  * Berechnet die geplanten Zeitpunkte eines strukturell gültigen Plans.
  * Erster Block: Turnierstart; feste Uhrzeit: am Turniertag; sonst Ende des Vorgängers.
- * @returns {{ startMs:number, endMs:number, dayEndMs:number, blocks: Array<{id:string, startMs:number, endMs:number}> }}
+ * Ende: Beginn plus Dauer; ein Uhrzeitblock vor einer festen Uhrzeit endet mit
+ * dieser (`untilFixedStart`), frühestens mit seinem Beginn.
+ * @returns {{ startMs:number, endMs:number, dayEndMs:number,
+ *             blocks: Array<{id:string, startMs:number, endMs:number, untilFixedStart:boolean}> }}
  */
 export function computeSchedule(plan) {
   const start = parsePlannedStart(plan.plannedStart);
   const startMs = new Date(start.year, start.month - 1, start.day, start.hour, start.minute).getTime();
   const dayEndMs = new Date(start.year, start.month - 1, start.day + 1, 0, 0).getTime();
+  const fixedStartMs = plan.blocks.map((block, index) => (index > 0 && block.fixedStart
+    ? timeOnTournamentDay(plan, block.fixedStart)
+    : null));
 
   const blocks = [];
   let previousEnd = startMs;
   plan.blocks.forEach((block, index) => {
-    let blockStart = previousEnd;
-    if (index === 0) {
-      blockStart = startMs;
-    } else if (block.fixedStart) {
-      const time = parseTimeOfDay(block.fixedStart);
-      blockStart = new Date(start.year, start.month - 1, start.day, time.hour, time.minute).getTime();
-    }
-    const blockEnd = blockStart + block.durationMinutes * MINUTE_MS;
-    blocks.push({ id: block.id, startMs: blockStart, endMs: blockEnd });
+    const blockStart = index === 0 ? startMs : (fixedStartMs[index] ?? previousEnd);
+    const untilFixedStart = endsAtFixedStart(plan, index);
+    const blockEnd = untilFixedStart
+      ? Math.max(blockStart, fixedStartMs[index + 1])
+      : blockStart + block.durationMinutes * MINUTE_MS;
+    blocks.push({ id: block.id, startMs: blockStart, endMs: blockEnd, untilFixedStart });
     previousEnd = blockEnd;
   });
 
   return { startMs, endMs: previousEnd, dayEndMs, blocks };
+}
+
+/** Wie computeSchedule, aber für Entwürfe: null, solange Start, Dauern oder feste Uhrzeiten unvollständig sind. */
+export function computeScheduleIfPossible(plan) {
+  if (!parsePlannedStart(plan.plannedStart) || plan.blocks.length === 0) return null;
+  const computable = plan.blocks.every((block, index) => (endsAtFixedStart(plan, index)
+    || (Number.isInteger(block.durationMinutes) && block.durationMinutes >= 1))
+    && (index === 0 || !block.fixedStart || parseTimeOfDay(block.fixedStart)));
+  return computable ? computeSchedule(plan) : null;
+}
+
+/** Dauer eines Blocks laut Zeitplan in ganzen Minuten (bei `untilFixedStart` abgeleitet). */
+export function scheduledMinutes(entry) {
+  return Math.round((entry.endMs - entry.startMs) / MINUTE_MS);
 }
 
 /**

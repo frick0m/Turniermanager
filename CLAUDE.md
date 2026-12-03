@@ -145,6 +145,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 ## Fachliche Kernregeln, die leicht falsch umgesetzt werden
 
 - Es gibt **drei getrennte Zeitgrößen**: reale Uhrzeit, Zeitplan (Fixzeiten) und Spieluhr (monoton). Zeitplan und Countdowns in Uhrzeitblöcken richten sich nach der realen Uhrzeit, die Spieluhr nach `performance.now()`.
+- **Uhrzeitblock vor fester Uhrzeit (3.2):** Ein Pausen- oder Penaltyblock direkt vor einem Block mit fester Uhrzeit endet mit dieser, frühestens mit seinem Beginn. Seine eingetragene Dauer zählt nicht und wird nicht geprüft (`endsAtFixedStart(plan, index)` in `schedule.js`, Strategie-Eigenschaft `endsAtNextFixedStart`, Zeitplan-Eintrag `untilFixedStart`). Dauern für Anzeigen liefert `scheduledMinutes(entry)`. Der Editor zeigt „bis HH:MM (n min)“ statt des Dauerfelds; `startAfterPrevious` übernimmt beim Zurückstellen auf „im Anschluss“ die abgeleitete Dauer (nicht bei gesperrtem Block). Entwürfe rechnet `computeScheduleIfPossible`.
 - **Nichts passiert automatisch**: kein Blockwechsel (auch nicht bei 00:00), kein Start des Spieltimers, kein Start der Musik. Einzige Ausnahme ist die Wahl des Einstiegsblocks beim Laden (4.2).
 - Die Restzeit wird **aufgerundet** angezeigt, wie auf der Stadiontafel (5.1).
 - Buzzer-Marken sind feste Werte der Restzeit: `Spieldauer − n × Reihenzeit`. Eine Marke ist *offen*, *ertönt* oder *still übersprungen*. Dazu gehört die Nachhol-Regel mit der 5-Sekunden-Grenze (5.4, 5.5).

@@ -6,7 +6,9 @@ import {
   PLAN_DURATION_MAX, PLAN_DURATION_MIN, PLAN_INTERVAL_MAX, PLAN_INTERVAL_MIN, planGameEndSignal, planGameMinutes,
   planIntervalSeconds,
 } from './blockTypes.js';
-import { computeSchedule, parsePlannedStart, parseTimeOfDay } from './schedule.js';
+import {
+  computeSchedule, endsAtFixedStart, parsePlannedStart, parseTimeOfDay,
+} from './schedule.js';
 
 export {
   BlockType, DEFAULT_GAME_END_SIGNAL, DEFAULT_GAME_MINUTES, DEFAULT_INTERVAL_SECONDS, PLAN_DURATION_MAX, PLAN_DURATION_MIN,
@@ -147,7 +149,8 @@ export function validatePlan(plan, { running = false } = {}) {
       );
     }
 
-    if (!isIntegerIn(block.durationMinutes, PLAN_DURATION_MIN, PLAN_DURATION_MAX)) {
+    // Vor einer festen Uhrzeit ergibt sich die Dauer eines Uhrzeitblocks; die eingetragene zählt nicht (3.2).
+    if (!endsAtFixedStart(plan, index) && !isIntegerIn(block.durationMinutes, PLAN_DURATION_MIN, PLAN_DURATION_MAX)) {
       error(`${label}: Die Dauer muss eine ganze Zahl von 1 bis 180 Minuten sein.`, id);
     }
 
@@ -177,6 +180,11 @@ export function validatePlan(plan, { running = false } = {}) {
     if (index !== last && !afterMidnightReported && entry.endMs > schedule.dayEndMs) {
       error(`${label} („${block.name}“) endet nach Mitternacht.`, block.id);
       afterMidnightReported = true;
+    }
+    // Uhrzeitblock bis zur festen Uhrzeit, die genau mit seinem Beginn zusammenfällt.
+    // Liegt sie davor, meldet der Folgeblock die Überschneidung.
+    if (entry.untilFixedStart && schedule.blocks[index + 1].startMs === entry.startMs) {
+      warnings.push({ blockId: block.id, message: `${label} („${block.name}“) dauert 0 min: Der folgende Block beginnt fest um ${plan.blocks[index + 1].fixedStart}, genau wenn dieser Block beginnt.` });
     }
     if (index === 0 || !block.fixedStart) return;
     const previousEnd = schedule.blocks[index - 1].endMs;

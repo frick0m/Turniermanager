@@ -24,13 +24,20 @@ describe('Einstiegsblock nach Uhrzeit (4.2)', () => {
   });
 
   it('in einer Lücke: der folgende Block', () => {
-    assert.equal(entryBlockIndex(schedule, at(12, 29)), BLOCK.GAME_3);
+    const plan = samplePlan();
+    plan.blocks[BLOCK.PENALTY].fixedStart = '13:00'; // Spiel 3 endet 12:54
+    assert.equal(entryBlockIndex(computeSchedule(plan), at(12, 57)), BLOCK.PENALTY);
+  });
+
+  it('vor einer festen Uhrzeit: die Pause davor, bis zu dieser Uhrzeit (3.2)', () => {
+    assert.equal(entryBlockIndex(schedule, at(12, 29)), BLOCK.PAUSE_2);
+    assert.equal(entryBlockIndex(schedule, at(12, 30)), BLOCK.GAME_3);
   });
 
   it('bei Überschneidung: der spätere Block', () => {
     const plan = samplePlan();
-    plan.blocks[BLOCK.GAME_3].fixedStart = '12:20';
-    assert.equal(entryBlockIndex(computeSchedule(plan), at(12, 25)), BLOCK.GAME_3);
+    plan.blocks[BLOCK.PENALTY].fixedStart = '12:50'; // Spiel 3 endet 12:54
+    assert.equal(entryBlockIndex(computeSchedule(plan), at(12, 52)), BLOCK.PENALTY);
   });
 
   it('nach dem Turnierende: letzter Block', () => {

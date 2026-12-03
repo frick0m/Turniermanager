@@ -19,6 +19,7 @@
 | Mitternacht | Kein Block darf nach Mitternacht enden, nicht nur der letzte | 8 |
 | Technisches Protokoll | Vorgezogen aus Phase 4, ergänzt um Diagnosen der Signalausgabe und Bedienaktionen (ohne Turnierinhalte) | 11.5 Nr. 16, 13 |
 | Endsignal im Spielblock | Je Spielblock abschaltbar (z. B. bei automatischer Stadionsirene), Standardwert `defaultGameEndSignal` in den Turnierangaben | 2, 5.7, 8, 8.2 |
+| Uhrzeitblock vor fester Uhrzeit | Ein Uhrzeitblock direkt vor einem Block mit fester Uhrzeit endet mit dieser; seine Dauer ergibt sich, statt eine Lücke oder Überschneidung zu erzeugen. Im Editor Anzeige statt Dauerfeld | 3.2, 4.3, 8, 8.2, 8.3 |
 
 ## Änderungen gegenüber 1.3
 
@@ -157,6 +158,7 @@ Berechnung der geplanten Zeitpunkte (Blöcke in Planreihenfolge):
 - Weitere Blöcke mit fester Uhrzeit: `geplanter Start = feste Uhrzeit am Turniertag`
 - Weitere Blöcke ohne feste Uhrzeit: `geplanter Start = geplantes Ende des Vorgängers`
 - `Geplantes Blockende = geplanter Start + Dauer`
+- Ausnahme: Ein **Uhrzeitblock (Pause, Penalty) direkt vor einem Block mit fester Uhrzeit** endet mit dieser festen Uhrzeit, frühestens mit seinem eigenen Beginn: `geplantes Blockende = max(geplanter Start, feste Uhrzeit des Folgeblocks)`. Seine Dauer ergibt sich daraus; die im Plan eingetragene Dauer hat dann keine Bedeutung. So reicht z. B. die Pause vor einem fest angesetzten Spiel immer bis zu dessen Beginn. Spielblöcke dauern immer ihre Spieldauer.
 - `Geplantes Turnierende = geplantes Ende des letzten Blocks`
 
 Die geplanten Zeitpunkte beruhen immer auf der Plandauer der Blöcke. Spieldauern, die am Turniertag abweichend eingestellt werden (4.4), verändern den Zeitplan nicht.
@@ -206,7 +208,7 @@ Der Benutzer kann den Einstiegsblock jederzeit über einen Sprung (4.6) ändern.
 - Zeitkorrekturen und Sync sind in Uhrzeitblöcken nicht vorgesehen.
 - **Pause anpassen:** Soll ein laufender Uhrzeitblock verlängert oder verkürzt werden (z. B. weil die Eisaufbereitung länger dauert), bietet die Hauptansicht **„+5 min“ / „−5 min“** und **„Ende auf HH:MM setzen“**. Damit wird der Zielzeitpunkt des Countdowns verschoben:
   - Beginnt der nächste Block im Anschluss, ändert sich die Dauer des aktiven Uhrzeitblocks.
-  - Hat der nächste Block eine feste Uhrzeit, wird diese verschoben.
+  - Hat der nächste Block eine feste Uhrzeit, wird diese verschoben; der aktive Uhrzeitblock reicht weiterhin bis dahin (3.2).
   - Die Änderung wirkt auf die Turnierkopie (8.3); alle folgenden geplanten Zeitpunkte ohne feste Uhrzeit verschieben sich entsprechend. Eine Bestätigung ist nicht nötig.
   - Wird ein bereits überfälliger Countdown dadurch wieder positiv, ist das Endsignal erneut scharf (5.7).
 - **Große Taste:** Im Uhrzeitblock zeigt die Fläche der großen Taste **„Weiter zu: ‹nächster Block›“**. Ein Tipp darauf entspricht „Nächster Block“ (4.5); der Spieltimer des Folgeblocks startet dadurch nicht. Ab Erreichen von 00:00 wird die Taste optisch hervorgehoben. Die Leertaste löst diese Funktion nicht aus (10.1).
@@ -579,7 +581,7 @@ Beispiel eines Plans:
 }
 ```
 
-Im Beispiel beginnt „Spiel 3“ fest um 12:30 statt im Anschluss um 12:28; zwischen „Pause“ und „Spiel 3“ entsteht eine Lücke von 2 Minuten. Am Ende des Abbaus ertönt kein Endsignal.
+Im Beispiel beginnt „Spiel 3“ fest um 12:30 statt im Anschluss um 12:28. Die „Pause“ davor reicht deshalb bis 12:30 und dauert 22 Minuten; die eingetragenen 20 Minuten haben keine Bedeutung (3.2). Am Ende des Abbaus ertönt kein Endsignal.
 
 Felder des Plans:
 
@@ -602,7 +604,7 @@ Felder eines Blocks:
 | `id` | String | Ja | Eindeutige Block-ID |
 | `name` | String | Ja | Anzeigename |
 | `type` | String | Ja | `normal`, `pause` oder `penalty` |
-| `durationMinutes` | Ganze Zahl | Ja | Geplante Dauer in Minuten (bei `normal`: geplante Spieldauer) |
+| `durationMinutes` | Ganze Zahl | Ja | Geplante Dauer in Minuten (bei `normal`: geplante Spieldauer). Bei einem Uhrzeitblock vor einem Block mit fester Uhrzeit ohne Bedeutung, die Dauer ergibt sich (3.2) |
 | `intervalSeconds` | Ganze Zahl oder `null` | Nein | Reihenzeit (nur `normal`); fehlend gilt als `null` = aus |
 | `fixedStart` | String oder `null` | Nein | Feste Startzeit `HH:MM` am Turniertag; fehlend = im Anschluss an den Vorgänger |
 | `endSignal` | Boolean | Nein | Nur `normal` und `pause`: Endsignal bei 00:00; fehlend gilt `true` |
@@ -616,7 +618,7 @@ Validierung – **Fehler** (Plan kann gespeichert, aber nicht geladen werden):
 - `blocks` fehlt oder ist leer.
 - Block-IDs fehlen, sind leer oder nicht eindeutig.
 - Pflichtfelder eines Blocks fehlen; Blocktyp ist ungültig.
-- `durationMinutes` ist keine ganze Zahl von 1 bis 180.
+- `durationMinutes` ist keine ganze Zahl von 1 bis 180 (nicht geprüft bei einem Uhrzeitblock vor einem Block mit fester Uhrzeit; seine Dauer ergibt sich und darf auch über 180 Minuten liegen).
 - `intervalSeconds` ist bei `pause` oder `penalty` gesetzt (ungleich `null`).
 - `intervalSeconds` ist bei `normal` gesetzt, aber keine ganze Zahl von 15 bis 300.
 - `endSignal` ist bei `penalty` gesetzt oder bei `normal` bzw. `pause` kein Boolean.
@@ -625,8 +627,9 @@ Validierung – **Fehler** (Plan kann gespeichert, aber nicht geladen werden):
 - Das geplante Turnierende liegt nach Mitternacht des Turniertags.
 
 Validierung – **Warnungen** (Plan kann geladen werden):
-- Ein Block mit fester Uhrzeit beginnt, bevor sein Vorgänger geplant endet (Überschneidung).
-- Lücken zwischen Blöcken werden als Hinweis angezeigt.
+- Ein Block mit fester Uhrzeit beginnt, bevor sein Vorgänger geplant endet (Überschneidung). Bei einem Uhrzeitblock als Vorgänger ist das der Fall, wenn die feste Uhrzeit vor dessen Beginn liegt.
+- Ein Uhrzeitblock vor einem Block mit fester Uhrzeit dauert 0 Minuten, weil die feste Uhrzeit genau auf seinen Beginn fällt.
+- Lücken zwischen Blöcken werden als Hinweis angezeigt. Vor einem Block mit fester Uhrzeit entsteht eine Lücke nur nach einem Spielblock.
 - Ein Spielblock hat keine Reihenzeit (Hinweis, da das Spiel dann ohne Buzzer läuft).
 
 Im laufenden Turnier gelten zeitliche Konflikte (feste Uhrzeit vor dem Turnierstart, Überschneidungen) nur als Warnung (3.2, 8.3). Ein geplantes Turnierende nach Mitternacht bleibt auch dort ein Fehler.
@@ -648,6 +651,8 @@ Funktionen:
 - Turnierangaben: Name, Datum, Startzeit, **Standard-Spieldauer**, **Standard-Reihenzeit** und **Standard-Endsignal** der Spielblöcke (bei einem neuen Plan vorbelegt mit 24 min, 60 s und an).
 - Blöcke hinzufügen, löschen, duplizieren und in der Reihenfolge verschieben.
 - Je Block: Name, Typ, Dauer in Minuten, Reihenzeit (nur bei `normal`, optional), Endsignal an/aus (bei `normal` und `pause`) und Beginn („im Anschluss“ oder „feste Uhrzeit“).
+- Bei einem Uhrzeitblock vor einem Block mit fester Uhrzeit zeigt der Editor statt des Dauerfelds das Ende und die sich ergebende Dauer („bis 12:30 (22 min)“, 3.2). Wird der Folgeblock wieder auf „im Anschluss“ gestellt, übernimmt der Uhrzeitblock diese Dauer, damit sich der Zeitplan nicht verschiebt (außer der Block ist in der Plankorrektur gesperrt).
+- Wird ein Block auf „feste Uhrzeit“ umgestellt, ist sein bisher geplanter Beginn vorbelegt.
 - Neue Spielblöcke übernehmen beim Anlegen die Standardwerte. Wird ein Block auf den Typ `normal` umgestellt, erhält er ebenfalls die Standardwerte. Danach kann jeder Block abweichend eingestellt werden.
 - Funktion „Standardwerte auf alle Spielblöcke anwenden“ (mit Bestätigung): Die App listet vorher die Spielblöcke mit abweichenden Werten auf, die dabei überschrieben würden.
 - Die geplanten Start- und Endzeiten aller Blöcke werden beim Bearbeiten sofort als Uhrzeiten angezeigt. Ändert sich eine Dauer, verschieben sich alle folgenden Blöcke ohne feste Uhrzeit.
@@ -667,7 +672,7 @@ Ein laufendes Turnier arbeitet mit der **Turnierkopie** des geladenen Plans. Sie
 **Übernehmen:** Korrekturen an der Turnierkopie werden mit **„In laufendes Turnier übernehmen“** wirksam. Es gibt genau eine Bestätigung; ändert sich dabei die Startzeit-Uhrzeit und gibt es feste Uhrzeiten, enthält sie die Frage zum Mitverschieben (3.2).
 - Änderbar sind Name und Startzeit des Turniers sowie alle Blöcke ohne gestarteten Durchlauf, die nicht aktiv sind: Dauer, Typ, Reihenzeit, Endsignal, Name und Beginn. Standardwerte sind im Korrekturmodus ausgeblendet; für alle folgenden Spiele dient die Laufzeitvorgabe (4.12).
 - Neue Blöcke können nur **hinter** dem aktiven Block eingefügt werden; Blöcke können nur innerhalb des Bereichs hinter dem aktiven Block verschoben oder dort gelöscht werden.
-- Beim **aktiven Uhrzeitblock** ist die Dauer änderbar (in der Regel einfacher über „Pause anpassen“, 4.3).
+- Beim **aktiven Uhrzeitblock** ist die Dauer änderbar (in der Regel einfacher über „Pause anpassen“, 4.3). Reicht er bis zur festen Uhrzeit des Folgeblocks (3.2), wird sein Ende über diese Uhrzeit geändert.
 - Blöcke mit gestartetem Durchlauf und ein aktiver Spielblock sind gesperrt und bleiben unverändert. Alle bisherigen Durchläufe bleiben erhalten.
 - Bei Spielblöcken, für die eine Laufzeitvorgabe gilt, zeigt der Editor „Vorgabe aktiv – überschreibt Spieldauer/Reihenzeit“ (4.12).
 - Nach der Übernahme werden die geplanten Zeitpunkte aller Blöcke neu berechnet; die Zeitplanabweichung kann sich dadurch sprunghaft ändern. Spieluhr, Buzzer-Marken und Laufzeitvorgaben bleiben unverändert. Springt ein Countdown dabei über 00:00, ertönt kein Endsignal. Die Kennzeichnung „übersprungen“ wird neu bestimmt (nur Blöcke vor dem aktiven Block, 6.3).

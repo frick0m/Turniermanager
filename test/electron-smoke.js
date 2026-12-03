@@ -491,6 +491,9 @@ async function runUiFlow(contents) {
   await u.click('correct-plan');
   await wait(200);
   check(await u.visible('editor') && await u.visible('control-bar'), 'Plankorrektur mit fester Steuerleiste');
+  const derivedPause = await u.text('row-derived-4');
+  check(/^bis 12:30 \(\d+ min\)$/.test(derivedPause ?? '') && !(await u.visible('row-duration-4')),
+    'Pause vor fester Uhrzeit: Ende statt Dauerfeld (3.2)', derivedPause);
   check(/gesperrt/.test(await u.text('editor-row-1')), 'Aktives Spiel in der Korrektur gesperrt', await u.text('editor-row-1'));
   await u.key('Space');
   check(await u.text('bar-primary') === 'Pause', 'Leertaste wirkt auch im Editor', await u.text('bar-primary'));

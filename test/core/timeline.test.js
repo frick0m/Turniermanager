@@ -123,13 +123,15 @@ describe('Pause anpassen (4.3)', () => {
     assert.equal(list[BLOCK.GAME_3].plannedStartMs, wallAt(12, 30), 'feste Uhrzeit bleibt');
   });
 
-  it('Folgeblock mit fester Uhrzeit: diese wird verschoben', () => {
+  it('Folgeblock mit fester Uhrzeit: diese wird verschoben, die Pause reicht bis dahin', () => {
     const d = loaded(12, 15);
     assert.equal(active(d).index, BLOCK.PAUSE_2);
+    assert.equal(q.blockList(d.state)[BLOCK.PAUSE_2].durationMinutes, 22, '12:08 bis 12:30');
     d.dispatch(E.CLOCK_BLOCK_SET_END, { targetMs: countdownTarget(d) + 5 * MIN });
     assert.equal(countdownTarget(d), wallAt(12, 35));
     assert.equal(q.tournamentPlan(d.state).blocks[BLOCK.GAME_3].fixedStart, '12:35');
-    assert.equal(q.blockList(d.state)[BLOCK.PAUSE_2].durationMinutes, 20);
+    assert.equal(q.tournamentPlan(d.state).blocks[BLOCK.PAUSE_2].durationMinutes, 20, 'eingetragene Dauer unverändert');
+    assert.equal(q.blockList(d.state)[BLOCK.PAUSE_2].durationMinutes, 27);
   });
 
   it('Ende auf HH:MM setzen und −5 min', () => {

@@ -50,6 +50,9 @@ const gameKind = Object.freeze({
   /** Wird ein Block auf `normal` umgestellt, erhält er auch die Standard-Spieldauer (8.2). */
   takesDefaultDurationOnTypeChange: true,
 
+  /** Ein Spiel dauert immer seine Spieldauer, auch vor einer festen Uhrzeit (3.2). */
+  endsAtNextFixedStart: false,
+
   defaultName(plan) {
     return `Spiel ${plan.blocks.filter((block) => block.type === BlockType.GAME).length + 1}`;
   },
@@ -150,6 +153,9 @@ function clockKind({ type, musicAllowed, endSignal, defaultName, defaultDuration
 
     /** Beim Umstellen auf einen Uhrzeitblock bleibt die bisherige Dauer. */
     takesDefaultDurationOnTypeChange: false,
+
+    /** Vor einer festen Uhrzeit endet der Uhrzeitblock mit dieser; die Dauer ergibt sich (3.2, 4.3). */
+    endsAtNextFixedStart: true,
 
     defaultName() {
       return defaultName;

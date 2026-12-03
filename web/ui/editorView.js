@@ -11,7 +11,7 @@ import {
   BlockType, blockEndSignal, planGameEndSignal, planStartDate, planStartTime, validatePlan,
 } from '../core/plan.js';
 import {
-  computeSchedule, localDateString, parsePlannedStart, parseTimeOfDay,
+  computeScheduleIfPossible, endsAtFixedStart, localDateString, scheduledMinutes,
 } from '../core/schedule.js';
 import { INTERVAL_MAX_S, INTERVAL_MIN_S } from '../core/time.js';
 import { confirmDialog } from './dialog.js';
@@ -52,15 +52,6 @@ const START_OPTIONS = [
 function parseMinutes(text) {
   const value = String(text ?? '').trim();
   return /^\d{1,3}$/.test(value) ? Number(value) : null;
-}
-
-/** Geplante Zeiten, sofern der Entwurf sie zulässt (gültiger Start, Dauern, feste Uhrzeiten); sonst null. */
-function safeSchedule(plan) {
-  if (!parsePlannedStart(plan.plannedStart) || plan.blocks.length === 0) return null;
-  const computable = plan.blocks.every((block, index) => Number.isInteger(block.durationMinutes)
-    && block.durationMinutes >= 1
-    && (index === 0 || !block.fixedStart || parseTimeOfDay(block.fixedStart)));
-  return computable ? computeSchedule(plan) : null;
 }
 
 /**
@@ -190,13 +181,19 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
   }
 
   // ------------------------------------------------------------ Blöcke
+  /** In der Plankorrektur gesperrt (8.3)? */
+  function isLockedBlock(block) {
+    return isCorrection() && Boolean(block) && context.lockedBlockIds.includes(block.id);
+  }
+
   function lockState(block, index) {
     if (!isCorrection()) return { locked: false, durationOnly: false, fixedPosition: false, label: '' };
-    const locked = context.lockedBlockIds.includes(block.id);
+    const locked = isLockedBlock(block);
     const durationOnly = context.activeClockBlockId === block.id;
     const fixedPosition = index <= context.activeIndex;
     let label = '';
     if (locked) label = index === context.activeIndex ? 'aktiv – gesperrt' : 'bereits gelaufen – gesperrt';
+    else if (durationOnly && endsAtFixedStart(draft, index)) label = 'aktiv – Ende über die feste Uhrzeit des folgenden Blocks';
     else if (durationOnly) label = 'aktiv – nur Dauer änderbar';
     const affected = context.defaultsAffected[block.id];
     if (affected) {
@@ -229,6 +226,13 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
       },
     });
     durationField.value = String(block.durationMinutes ?? '');
+    // Vor einer festen Uhrzeit ergibt sich die Dauer eines Uhrzeitblocks: Anzeige statt Eingabefeld (3.2).
+    const derived = endsAtFixedStart(draft, index)
+      ? el('span', {
+        class: 'row-derived', attrs: { title: 'Endet mit der festen Uhrzeit des folgenden Blocks' }, dataset: { testid: `row-derived-${index}` },
+      })
+      : null;
+    const durationCell = derived ?? el('label', { class: 'row-field' }, [durationField, el('span', { text: 'min' })]);
 
     // Typabhängige Felder: Reihenzeit (Spielblock), Endsignal (Spiel- und Pausenblock).
     const typeSpecific = [];
@@ -251,11 +255,13 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
     const startSelect = selectField({
       options: START_OPTIONS, value: block.fixedStart ? 'fixed' : 'after', label: 'Beginn', testid: `row-start-${index}`,
       onChange: (value) => {
-        let fixedStart = null;
-        if (value === 'fixed') {
-          const schedule = safeSchedule(draft);
-          fixedStart = schedule ? formatTimeOfDay(schedule.blocks[index].startMs) : '12:00';
+        if (value === 'after') {
+          structural(edit.startAfterPrevious(draft, index, { keepPrevious: isLockedBlock(draft.blocks[index - 1]) }));
+          return;
         }
+        // Vorschlag: der bisher geplante Beginn – so bleibt der Zeitplan zunächst gleich.
+        const schedule = computeScheduleIfPossible(draft);
+        const fixedStart = schedule ? formatTimeOfDay(schedule.blocks[index].startMs) : '12:00';
         structural(edit.updateBlock(draft, index, { fixedStart }));
       },
     });
@@ -297,7 +303,7 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
         times,
         nameField,
         typeSelect,
-        el('label', { class: 'row-field' }, [durationField, el('span', { text: 'min' })]),
+        durationCell,
         ...typeSpecific,
         startSelect,
         fixedField,
@@ -307,7 +313,9 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
       issues,
     ]);
     if (lock.locked) item.classList.add('locked');
-    return { item, times, issues, blockId: block.id };
+    return {
+      item, times, derived, issues, blockId: block.id,
+    };
   }
 
   function buildRows() {
@@ -335,10 +343,11 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
       ...warnings.map((e) => ({ ...e, kind: 'warning' })),
       ...hints.map((e) => ({ ...e, kind: 'hint' })),
     ];
-    const schedule = safeSchedule(draft);
+    const schedule = computeScheduleIfPossible(draft);
     rows.forEach((row, index) => {
       const entry = schedule?.blocks[index];
       setText(row.times, entry ? `${formatTimeOfDay(entry.startMs)}–${formatTimeOfDay(entry.endMs)}` : '––:––');
+      if (row.derived) setText(row.derived, entry ? `bis ${formatTimeOfDay(entry.endMs)} (${scheduledMinutes(entry)} min)` : 'bis zur festen Uhrzeit');
       row.issues.replaceChildren(...issueItems(all.filter((i) => i.blockId === row.blockId)));
     });
     const planLevel = all.filter((i) => i.blockId === null || !rows.some((r) => r.blockId === i.blockId));
