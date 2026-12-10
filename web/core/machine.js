@@ -17,7 +17,7 @@
 import { EventType, assertValidEvent } from './events.js';
 import { GapKind, classifyTickGap } from './ticks.js';
 import { validatePlan } from './plan.js';
-import { UNDO_WINDOW_MS } from './time.js';
+import { SyncDirection, UNDO_WINDOW_MS } from './time.js';
 import * as tm from './tournament.js';
 import * as clockBlocks from './clockBlocks.js';
 import * as correction from './correction.js';
@@ -137,7 +137,10 @@ const handlers = {
   [EventType.DEFAULT_CLEAR]: withTournament((t, { payload }) => tm.clearDefault(t, payload.field)),
   [EventType.REMAINING_ADJUST]: withTournament((t, { at, payload }) => tm.adjustRemaining(t, payload.deltaMs, at)),
   [EventType.REMAINING_SET]: withTournament((t, { at, payload }) => tm.setRemaining(t, payload.remainingMs, at)),
-  [EventType.SYNC]: withTournament((t, { at }) => tm.syncGame(t, at)),
+  // Ohne bzw. mit unbekannter Richtung gilt ▼ (Normalfall: App geht nach).
+  [EventType.SYNC]: withTournament((t, { at, payload }) => (
+    tm.syncGame(t, at, payload?.direction === SyncDirection.UP ? SyncDirection.UP : SyncDirection.DOWN)
+  )),
 
   [EventType.BLOCK_NEXT]: blockChange((t, { at, payload }) => tm.nextBlock(t, payload?.mode, at)),
   [EventType.BLOCK_JUMP]: blockChange((t, { at, payload }) => tm.jumpToBlock(t, payload.index, payload.mode, at)),

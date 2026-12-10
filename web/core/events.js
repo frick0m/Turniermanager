@@ -46,7 +46,7 @@ export const EventType = Object.freeze({
   REMAINING_ADJUST: 'remaining/adjust',
   /** payload: { remainingMs } – gilt ab diesem Zeitpunkt */
   REMAINING_SET: 'remaining/set',
-  /** Sync im 10-Sekunden-Raster. */
+  /** Sync im 10-Sekunden-Raster (5.3). payload?: { direction: 'down' | 'up' } – ohne Angabe ▼ */
   SYNC: 'remaining/sync',
 
   /** payload: { mode?: 'restart' | 'continue' } */

@@ -33,9 +33,25 @@ export function displayedSeconds(remainingMs) {
   return Math.max(0, Math.ceil((remainingMs - EPSILON_MS) / SECOND_MS));
 }
 
-/** Nächstgelegener 10-Sekunden-Wert (5.3). */
-export function nearestSyncValue(remainingMs) {
-  return Math.round(remainingMs / SYNC_GRID_MS) * SYNC_GRID_MS;
+/**
+ * Reaktionszeit beim Sync (5.3): Der Zeitnehmer drückt erst kurz nach dem Sprung
+ * der Tafel. So viel darf die App in der „falschen“ Richtung abweichen.
+ */
+export const SYNC_REACTION_TOLERANCE_MS = 1 * SECOND_MS;
+
+/** Richtung des Sync (5.3): ▼ App geht nach (Normalfall), ▲ App geht vor. */
+export const SyncDirection = Object.freeze({ DOWN: 'down', UP: 'up' });
+
+/**
+ * Ziel-Restzeit eines Sync im 10-Sekunden-Raster (5.3).
+ * ▼ rundet ab: App bis knapp 9 s hinter oder bis 1 s vor der Tafel.
+ * ▲ rundet auf: App bis knapp 9 s vor oder bis 1 s hinter der Tafel.
+ */
+export function syncValue(remainingMs, direction = SyncDirection.DOWN) {
+  if (direction === SyncDirection.UP) {
+    return Math.max(0, Math.ceil((remainingMs - SYNC_REACTION_TOLERANCE_MS) / SYNC_GRID_MS) * SYNC_GRID_MS);
+  }
+  return Math.floor((remainingMs + SYNC_REACTION_TOLERANCE_MS) / SYNC_GRID_MS) * SYNC_GRID_MS;
 }
 
 export function clamp(value, min, max) {

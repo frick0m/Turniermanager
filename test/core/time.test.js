@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  displayedSeconds, isValidGameDuration, isValidInterval, nearestSyncValue, parseClockInput,
+  SYNC_REACTION_TOLERANCE_MS, SyncDirection, displayedSeconds, isValidGameDuration, isValidInterval,
+  parseClockInput, syncValue,
 } from '../../web/core/time.js';
 
 describe('Aufrundung der Restzeit wie die Stadionuhr (5.1)', () => {
@@ -25,12 +26,34 @@ describe('Aufrundung der Restzeit wie die Stadionuhr (5.1)', () => {
   });
 });
 
-describe('Sync-Raster (5.3)', () => {
-  it('rundet auf den nächstgelegenen 10-Sekunden-Wert', () => {
-    assert.equal(nearestSyncValue(23 * 60_000 + 52_300), 23 * 60_000 + 50_000);
-    assert.equal(nearestSyncValue(23 * 60_000 + 45_100), 23 * 60_000 + 50_000);
-    assert.equal(nearestSyncValue(23 * 60_000 + 44_900), 23 * 60_000 + 40_000);
-    assert.equal(nearestSyncValue(4_900), 0);
+describe('Sync-Raster mit Reaktionstoleranz (5.3)', () => {
+  // Die Tafel springt auf 23:50; der Zeitnehmer drückt kurz danach.
+  const TAFEL = 23 * 60_000 + 50_000;
+
+  it('Sync ▼ (Standard): App bis knapp 9 s hinter der Tafel → abrunden', () => {
+    assert.equal(syncValue(TAFEL + 2_300), TAFEL);
+    assert.equal(syncValue(TAFEL + 8_900, SyncDirection.DOWN), TAFEL);
+    assert.equal(syncValue(TAFEL), TAFEL);
+  });
+
+  it('Sync ▼: bis 1 s vor der Tafel (Reaktionszeit) bleibt der Wert der Tafel', () => {
+    assert.equal(syncValue(TAFEL - 300), TAFEL);
+    assert.equal(syncValue(TAFEL - SYNC_REACTION_TOLERANCE_MS), TAFEL);
+    // Mehr als 1 s voraus landet 10 s tiefer – dafür gibt es Sync ▲.
+    assert.equal(syncValue(TAFEL - 1_500), TAFEL - 10_000);
+  });
+
+  it('Sync ▲: App bis knapp 9 s vor der Tafel → aufrunden, bis 1 s dahinter bleibt der Wert', () => {
+    assert.equal(syncValue(TAFEL - 8_500, SyncDirection.UP), TAFEL);
+    assert.equal(syncValue(TAFEL + 800, SyncDirection.UP), TAFEL);
+    assert.equal(syncValue(TAFEL + SYNC_REACTION_TOLERANCE_MS, SyncDirection.UP), TAFEL);
+    assert.equal(syncValue(TAFEL + 1_500, SyncDirection.UP), TAFEL + 10_000);
+  });
+
+  it('am Spielende: ▼ erreicht 00:00, ▲ nie unter 00:00', () => {
+    assert.equal(syncValue(4_900), 0);
+    assert.equal(syncValue(8_900), 0);
+    assert.equal(syncValue(500, SyncDirection.UP), 0);
   });
 });
 

@@ -18,8 +18,9 @@
 | Spielblock wartet („Wartet auf Pfiff“) | Spieldauer und Reihenzeit prüfen, ggf. ändern |
 | **Anpfiff** | **Leertaste** (oder große Taste „Start“) |
 | Unterbrechung / Pfiff | **Leertaste** = Pause, nochmals **Leertaste** = Weiter |
-| Stadionuhr springt auf einen glatten 10-s-Wert (z. B. 23:50) | **`S`** = Sync: Restzeit auf genau diesen Wert |
-| Abweichung größer als 5 s | **↑ / ↓** = ±1 s, **Shift + ↑ / ↓** = ±10 s, oder Restzeit direkt eingeben |
+| Stadionuhr springt auf einen glatten 10-s-Wert (z. B. 23:50), App zeigt mehr (z. B. 23:56) | **`S`** = Sync ▼: Restzeit auf genau diesen Wert (Normalfall) |
+| … App zeigt weniger (z. B. 23:44) | **Shift + `S`** = Sync ▲ |
+| Abweichung größer als 9 s | **↑ / ↓** = ±1 s, **Shift + ↑ / ↓** = ±10 s, oder Restzeit direkt eingeben |
 | Reihenwechsel | Buzzer ertönt von selbst an den Marken (Spieldauer − n × Reihenzeit) |
 | 00:00 | Endsignal ertönt (außer im Plan für das Spiel abgeschaltet, z. B. wegen Stadionsirene); danach **„Nächster Block“** |
 

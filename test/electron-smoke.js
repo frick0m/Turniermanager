@@ -374,6 +374,12 @@ async function runUiFlow(contents) {
   check(toSeconds(await u.text('main-time')) === paused - 9, 'Shift+↓ = −10 s', await u.text('main-time'));
   await u.key('S');
   check(/Sync nur bei laufendem Spiel/.test(await u.text('hint')), 'S bei pausiertem Spiel zeigt Hinweis', await u.text('hint'));
+  await u.js("document.querySelector('[data-testid=\"hint\"]').textContent = ''");
+  await u.key('S', ['shift']);
+  check(/Sync nur bei laufendem Spiel/.test(await u.text('hint')) && toSeconds(await u.text('main-time')) === paused - 9,
+    'Shift+S (Sync ▲) bei pausiertem Spiel zeigt Hinweis, ändert nichts', await u.text('hint'));
+  check(await u.visible('sync') && await u.visible('sync-up') && (await u.text('sync')) === 'Sync ▼',
+    'Sync ▼ und ▲ im Spielblock sichtbar (5.3)', await u.text('sync'));
 
   await u.click('next-block');
   await wait(150);

@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
 
 ## [Unveröffentlicht]
 
+### Geändert
+- Sync in zwei Richtungen mit 1 s Reaktionstoleranz: **Sync ▼** (`S`, Normalfall) rundet ab und gleicht eine App aus, die bis knapp 9 s hinter der Tafel liegt (bisher ±5 s um den nächstgelegenen Wert, was bei verspätetem Start oft auf den falschen Wert sprang). **Sync ▲** (`Shift`+`S`, neuer schmaler Knopf daneben) rundet auf, wenn die App vorgeht.
+
 ## [0.2.0] – 2026-12-10
 
 Testbuild (Entscheidung 5 in `Doc/Teil5.md`: `0.x` bis zum bestandenen Abnahmetest, dann `1.0.0`). Erste Ausgabe; enthält alles seit Projektbeginn.

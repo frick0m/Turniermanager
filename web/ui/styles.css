@@ -241,7 +241,11 @@ button.danger { border-color: var(--danger); }
 .primary-button[data-action="nextBlock"] { background: var(--pause-block); font-size: 2rem; }
 .primary-button[data-action="none"] { background: var(--surface-2); color: var(--muted); }
 .sync-button { min-width: 9rem; font-size: 1.8rem; font-weight: 700; }
-.sync-button.unavailable { opacity: 0.45; }
+/* Sync ▲ (App geht vor) ist der seltene Fall: schmaler neben Sync ▼. */
+.sync-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.sync-row .sync-button { flex: 1; }
+.sync-up-button { font-size: 1.5rem; padding: 0 0.75rem; }
+.sync-button.unavailable, .sync-up-button.unavailable { opacity: 0.45; }
 
 .correction-panel { display: grid; gap: 0.75rem; }
 .corrections { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -434,6 +438,7 @@ button.danger { border-color: var(--danger); }
 .bar-primary[data-action="none"] { background: var(--surface-2); color: var(--muted); }
 .bar-sync { min-height: 80px; min-width: 8rem; font-size: 1.5rem; font-weight: 700; }
 .bar-sync.unavailable { opacity: 0.45; }
+.bar-sync-up { min-width: var(--touch); padding: 0 0.75rem; }
 
 .dialog-input { width: 100%; margin-top: 0.5rem; }
 .row-actions { display: flex; gap: 0.4rem; margin-left: auto; }
@@ -699,7 +704,7 @@ button:active:not(:disabled) { filter: brightness(1.3); transform: scale(0.98); 
   .hero { grid-template-columns: auto minmax(25vw, 1fr); gap: 0.5rem; align-items: stretch; }
   .hero .primary-row { flex-direction: column; gap: 0.5rem; }
   .hero .primary-button { min-height: 120px; }
-  .hero .sync-button { flex: none; }
+  .hero .sync-row { flex: none; }
   /* Breite für die Zeit = Hauptspalte − große Taste (25vw) − Abstand (0,5rem); Faktor 1,9 wie oben.
      Die Ränder sind schmal, damit die Ziffern auch bei 1280 × 800 noch 20 % der Höhe erreichen. */
   .main-time { font-size: min(30vh, calc((190cqi - 47.5vw - 0.95rem) / var(--chars))); }

@@ -2,7 +2,9 @@
 // Zeigt an und nimmt Eingaben entgegen; alle Werte kommen aus queries.js.
 
 import * as q from '../core/queries.js';
-import { INTERVAL_MAX_S, INTERVAL_MIN_S, MINUTE_MS } from '../core/time.js';
+import {
+  INTERVAL_MAX_S, INTERVAL_MIN_S, MINUTE_MS, SyncDirection,
+} from '../core/time.js';
 import { button, el, setDisabled, setFieldValue, setHidden, setText, timeField } from './dom.js';
 import {
   blockTypeLabel, formatCountdown, formatDeviation, formatDuration, formatElapsed, formatGameClock, formatInterval,
@@ -67,7 +69,14 @@ export function createMainView(actions) {
   ]);
 
   const primary = button('', () => actions.primary(), { class: 'primary-button', testid: 'primary' });
-  const syncButton = button('Sync', () => actions.sync(), { class: 'sync-button', testid: 'sync', title: 'Taste S' });
+  // Sync ▼ ist der Normalfall (App geht nach), Sync ▲ für eine vorgehende App (5.3).
+  const syncButton = button('Sync ▼', () => actions.sync(SyncDirection.DOWN), {
+    class: 'sync-button', testid: 'sync', title: 'Taste S – App geht nach: auf den 10-s-Wert darunter',
+  });
+  const syncUpButton = button('▲', () => actions.sync(SyncDirection.UP), {
+    class: 'sync-up-button', testid: 'sync-up', title: 'Shift+S – App geht vor: auf den 10-s-Wert darüber',
+  });
+  const syncRow = el('div', { class: 'sync-row' }, [syncButton, syncUpButton]);
 
   // --- Zeitkorrektur
   const corrections = el('div', { class: 'corrections' }, [
@@ -158,7 +167,7 @@ export function createMainView(actions) {
   // (16:9 ohne Scrollen), im Hochformat untereinander (styles.css).
   const hero = el('div', { class: 'hero' }, [
     el('div', { class: 'time-column' }, [mainTime, gameInfo, lineChange, clockBlockInfo]),
-    el('div', { class: 'primary-row' }, [primary, syncButton]),
+    el('div', { class: 'primary-row' }, [primary, syncRow]),
   ]);
 
   const root = el('section', { class: 'main-view', dataset: { testid: 'main-view' } }, [
@@ -307,8 +316,10 @@ export function createMainView(actions) {
     primary.dataset.action = primaryInfo.action;
 
     // Sync und Korrektur nur in Spielblöcken
-    setHidden(syncButton, !clock);
-    syncButton.classList.toggle('unavailable', !q.syncAvailability(state, mono).available);
+    setHidden(syncRow, !clock);
+    const syncUnavailable = !q.syncAvailability(state, mono).available;
+    syncButton.classList.toggle('unavailable', syncUnavailable);
+    syncUpButton.classList.toggle('unavailable', syncUnavailable);
     setHidden(correctionPanel, !clock);
 
     setHidden(settingsPanel, !clock?.settingsEditable);

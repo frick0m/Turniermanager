@@ -6,7 +6,9 @@ import { EventType as E } from '../core/events.js';
 import * as q from '../core/queries.js';
 import { planStartDate, planStartTime, validatePlan, withStartDate } from '../core/plan.js';
 import { localDateString, parsePlannedStart, timeOnTournamentDay } from '../core/schedule.js';
-import { MINUTE_MS, parseClockInput, REMAINING_MAX_MS, SECOND_MS, isValidGameDuration } from '../core/time.js';
+import {
+  MINUTE_MS, parseClockInput, REMAINING_MAX_MS, SECOND_MS, SyncDirection, isValidGameDuration,
+} from '../core/time.js';
 import { confirmDialog, messageDialog, openDialog } from './dialog.js';
 import {
   formatDuration, formatGameClock, formatInterval, formatLongDate, parseTimeInput,
@@ -78,9 +80,10 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
       }
     },
 
-    sync() {
+    /** Sync ▼ bzw. ▲ (5.3). @param {string} [direction] SyncDirection, Standard ▼ */
+    sync(direction = SyncDirection.DOWN) {
       const availability = q.syncAvailability(state(), mono());
-      if (availability.available) store.dispatch(E.SYNC);
+      if (availability.available) store.dispatch(E.SYNC, { direction });
       else hintIfNeeded(availability);
     },
 

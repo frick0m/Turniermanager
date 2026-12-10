@@ -7,7 +7,9 @@
 //
 // Alle Funktionen sind rein und liefern ein neues Timer-Objekt.
 
-import { REMAINING_MAX_MS, clamp, nearestSyncValue } from './time.js';
+import {
+  REMAINING_MAX_MS, SyncDirection, clamp, syncValue,
+} from './time.js';
 
 export const TimerStatus = Object.freeze({
   STOPPED: 'stopped',
@@ -112,14 +114,16 @@ export function adjustBy(timer, deltaMs, mono) {
 }
 
 /**
- * Sync auf den nächsten 10-Sekunden-Wert (5.3), nur bei laufendem Timer.
+ * Sync im 10-Sekunden-Raster (5.3), nur bei laufendem Timer: ▼ abrunden, ▲ aufrunden,
+ * jeweils mit Reaktionstoleranz (`syncValue`).
  * Erreicht die Restzeit dabei 00:00, wechselt der Timer nach `finished`;
  * anders als bei einer Korrektur gilt das als Erreichen von 00:00 (Endsignal, 5.7).
+ * @param {string} [direction] SyncDirection
  * @returns {{ timer: Timer, reachedZero: boolean }}
  */
-export function sync(timer, mono) {
+export function sync(timer, mono, direction = SyncDirection.DOWN) {
   if (timer.status !== TimerStatus.RUNNING) return { timer, reachedZero: false };
-  const target = nearestSyncValue(remainingAt(timer, mono));
+  const target = syncValue(remainingAt(timer, mono), direction);
   const next = setRemaining(timer, target, mono);
   return { timer: next, reachedZero: target === 0 };
 }

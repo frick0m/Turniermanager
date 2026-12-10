@@ -3,6 +3,7 @@
 // auch im Editor und in den Einstellungen bedienbar.
 
 import * as q from '../core/queries.js';
+import { SyncDirection } from '../core/time.js';
 import { button, el, setHidden, setText } from './dom.js';
 import { formatCountdown, formatGameClock, timerStatusLabel } from './format.js';
 
@@ -11,10 +12,11 @@ export function createControlBar(actions) {
   const status = el('span', { class: 'bar-status' });
   const time = el('span', { class: 'bar-time', dataset: { testid: 'bar-time' } });
   const primary = button('', () => actions.primary(), { class: 'bar-primary', testid: 'bar-primary' });
-  const sync = button('Sync', () => actions.sync(), { class: 'bar-sync' });
+  const sync = button('Sync ▼', () => actions.sync(SyncDirection.DOWN), { class: 'bar-sync', title: 'Taste S' });
+  const syncUp = button('▲', () => actions.sync(SyncDirection.UP), { class: 'bar-sync bar-sync-up', title: 'Shift+S' });
   const undo = button('', () => actions.undo(), { class: 'bar-undo', testid: 'bar-undo' });
   const root = el('div', { class: 'control-bar', dataset: { testid: 'control-bar' } }, [
-    el('div', { class: 'bar-info' }, [blockName, status]), time, primary, sync, undo,
+    el('div', { class: 'bar-info' }, [blockName, status]), time, primary, sync, syncUp, undo,
   ]);
 
   const labels = {
@@ -38,8 +40,11 @@ export function createControlBar(actions) {
     setText(primary, action.action === q.PrimaryAction.NEXT_BLOCK
       ? `Weiter zu: ${action.targetName}` : (labels[action.action] ?? '–'));
     primary.dataset.action = action.action;
-    setHidden(sync, !clock);
-    sync.classList.toggle('unavailable', !q.syncAvailability(state, now.mono).available);
+    const syncUnavailable = !q.syncAvailability(state, now.mono).available;
+    for (const node of [sync, syncUp]) {
+      setHidden(node, !clock);
+      node.classList.toggle('unavailable', syncUnavailable);
+    }
 
     // Rückgängig mit sichtbarer Restfrist (4.7), auch nach „Weiter zu …“ aus der Leiste.
     const undoMs = q.undoRemainingMs(state, now.mono);

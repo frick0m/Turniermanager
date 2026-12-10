@@ -358,8 +358,8 @@ export const adjustRemaining = (t, deltaMs, at) => correctActiveGame(t, at, (tm)
 /** Absolute Korrektur, gültig ab `at` (5.2). @returns {{ tournament, signals }} */
 export const setRemaining = (t, remainingMs, at) => correctActiveGame(t, at, (tm) => ({ timer: timer.setRemaining(tm, remainingMs, at.mono) }));
 
-/** Sync (5.3); Sync auf 00:00 löst das Endsignal aus. @returns {{ tournament, signals }} */
-export const syncGame = (t, at) => correctActiveGame(t, at, (tm) => timer.sync(tm, at.mono));
+/** Sync ▼/▲ (5.3); Sync auf 00:00 löst das Endsignal aus. @returns {{ tournament, signals }} */
+export const syncGame = (t, at, direction) => correctActiveGame(t, at, (tm) => timer.sync(tm, at.mono, direction));
 
 /**
  * Zeitablauf von `fromMono` bis `toMono` (5.5, 5.7): erreichte offene Marken

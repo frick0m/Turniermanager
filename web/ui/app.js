@@ -173,7 +173,7 @@ export function mountApp(root, {
 
   installFixedKeys({
     space: () => actions.space(),
-    sync: () => actions.sync(),
+    sync: (direction) => actions.sync(direction),
     adjust: (seconds) => actions.adjust(seconds),
   });
 

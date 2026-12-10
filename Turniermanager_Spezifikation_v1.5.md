@@ -37,7 +37,7 @@
 | Spielblöcke | Timer startet nie automatisch, sondern erst mit dem Pfiff (Start); Musik ist ab Aktivierung aus | 4.4 |
 | Spieldauer und Reihenzeit | Vor dem Start je Spiel einstellbar, auch als Vorgabe für alle folgenden Spiele; danach nur über „Block neu starten“ | 4.4, 4.12 |
 | Buzzer | Hängen an der Restzeit (feste Marken ab Spieldauer), damit sie nach Korrektur synchron zur Stadionuhr bleiben | 5.4, 5.5 |
-| Sync | Ein Tastendruck gleicht die Restzeit im 10-Sekunden-Raster auf die Stadionuhr ab | 5.3 |
+| Sync | Ein Tastendruck gleicht die Restzeit im 10-Sekunden-Raster auf die Stadionuhr ab (▼ App geht nach, ▲ App geht vor) | 5.3 |
 | Anzeige | Restzeit wird wie die Tafel aufgerundet | 5.1 |
 | Bedienung | Große Start/Pause/Weiter-Taste; feste Tasten für Start/Pause/Weiter, Sync und ±1 s | 10.1 |
 | Durchläufe | Jede Aktivierung eines Blocks wird als eigener, später unveränderlicher Durchlauf geführt | 4.1 |
@@ -365,7 +365,11 @@ Regeln:
 
 Für den schnellen Abgleich mit der Stadionuhr gibt es die Funktion **„Sync“** (Schaltfläche und Taste `S`, 10.1):
 - Der Benutzer betätigt „Sync“ genau in dem Moment, in dem die Stadionuhr auf einen glatten 10-Sekunden-Wert springt (z. B. 23:50, 23:40 … oder 22:30).
-- Die Restzeit des Tools wird exakt auf den nächstgelegenen 10-Sekunden-Wert gesetzt (`X,000`). Damit lassen sich Abweichungen bis knapp unter 5 Sekunden mit einem Tastendruck ausgleichen. Größere Abweichungen werden mit den relativen Korrekturen (5.2) ausgeglichen.
+- Es gibt zwei Richtungen, beide setzen die Restzeit exakt auf einen 10-Sekunden-Wert (`X,000`) und berücksichtigen die Reaktionszeit des Zeitnehmers (Toleranz 1 s):
+  - **Sync ▼** (Taste `S`, Normalfall – die App wird nach dem Pfiff gestartet und geht nach): rundet ab. Ausgeglichen wird eine App, die bis knapp 9 s hinter oder bis 1 s vor der Tafel liegt. Beispiel: Tafel springt auf 23:50, App zeigt 23:56 → 23:50.
+  - **Sync ▲** (`Shift`+`S`, App geht vor, z. B. nach einer zu großen Korrektur): rundet auf. Ausgeglichen wird eine App, die bis knapp 9 s vor oder bis 1 s hinter der Tafel liegt.
+  - Größere Abweichungen werden mit den relativen Korrekturen (5.2) ausgeglichen.
+  - Frühere Fassung: Sync rundete auf den nächstgelegenen Wert (±5 s). Das scheiterte im Normalfall, wenn die App mehr als 5 s nachging.
 - Der erste Abgleich ist damit bereits 10 Sekunden nach dem Pfiff möglich, also lange vor dem ersten Reihenwechsel – auch bei Reihenzeiten wie 90 Sekunden (erste Marke 22:30).
 - Sync ist nur im Status `running` verfügbar. In anderen Status und in Uhrzeitblöcken zeigt die Sync-Taste einen optischen Hinweis (z. B. „Sync nur bei laufendem Spiel – erst ‚Weiter‘“), statt nichts zu tun.
 - Für überschrittene oder genau getroffene Buzzer-Marken gilt die Nachhol-Regel (5.5).
@@ -742,7 +746,7 @@ Die Hauptansicht enthält:
 - deutlich hervorgehobenen Blocknamen,
 - große Hauptzeit (Restzeit bzw. Countdown),
 - eine große Taste: bei Spielblöcken Start/Pause/Weiter, bei Uhrzeitblöcken „Weiter zu: ‹nächster Block›“ (4.3),
-- Sync-Taste (bei laufendem Spieltimer),
+- Sync-Tasten ▼ und ▲ (bei laufendem Spieltimer; ▼ groß, ▲ schmaler daneben, 5.3),
 - Zeitkorrektur (relativ und absolut),
 - bei wartendem Spielblock (`stopped`): Spieldauer (Zeitfeld mit Stepper), Auswahl der Reihenzeit und je Wert die Option „für alle folgenden Spiele übernehmen“,
 - bei Uhrzeitblöcken: „Pause anpassen“ mit „+5 min“, „−5 min“ und „Ende auf HH:MM setzen“ (4.3),
@@ -784,7 +788,8 @@ Die Oberfläche muss auf Laptop-Bildschirmen sowie auf Tablets im Quer- und Hoch
 | Taste | Funktion |
 |---|---|
 | Leertaste | Start / Pause / Weiter |
-| `S` (auch `s`, unabhängig von der Feststelltaste) | Sync |
+| `S` (auch `s`, unabhängig von der Feststelltaste) | Sync ▼ (App geht nach) |
+| `Shift` + `S` | Sync ▲ (App geht vor) |
 | `↑` / `↓` | Restzeit +1 s / −1 s |
 | `Shift` + `↑` / `↓` | Restzeit +10 s / −10 s |
 
@@ -796,7 +801,7 @@ Für alle belegten Tasten gilt:
 - Ist die Funktion im aktuellen Zustand nicht verfügbar, zeigt die App einen deutlichen **optischen Hinweis** statt still nichts zu tun, z. B.:
   - Leertaste im Uhrzeitblock oder bei `finished`: „Kein Spiel aktiv – erst ‚Weiter zu …‘ / ‚Nächster Block‘“,
   - Leertaste bei `stopped` mit Restzeit 00:00: „Restzeit 00:00 – erst Spieldauer oder Restzeit einstellen“,
-  - `S` außerhalb von `running`: „Sync nur bei laufendem Spiel“.
+  - `S` bzw. `Shift`+`S` außerhalb von `running`: „Sync nur bei laufendem Spiel“.
 
 ### 10.2 Eigenes Logo (optional)
 

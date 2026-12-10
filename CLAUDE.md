@@ -175,7 +175,8 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
   - Der Musikordner-Pfad bleibt im Hauptprozess; die Oberfläche kennt nur Titel-IDs (relativer Pfad) und `app://local/music/…`-URLs.
 - Takt-Lücken (`web/core/ticks.js`, 11.5 Nr. 8) zählen nie als normaler Zeitablauf: `stall` bedeutet mehr als 2 s monotone Zeit zwischen zwei Takten (Standby oder Hintergrund), `wallJump` bedeutet, dass reale und monotone Zeit um mehr als 2 s auseinanderlaufen (Systemuhr verstellt).
 - Jede fachliche Regel des Kerns braucht automatisierte Tests mit simulierter Zeit (`createManualClock` oder direkt erzeugte Ereignisse) (11.4). Die Liste der zu testenden Regeln steht dort.
-- Feste Tasten (`ui/keyboard.js`): Leertaste, `S`, `↑`/`↓`, `Shift`+`↑`/`↓`.
+- Feste Tasten (`ui/keyboard.js`): Leertaste, `S` (Sync ▼), `Shift`+`S` (Sync ▲), `↑`/`↓`, `Shift`+`↑`/`↓`.
+- **Sync (5.3):** zwei Richtungen mit 1 s Reaktionstoleranz (`syncValue`, `SYNC_REACTION_TOLERANCE_MS` in `time.js`): ▼ rundet ab (App bis knapp 9 s hinter, bis 1 s vor der Tafel; Normalfall, weil die App nach dem Pfiff gestartet wird), ▲ rundet auf. `E.SYNC` ohne bzw. mit unbekannter `direction` gilt als ▼.
   - Sie lösen immer ihre feste Funktion aus, auch wenn ein Zeitfeld (`data-timefield`) oder eine Auswahlliste den Fokus hat.
   - Inaktiv sind sie nur in Freitextfeldern.
   - In offenen Dialogen werden sie verschluckt. Die Leertaste löst dort auch keine Dialog-Schaltfläche aus, weil der Zeitnehmer sie aus Gewohnheit beim Pfiff drückt.

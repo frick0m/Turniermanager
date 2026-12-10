@@ -59,7 +59,7 @@ Build.cmd            # Auslieferung: Stand prüfen, testen, bauen, nach ..\Turni
 node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
 ```
 
-Stand Phase 5 Teil 5, Schritt 2: `npm test` → 467 Tests bestanden; `npm run test:smoke` → 122 Prüfungen bestanden (inkl. Fenster ohne Menü und Rahmen, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
+Stand Phase 5 Teil 5, Schritt 2: `npm test` → 472 Tests bestanden; `npm run test:smoke` → 124 Prüfungen bestanden (inkl. Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
 
 ---
 
@@ -125,7 +125,8 @@ Mitgeliefert werden nur die Chromium-Sprachdateien für Deutsch und Englisch (`e
 | Taste | Funktion |
 |---|---|
 | Leertaste | Start / Pause / Weiter |
-| `S` | Sync auf den nächsten 10-Sekunden-Wert (nur bei laufendem Spiel) |
+| `S` | Sync ▼: auf den 10-Sekunden-Wert darunter, App geht nach (nur bei laufendem Spiel, 1 s Reaktionstoleranz) |
+| `Shift` + `S` | Sync ▲: auf den 10-Sekunden-Wert darüber, App geht vor |
 | ↑ / ↓ | Restzeit +1 s / −1 s |
 | Shift + ↑ / ↓ | Restzeit +10 s / −10 s |
 

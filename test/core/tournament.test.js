@@ -187,6 +187,23 @@ describe('Zeitkorrektur und Sync (5.2, 5.3)', () => {
     assert.match(q.syncAvailability(d.state, d.mono).hint, /abgelaufen/);
   });
 
+  it('Sync ▼ ohne Richtung: App 6 s hinter der Tafel → abgerundet (5.3)', () => {
+    // Pfiff bei 0, App 6 s später gestartet; nach 16 s springt die Tafel auf 23:50, App zeigt 23:56.
+    const d = atGame1().dispatch(E.GAME_START).advance(4 * SEC);
+    d.dispatch(E.SYNC);
+    assert.equal(clock(d).remainingMs, 23 * MIN + 50 * SEC);
+  });
+
+  it('Sync ▲: App 7 s vor der Tafel → aufgerundet, unbekannte Richtung gilt als ▼ (5.3)', () => {
+    const d = atGame1().dispatch(E.GAME_START).advance(17 * SEC); // App 23:43, Tafel 23:50
+    d.dispatch(E.SYNC, { direction: 'up' });
+    assert.equal(clock(d).remainingMs, 23 * MIN + 50 * SEC);
+    assert.equal(clock(d).status, TimerStatus.RUNNING);
+    const other = atGame1().dispatch(E.GAME_START).advance(17 * SEC);
+    other.dispatch(E.SYNC, { direction: 'seitwärts' });
+    assert.equal(clock(other).remainingMs, 23 * MIN + 40 * SEC);
+  });
+
   it('Sync auf 00:00 → finished', () => {
     const d = atGame1().dispatch(E.GAME_SET_DURATION, { durationMs: MIN }).dispatch(E.GAME_START).advance(56 * SEC);
     d.dispatch(E.SYNC);

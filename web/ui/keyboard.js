@@ -1,6 +1,7 @@
 // Feste Tastenbelegung (Spezifikation 10.1):
 //   Leertaste          Start / Pause / Weiter
-//   S (auch s)         Sync
+//   S (auch s)         Sync ▼ (abrunden, App geht nach)
+//   Shift + S          Sync ▲ (aufrunden, App geht vor)
 //   ↑ / ↓              Restzeit +1 s / −1 s
 //   Shift + ↑ / ↓      Restzeit +10 s / −10 s
 //
@@ -11,6 +12,7 @@
 //   werden sie verschluckt (auch keine Dialog-Schaltfläche per Leertaste).
 // - Gedrückt gehaltene Tasten (Wiederholung) werden ignoriert.
 
+import { SyncDirection } from '../core/time.js';
 import { isDialogOpen } from './dialog.js';
 
 function isFreeTextField(target) {
@@ -28,14 +30,16 @@ function isFreeTextField(target) {
 function commandFor(event) {
   if (event.ctrlKey || event.altKey || event.metaKey) return null;
   if (event.code === 'Space' || event.key === ' ') return { name: 'space' };
-  if (event.key?.toLowerCase() === 's' || event.code === 'KeyS') return { name: 'sync' };
+  if (event.key?.toLowerCase() === 's' || event.code === 'KeyS') {
+    return { name: 'sync', direction: event.shiftKey ? SyncDirection.UP : SyncDirection.DOWN };
+  }
   if (event.key === 'ArrowUp') return { name: 'adjust', seconds: event.shiftKey ? 10 : 1 };
   if (event.key === 'ArrowDown') return { name: 'adjust', seconds: event.shiftKey ? -10 : -1 };
   return null;
 }
 
 /**
- * @param {{ space(): void, sync(): void, adjust(seconds:number): void }} handlers
+ * @param {{ space(): void, sync(direction: string): void, adjust(seconds:number): void }} handlers
  * @returns {() => void} Abmeldefunktion
  */
 export function installFixedKeys(handlers, target = window) {
@@ -54,7 +58,7 @@ export function installFixedKeys(handlers, target = window) {
     event.stopPropagation();
     if (event.repeat) return;
     if (command.name === 'space') handlers.space();
-    else if (command.name === 'sync') handlers.sync();
+    else if (command.name === 'sync') handlers.sync(command.direction);
     else handlers.adjust(command.seconds);
   }
 
