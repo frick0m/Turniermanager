@@ -66,6 +66,7 @@ Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1
 - Audio 48000 Hz, Ausgabelatenz beim Start 56 ms, während der Wiedergabe 224–232 ms (Audioweg der VM). Ist bereits eingerechnet: Buzzer bei 23:00 und 22:00 eingeplant, Aufblinken „0ms nach Soll“, Kern-Signal „läuft bereits“, kein Doppel. Korrekturen (−10 s) planen korrekt neu.
 - Menüeintrag erscheint nach Ab- und Anmelden (Benutzer-Flatpak, `XDG_DATA_DIRS`).
 - Befund: Die Hauptzeit überlagerte die Taste „Weiter“, weil Noto Sans breitere fette Ziffern hat als Segoe UI. Behoben: `mainView.js` misst die Textbreite und verkleinert über `--fit`; Smoke-Test prüft die Überschneidung (auch mit Verdana).
+- Nachprüfung mit Commit `e084ff2` (Flatpak neu installiert): Hauptzeit endet vor der großen Taste, keine Überschneidung, Ziffern weiterhin über 20 % der Fensterhöhe (Screenshot des Nutzers, Fenster etwa 1560 × 950). Der zunächst gescheiterte `--reinstall` lag an einem falschen Pfad (Datei im Repository- statt im Build-Ordner gesucht), der Befehl im README stimmt.
 - Noch offen auf dem Inspiron: hörbare Pünktlichkeit (Latenztest), `.deb` und `.tar.gz` unter Kubuntu 26.04 (Sandbox), Standby, Fenster unter KDE/Wayland, Startzeit und Last auf alter Hardware (LT8).
 
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
