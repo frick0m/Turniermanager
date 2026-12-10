@@ -85,4 +85,13 @@ if (( ${#missingRefs[@]} > 0 )); then
   flatpak install --user -y flathub "${missingRefs[@]}"
 fi
 
+# Der Flatpak-Bau kopiert die ganze App nach $TMPDIR. /tmp liegt bei Fedora im
+# Arbeitsspeicher mit Obergrenze bzw. Kontingent (Fehler -122, EDQUOT); deshalb
+# ein Ordner auf der Festplatte. Gilt gleich für Fedora und Ubuntu/Kubuntu.
+buildTmp="${XDG_CACHE_HOME:-$HOME/.cache}/turniermanager-build-tmp"
+rm -rf "$buildTmp"
+mkdir -p "$buildTmp"
+trap 'rm -rf "$buildTmp"' EXIT
+export TMPDIR="$buildTmp"
+
 node scripts/build-release.js --linux "$@"

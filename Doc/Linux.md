@@ -56,6 +56,8 @@ Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1
 
 **L3, erster Lauf (Fedora 43 in der VM, 10.12.2026):** `npm test` 486/486 bestanden. Build brach beim `.deb` ab: Das von electron-builder geladene `fpm` bringt ein Ruby mit, das `libcrypt.so.1` braucht (`ruby: error while loading shared libraries: libcrypt.so.1`). Fedora liefert sie nur im Paket `libxcrypt-compat`. `build-linux.sh` prüft das jetzt und bietet die Installation an.
 
+**L3, zweiter Lauf:** `.deb`-Hürde behoben (`libxcrypt-compat` von Hand installiert). Das Flatpak scheiterte beim Kopieren nach `/tmp` mit `Unknown system error -122` (EDQUOT): `/tmp` liegt bei Fedora im Arbeitsspeicher mit Obergrenze bzw. Kontingent. `build-linux.sh` setzt `TMPDIR` jetzt auf `~/.cache/turniermanager-build-tmp` (Festplatte) und löscht den Ordner am Ende; das gilt gleich für Fedora und Ubuntu/Kubuntu. Auf der VM lief noch Commit `182b1b4`, `git pull` dort prüfen.
+
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
 
 | Was tun | OK, wenn |
