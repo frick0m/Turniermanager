@@ -1,6 +1,6 @@
 # Phase 5 Teil 5 – Windows-EXE, Latenzmessung, Abnahmetest
 
-Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Pakete 4 und 3) umgesetzt, Build (Paket 1) erstellt und geprüft; EXE-Test und Startzeit (Paket 2) durch den Nutzer stehen aus.** Jeder weitere Schritt wird einzeln freigegeben.
+Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Pakete 4 und 3) umgesetzt, Build (Paket 1) erstellt und geprüft; EXE-Test und Startzeit (Paket 2): mit dem ZIP 3–4 s auf dem Entwicklungsgerät, die Messung auf dem Einsatzgerät steht aus (Stand 10.12.2026).** Jeder weitere Schritt wird einzeln freigegeben.
 
 ## Ist-Zustand
 
@@ -81,6 +81,27 @@ Arbeitsdokument, Stand 03.12.2026. **Status: Definition fertig, Schritt 1 (Paket
 *Auswertung:* Die gemessenen Zeiten und Auffälligkeiten an mich. Das Protokoll lese ich selbst. Die Startzeilen zeigen „gebaut, portable EXE“ bzw. „gebaut, entpackt“ und die Startzeiten ohne Entpacken.
 
 Ist ein anderer Laptop das Einsatzgerät, die Startzeit dort noch einmal messen (EXE per USB-Stick kopieren).
+
+**Ergebnis erste Messung (10.12.2026, Firmen-Laptop mit Defender for Endpoint `MsSense`):**
+- Portable EXE über 2 min, entpackter Ordner über 30 s bis zur Oberfläche.
+- Laut Protokoll ist die App ab Prozessstart nach ca. 140 ms bereit und hat nach ca. 250 ms das Fenster angelegt. Die Zeit vergeht also vor dem Prozessstart. Vermutete Ursache: Der Virenschutz prüft die unsignierten, unbekannten Dateien (bei der portablen EXE bei jedem Start neu in `%TEMP%`). Nicht bewiesen, die Ausnahmen sind ohne Administratorrechte nicht lesbar.
+- Ein Start (10.12., 13:31) brauchte außerdem 7,2 s vom Seitenaufruf bis zur fertigen Oberfläche, sonst 0,2–1 s. Wird gesondert untersucht.
+- Die Größe an sich ist dem Nutzer weniger wichtig als die Startzeit. Tauri statt Electron (ca. 10 MB) ist nur zu erwägen, falls der Start auch mit dem ZIP schlecht bleibt.
+
+**Umsetzung (vom Nutzer freigegeben, 10.12.2026):**
+- `npm run dist` baut zusätzlich `dist/Turniermanager-0.1.0-win.zip` (135,4 MB) mit der entpackten Anwendung (Entscheidung 2: die 5-s-Grenze ist überschritten).
+- `electronLanguages: ["de", "en-US"]`: `win-unpacked/` jetzt 310 MB in 20 Dateien (vorher 358 MB in 73), portable EXE 98,2 MB (vorher 105,6). `app.asar` weiterhin nur `web/`, `electron/`, `package.json`.
+
+**Zweite Messung (führt der Nutzer aus):**
+1. Was tun: ZIP nach `D:\` (nicht in `%TEMP%`) entpacken, `Turniermanager.exe` dreimal hintereinander starten (App jeweils ganz schließen) und je bis zur Planauswahl stoppen. OK, wenn: der zweite und dritte Start unter 5 s liegen. Bleiben alle über 30 s, prüft der Virenschutz bei jedem Start → Freigabe des Ordners durch die IT oder Arbeitsdokument „Tauri“.
+2. Was tun: Einstellungen → Über öffnen. OK, wenn: die Oberfläche deutsch ist (Sprachdateien reduziert, nur die Chromium-eigenen Texte wie Kontextmenüs wären betroffen).
+3. Was tun: Protokollordner öffnen. OK, wenn: je Start eine Zeile „Start, Version 0.1.0, … gebaut, entpackt …“ steht.
+
+**Ergebnis zweite Messung (10.12.2026, ZIP, derselbe Firmen-Laptop):**
+- Gestoppt: erster Start etwas länger, zweiter und dritter ca. 3–4 s.
+- Protokoll (Prozess bis Fenster / Seitenaufruf bis Oberfläche bereit): 181 ms / 8,2 s, 130 ms / 3,0 s, 121 ms / 2,9 s. Die Wartezeit vor dem Prozessstart ist weg.
+- Die verbleibenden ca. 3 s in der Oberfläche (am 04.12. ohne Virenschutz-Verdacht 0,23 s) sind nicht aufgeschlüsselt. Eine Protokollzeile mit Zwischenzeiten der Startphasen ist zurückgestellt und kommt nur, falls das Einsatzgerät ebenfalls ≥ 3 s braucht.
+- **Dieser Laptop ist nur das Entwicklungsgerät, nicht das Einsatzgerät.** Offen: dieselbe Messung (ZIP per USB-Stick, dreimal starten) auf dem Einsatzgerät. OK, wenn auch der erste Start dort unter 5 s liegt; dann ist Paket 2 abgeschlossen.
 
 ### 3. Diagnose für die EXE-Tests
 
@@ -183,7 +204,7 @@ Vom Nutzer am 03.12.2026 getroffen:
 ## Reihenfolge nach Freigabe
 
 1. Pakete 4 und 3: klein und im Smoke-Test prüfbar. **Erledigt** (467 Tests, 118 Smoke-Prüfungen).
-2. Paket 1: Build; der Nutzer testet die EXE und misst die Startzeit (Paket 2). **Build erledigt**, der Test durch den Nutzer steht aus.
+2. Paket 1: Build; der Nutzer testet die EXE und misst die Startzeit (Paket 2). **Build erledigt.** Erste Messung zu langsam; ZIP und reduzierte Sprachdateien gebaut (10.12.2026), damit 3–4 s auf dem Entwicklungsgerät. Die Messung auf dem Einsatzgerät steht aus.
 3. Paket 5: Latenzmessung.
 4. Paket 6: Protokoll, dann der Abnahmetest in der Halle.
 5. Paket 7: Abschluss.

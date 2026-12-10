@@ -53,6 +53,9 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
   - Berechtigungen der Oberfläche gesperrt: Anfragen wie Mikrofon oder Kamera werden abgelehnt und protokolliert. Nur die Liste der Audio-Ausgänge bleibt sichtbar, damit die Warnung bei Wechsel oder Wegfall des Ausgabegeräts weiter funktioniert.
   - Startdiagnose im technischen Protokoll: Versionen, Art des Builds, Betriebssystem, Startzeiten und Kenndaten des Audio-Kontexts, auch nach jedem Wechsel des Ausgabegeräts.
   - Knopf „Protokollordner öffnen“ unter „Über“.
+- Phase 5 Teil 5, Schritt 2:
+  - Windows-Build als ZIP mit entpackter Anwendung (empfohlene Auslieferung) und als portable EXE. Die portable EXE entpackt sich bei jedem Start und brauchte mit Firmen-Virenschutz über 2 min; das ZIP startet nach dem ersten Mal in 3–4 s.
+  - Nur deutsche und englische Chromium-Sprachdateien: 310 statt 358 MB, 20 statt 73 Dateien.
 
 ### Geändert (Abgleich mit der Spezifikation)
 - „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.

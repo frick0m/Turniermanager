@@ -13,7 +13,7 @@
     "dev:web": "node scripts/serve-web.js",
     "test": "node --test \"test/**/*.test.js\"",
     "test:smoke": "electron test/electron-smoke.js",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable zip"
   },
   "build": {
     "appId": "io.github.frick0m.turniermanager",
@@ -23,8 +23,15 @@
       "electron/**",
       "package.json"
     ],
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
     "win": {
-      "target": "portable",
+      "target": [
+        "portable",
+        "zip"
+      ],
       "icon": "web/assets/icon.png"
     }
   },
