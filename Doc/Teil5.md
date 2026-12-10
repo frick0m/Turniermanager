@@ -163,7 +163,7 @@ Statt die Verzögerung nur festzustellen, wird sie ausgeglichen: Signale starten
 - T6 (E12): Änderung des Vorlaufs bei vorausgeplantem, noch nicht begonnenem Signal plant es neu ein; die Vorausplanung (1 s) bleibt trotz Vorlauf erhalten.
 - T7 (E14): Marke 100 ms entfernt bei 200 ms Vorlauf → Ton sofort, der Kern-Auslöser danach ergibt „läuft bereits“, kein Doppel.
 - T8 (E15): Pause nach Tonbeginn, vor der Marke → genau ein Aufblinken sofort; nach „Weiter“ beim Erreichen der Marke weder Ton noch Aufblinken.
-- T9 (E11): Latenztest mit Buzzer → Abstand 3 s; mit kurzem Ton → 1 s; läuft parallel zu einem geplanten Pausen-Endsignal, ohne es zu verdrängen.
+- T9 (E11): Latenztest mit Buzzer → Abstand 3 s; mit kurzem Ton → 2 s; läuft parallel zu einem geplanten Pausen-Endsignal, ohne es zu verdrängen.
 - T10 (E16): Wechsel des Ausgabegeräts → Warnung enthält „Signal-Vorlauf prüfen“.
 
 #### Frühere Definition (durch Entscheidung 8 ersetzt)
@@ -271,7 +271,7 @@ Vom Nutzer am 10.12.2026 getroffen:
 8. **Vorlauf statt Latenzmessung:** Die Verzögerung wird nicht gemessen, sondern über einen eingebbaren Signal-Vorlauf ausgeglichen. Dazu kommt ein Latenztest, mit dem man den Vorlauf vorab einstellt (Paket 5). Ersetzt Entscheidung 1 und 3; die Ausnahme für den Audioeingang aus Entscheidung 4 entfällt, der Eingang bleibt dauerhaft gesperrt. Die Spezifikation (5.8, 13, 15) wird angepasst.
 9. **Version:** Testbuild `0.2.0` (Entscheidung 5 bestätigt, `1.0.0` erst nach dem Abnahmetest). Auslieferung als ZIP über `Build.cmd`.
 10. **(O1) Bezugsgröße des Latenztests:** hartes An/Aus-Blinken am Laptop-Bildschirm im Sekundentakt, nicht die Tafel.
-11. **(O2) Ton im Latenztest:** kurzer Ton mit harter Flanke jede Sekunde; umschaltbar auf den gewählten Reihenwechsel-Buzzer alle 3 s.
+11. **(O2) Ton im Latenztest:** kurzer Ton mit harter Flanke ~~jede Sekunde~~ alle 2 s (nach Ansicht der Umsetzung vom Nutzer geändert, 10.12.2026); umschaltbar auf den gewählten Reihenwechsel-Buzzer alle 3 s.
 12. **(O3) Bereich:** 0–500 ms, Knöpfe ±10 und ±50 ms, kein negativer Wert; höchster Vorlauf < Vorausplanung.
 13. **(O4) Testton:** spielt sofort, ohne Vorlauf.
 14. **(O5) Marke näher als der Vorlauf:** Ton sofort, kein Doppel.
@@ -283,6 +283,33 @@ Vom Nutzer am 10.12.2026 getroffen:
 
 1. Pakete 4 und 3: klein und im Smoke-Test prüfbar. **Erledigt** (467 Tests, 118 Smoke-Prüfungen).
 2. Paket 1: Build; der Nutzer testet die EXE und misst die Startzeit (Paket 2). **Build erledigt.** Erste Messung zu langsam; ZIP und reduzierte Sprachdateien gebaut (10.12.2026), damit 3–4 s auf dem Entwicklungsgerät. Die Messung auf dem Einsatzgerät steht aus.
-3. Paket 5: Signal-Vorlauf und Latenztest (Entscheidung 8), nach Bestätigung von O1–O8.
+3. Paket 5: Signal-Vorlauf und Latenztest (Entscheidung 8), nach Bestätigung von O1–O8. **Erledigt** (486 Tests, 133 Smoke-Prüfungen), siehe „Umsetzung Paket 5“.
 4. Paket 6: Protokoll, dann der Abnahmetest in der Halle.
 5. Paket 7: Abschluss.
+
+## Umsetzung Paket 5 (10.12.2026, noch nicht committet)
+
+**Revisionen:**
+- `web/runtime/signalSettings.js`: `leadMs` mit `LEAD_MIN_MS`/`LEAD_MAX_MS` (0/500), `LEAD_STEPS_MS` (±10/±50), `normalizeLeadMs` (E12).
+- `web/audio/signalPlayer.js`: `setLead` (plant ein nicht begonnenes Signal neu ein), Vorlauf nur in der Umrechnung auf die Audio-Zeit, Wartezeit bis zum Einplanen um den Vorlauf kürzer (E8, E12); Marke näher als der Vorlauf → sofort (E14); `schedule` meldet einen verworfenen, schon begonnenen Ton (E15); `testAt` für den Latenztest; Vorlauf in `describeAudio` und in der Diagnose „eingeplant … vorlauf=…ms“. Testton und Nachhol-Buzzer ohne Vorlauf (E13).
+- `web/audio/signalOutput.js`: sofortiges Aufblinken bei gemeldetem, schon begonnenem Ton (E15).
+- `web/audio/latencyTest.js` (neu): Takt 2 s bzw. 3 s (E11), Ton `PREPARE_MS` (700 ms) vor dem Schlag, Schlag genau auf seinem Zeitpunkt. `web/audio/sounds.js`: kurzer Ton `latency-click` (nicht als Signalton wählbar).
+- `web/audio/signalController.js`: Vorlauf anwenden, Änderung protokollieren, `previewLead`/`revertLead`, Latenztest starten/beenden.
+- `web/ui/settingsView.js`, `styles.css`, `app.js`: Zeile „Signal-Vorlauf“ mit ±10/±50 ms und Hilfetext (E17), Latenztest mit hartem Aufblinken (E10), Tonwahl, „Übernehmen“/„Abbrechen“; endet beim Verlassen der Einstellungen und wenn ein Spiel startet. `web/main.js`: Warnung beim Gerätewechsel nennt den Signal-Vorlauf (E16).
+- Tests: `test/audio/signalPlayer.test.js` (T1–T3, T6–T8, Latenzton neben vorgemerktem Endsignal), `signalOutput.test.js` (T8), `latencyTest.test.js` (T9), Smoke-Test (T4, T5, Mindestgrößen).
+- Nicht automatisiert geprüft: T10 (Gerätewechsel, nur am Code gegengeprüft) und „Musik während des Tests aus“ aus T4 (Aufruf `music.stop()` vor dem Start).
+
+**Prüfliste für den Test am Gerät (nicht gebaut; das ZIP 0.2.0 enthält Paket 5 noch nicht):**
+
+| Was tun | OK, wenn |
+|---|---|
+| Einstellungen öffnen | „Signal-Vorlauf 0 ms“ mit −50/−10/+10/+50 ms und Knopf „Latenztest“ |
+| +10 ms drücken | „10 ms“; im Protokoll `Signal-Vorlauf 0 → 10 ms` |
+| „Latenztest“ drücken | Feld blinkt alle 2 s hart weiß mit Zähler, kurzer Ton dazu; laufende Musik stoppt; Protokoll `Latenztest gestartet (click), Vorlauf 10 ms` |
+| Ton auf „Reihenwechsel-Ton (alle 3 s)“ umstellen | Blinken und Buzzer alle 3 s |
+| +50 ms drücken | Anzeige „60 ms (nicht übernommen)“, die nächsten Töne kommen früher |
+| „Abbrechen“ | Anzeige wieder „10 ms“, Takt endet; Protokoll `Latenztest beendet, Vorlauf 10 ms` |
+| Test erneut starten, verstellen, „Übernehmen“ | Wert bleibt nach Neustart der App erhalten; Protokoll `Signal-Vorlauf 10 → … ms` |
+| Spiel laufen lassen, in den Einstellungen „Latenztest“ | Hinweis „Latenztest nur, wenn kein Spiel läuft“ |
+| Spiel mit Reihenwechsel bei gesetztem Vorlauf | Protokollzeile `eingeplant buzzer:… vorlauf=…ms`; Ton am Lautsprecher zusammen mit dem Aufblinken |
+| Audio-Ausgang wechseln (Kopfhörer ab/an) | Banner nennt „… und Signal-Vorlauf prüfen (Einstellungen → Latenztest)“; Protokoll zeigt `… Signal-Vorlauf n ms` |

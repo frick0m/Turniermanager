@@ -3,12 +3,21 @@
 // Gerät und überdauern ein Turnier.
 
 import { BUILTIN_SOUNDS } from '../audio/sounds.js';
-import { SIGNAL_KINDS, SIGNAL_LABELS, sameSoundForBoth } from '../runtime/signalSettings.js';
+import { LatencyTestSound } from '../audio/latencyTest.js';
+import {
+  LEAD_STEPS_MS, SIGNAL_KINDS, SIGNAL_LABELS, sameSoundForBoth,
+} from '../runtime/signalSettings.js';
 import * as q from '../core/queries.js';
 import { button, el, setHidden, setText } from './dom.js';
 import { createControlBar } from './controlBar.js';
 
 const FILE_VALUE = 'file';
+/** Dauer des harten Aufblinkens im Latenztest (E10): an, dann sofort aus. */
+const LATENCY_BLINK_MS = 120;
+const LATENCY_SOUND_LABELS = Object.freeze({
+  [LatencyTestSound.CLICK]: 'Kurzer Ton (alle 2 s)',
+  [LatencyTestSound.BUZZER]: 'Reihenwechsel-Ton (alle 3 s)',
+});
 /** Auswahl der Ausblenddauer der Musik in ms (7.3: Standard ca. 1,5 s, 0 = sofort). */
 const FADE_CHOICES_MS = [0, 500, 1000, 1500, 2000, 3000, 5000];
 
@@ -68,6 +77,90 @@ export function createSettingsView({
     return el('div', { class: 'setting-row' }, [
       el('span', { class: 'field-label', text: SIGNAL_LABELS[kind] }), select, chooseFile, test,
     ]);
+  }
+
+  // --- Signal-Vorlauf und Latenztest (Doc/Teil5.md, Paket 5)
+  // Außerhalb des Tests speichern die Knöpfe sofort; im Test gilt der Wert nur
+  // vorläufig, bis „Übernehmen“ (bzw. „Abbrechen“ stellt den alten wieder her).
+  let draftLeadMs = null; // nur während des Latenztests
+  let gameRunning = false;
+  const leadValue = el('span', { class: 'setting-value lead-value', dataset: { testid: 'lead-value' } });
+  const leadButtons = LEAD_STEPS_MS.map((step) => button(`${step > 0 ? '+' : '−'}${Math.abs(step)} ms`, () => changeLead(step), {
+    class: 'small-button', testid: `lead-${step}`,
+  }));
+  const latencyStart = button('Latenztest', () => startLatencyTest(), { class: 'small-button', testid: 'latency-start' });
+  const latencyBlink = el('div', { class: 'latency-blink', dataset: { testid: 'latency-blink', count: '0' } });
+  const latencySound = el('select', { class: 'select-field', attrs: { 'aria-label': 'Ton im Latenztest' }, dataset: { testid: 'latency-sound' } },
+    Object.values(LatencyTestSound).map((sound) => el('option', { text: LATENCY_SOUND_LABELS[sound], attrs: { value: sound } })));
+  latencySound.addEventListener('change', () => {
+    latencySound.blur();
+    signals.startLatencyTest(latencySound.value, blink).catch((error) => showHint(`Latenztest: ${error.message}`));
+  });
+  const latencyPanel = el('div', { class: 'latency-panel', dataset: { testid: 'latency-panel' } }, [
+    latencyBlink,
+    el('div', { class: 'latency-controls' }, [
+      latencySound,
+      button('Übernehmen', () => finishLatencyTest(true), { class: 'small-button', testid: 'latency-apply' }),
+      button('Abbrechen', () => finishLatencyTest(false), { class: 'small-button', testid: 'latency-cancel' }),
+    ]),
+    el('p', { class: 'field-help', text: 'Ton und Aufblinken am Platz des Zeitnehmers vergleichen: Kommt der Ton nach dem Blinken, Vorlauf erhöhen, bis beides zusammenfällt. Am Laptop-Bildschirm einstellen, nicht am Beamer.' }),
+  ]);
+  let blinkTimer = null;
+
+  function blink({ count }) {
+    latencyBlink.dataset.count = String(count);
+    setText(latencyBlink, String(count));
+    latencyBlink.classList.add('on');
+    clearTimeout(blinkTimer);
+    blinkTimer = setTimeout(() => latencyBlink.classList.remove('on'), LATENCY_BLINK_MS);
+  }
+
+  function currentLeadMs() {
+    return draftLeadMs ?? signals.settings.leadMs;
+  }
+
+  function renderLead() {
+    setText(leadValue, `${currentLeadMs()} ms${draftLeadMs !== null && draftLeadMs !== signals.settings.leadMs ? ' (nicht übernommen)' : ''}`);
+    setHidden(latencyPanel, !signals.latencyTestRunning);
+    setHidden(latencyStart, signals.latencyTestRunning);
+  }
+
+  async function changeLead(step) {
+    if (signals.latencyTestRunning) {
+      draftLeadMs = signals.previewLead(currentLeadMs() + step);
+    } else {
+      await signals.update({ leadMs: currentLeadMs() + step });
+    }
+    renderLead();
+  }
+
+  async function startLatencyTest() {
+    // Nicht während eines laufenden Spiels (E8): Die Töne würden die Signale stören.
+    if (gameRunning) {
+      showHint('Latenztest nur, wenn kein Spiel läuft');
+      return;
+    }
+    try {
+      await music.stop();
+      draftLeadMs = signals.settings.leadMs;
+      await signals.startLatencyTest(latencySound.value, blink);
+    } catch (error) {
+      draftLeadMs = null;
+      showHint(`Latenztest konnte nicht starten: ${error.message}`);
+    }
+    renderLead();
+  }
+
+  async function finishLatencyTest(apply) {
+    if (!signals.latencyTestRunning) return;
+    signals.stopLatencyTest();
+    const chosen = draftLeadMs;
+    draftLeadMs = null;
+    if (apply && chosen !== null) await signals.update({ leadMs: chosen });
+    else signals.revertLead();
+    clearTimeout(blinkTimer);
+    latencyBlink.classList.remove('on');
+    renderLead();
   }
 
   // --- Musik (7.1, 7.3): Musikordner und Ausblenddauer
@@ -135,7 +228,7 @@ export function createSettingsView({
     el('div', { class: 'editor-head' }, [
       el('h2', { class: 'editor-title', text: 'Einstellungen' }),
       el('span', { class: 'spacer' }),
-      button('Zurück', () => onClose(), { class: 'editor-button', testid: 'settings-back' }),
+      button('Zurück', async () => { await finishLatencyTest(false); onClose(); }, { class: 'editor-button', testid: 'settings-back' }),
     ]),
     el('section', { class: 'panel settings-panel' }, [
       el('h3', { class: 'panel-title', text: 'Signale' }),
@@ -143,6 +236,11 @@ export function createSettingsView({
       ...SIGNAL_KINDS.map(soundRow),
       warning,
       el('p', { class: 'field-help', text: 'Eigene Tondateien werden in das App-Datenverzeichnis kopiert. Die Lautstärke der Signale ist unabhängig von der Musik.' }),
+      el('div', { class: 'setting-row' }, [
+        el('span', { class: 'field-label', text: 'Signal-Vorlauf' }), leadValue, ...leadButtons, latencyStart,
+      ]),
+      el('p', { class: 'field-help', text: 'Gleicht die Verzögerung der Anlage aus, die das System nicht selbst meldet. Am Platz des Zeitnehmers per Latenztest einstellen.' }),
+      latencyPanel,
     ]),
     el('section', { class: 'panel settings-panel' }, [
       el('h3', { class: 'panel-title', text: 'Musik' }),
@@ -177,6 +275,7 @@ export function createSettingsView({
       rows[kind].select.value = choice.type === 'file' ? FILE_VALUE : choice.id;
     }
     setHidden(warning, !sameSoundForBoth(settings));
+    renderLead();
   }
 
   root.append(controlBar.root);
@@ -189,9 +288,18 @@ export function createSettingsView({
     setInfo({ appVersion, platform }) {
       setText(aboutVersion, `Version ${appVersion} · Plattform ${platform}`);
     },
+    /** Ansicht verlassen: ein laufender Latenztest endet ohne Übernahme. */
+    leave() {
+      if (signals.latencyTestRunning) finishLatencyTest(false);
+    },
     render(state, now) {
       renderMusic();
       renderLogo();
+      gameRunning = q.gameClock(state, now.mono)?.status === q.TimerStatus.RUNNING;
+      if (gameRunning && signals.latencyTestRunning) {
+        finishLatencyTest(false);
+        showHint('Latenztest beendet – ein Spiel läuft');
+      }
       const running = q.hasTournament(state);
       setHidden(controlBar.root, !running);
       if (running) controlBar.render(state, now);

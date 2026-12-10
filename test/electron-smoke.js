@@ -440,6 +440,42 @@ async function runUiFlow(contents) {
   check(await u.js("document.querySelector('[data-testid=\"sound-end\"]').value") === 'horn', 'Standardton Endsignal: Zweiklang-Horn');
   await u.click('test-end');
   await u.js(`(() => { const f = document.querySelector('[data-testid="signal-volume"]'); f.value = '55'; f.dispatchEvent(new Event('change')); })()`);
+
+  // Signal-Vorlauf und Latenztest (Doc/Teil5.md, Paket 5); das Spiel ist pausiert.
+  const leadText = () => u.text('lead-value');
+  check(await leadText() === '0 ms' && !(await u.visible('latency-panel')), 'Signal-Vorlauf standardmäßig 0 ms (E12)', await leadText());
+  await u.click('lead-10');
+  await wait(150);
+  check(await leadText() === '10 ms', 'Vorlauf +10 ms außerhalb des Tests sofort übernommen', await leadText());
+  await u.click('latency-start');
+  const latencyRunning = await poll(() => u.visible('latency-panel'), Boolean, { attempts: 30 });
+  await u.click('lead-50');
+  await wait(100);
+  check(latencyRunning && await leadText() === '60 ms (nicht übernommen)', 'Latenztest läuft, Änderung gilt nur vorläufig (T5)', await leadText());
+  const beats = await poll(() => u.js("Number(document.querySelector('[data-testid=\"latency-blink\"]').dataset.count)"), (n) => n >= 1, { attempts: 30 });
+  check(beats >= 1, 'Latenztest blinkt im Takt (E10)', String(beats));
+  const smallInLatency = await smallControls(u);
+  check(smallInLatency.length === 0, 'Latenztest: alle Bedienelemente mindestens 64 × 64 px (10)', smallInLatency.join(', '));
+  await u.click('latency-cancel');
+  await wait(150);
+  check(await leadText() === '10 ms' && !(await u.visible('latency-panel')), '„Abbrechen“ stellt den alten Vorlauf wieder her (T5)', await leadText());
+  await u.click('latency-start');
+  await poll(() => u.visible('latency-panel'), Boolean, { attempts: 30 });
+  await u.click('lead-50');
+  await u.click('latency-apply');
+  await wait(150);
+  const leadSaved = await u.js("window.tmBridge.settings.get('signals')");
+  check(await leadText() === '60 ms' && leadSaved.value?.leadMs === 60, '„Übernehmen“ speichert den Vorlauf (T5)', JSON.stringify(leadSaved.value?.leadMs));
+  await u.click('lead--50');
+  await u.click('lead--10');
+  await wait(150);
+  check(await leadText() === '0 ms', 'Vorlauf zurück auf 0 ms', await leadText());
+  await u.key('Space'); // Spiel läuft (feste Taste wirkt auch in den Einstellungen)
+  await u.click('latency-start');
+  await wait(150);
+  check(!(await u.visible('latency-panel')) && /kein Spiel läuft/.test(await u.text('hint') ?? ''), 'Latenztest nicht startbar bei laufendem Spiel (T4)', await u.text('hint'));
+  await u.key('Space'); // wieder pausiert
+
   check(/^Version \d+\.\d+\.\d+ · Plattform electron$/.test(await u.text('about-version')), 'Version unter „Über“ angezeigt (11.3)', await u.text('about-version'));
   // Nur vorhanden, nicht klicken: Der Knopf öffnet ein Explorer-Fenster.
   check(await u.visible('open-log-folder'), 'Knopf „Protokollordner öffnen“ unter „Über“');

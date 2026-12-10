@@ -442,6 +442,8 @@ Jede Marke ist in einem von drei Zuständen: **offen**, **ertönt** oder **still
 - **Testton:** Beide Signale können jederzeit probeweise abgespielt werden (z. B. beim Aufbau).
 - **Ausgabegerät:** Meldet die Plattform einen Wechsel oder Wegfall des Audio-Ausgabegeräts (z. B. Kabel zur Anlage gezogen), zeigt die App eine deutliche Warnung.
 - **Latenz:** Bei Kabelverbindung (1.1) ertönt ein Signal spätestens 100 ms nach Erreichen seines Zeitpunkts. Die Signaltöne werden dafür vorgeladen und im Audiosystem vorausgeplant (11.5). Bei Bluetooth-Ausgabe gibt es keine Genauigkeitszusage.
+- **Signal-Vorlauf:** Verzögerungen der Anlage, die das System nicht selbst meldet (z. B. Mischpult, Funkstrecke, HDMI, Bluetooth), gleicht ein einstellbarer Vorlauf aus (Geräteeinstellung, 0–500 ms, Standard 0): Vorausgeplante Signale starten um diesen Wert früher. Das optische Doppel bleibt auf dem Zeitpunkt des Signals. Sofort ausgelöste Signale (z. B. Nachhol-Buzzer) und der Testton spielen ohne Vorlauf. Ändert sich das Ausgabegerät, weist die Warnung darauf hin, den Vorlauf zu prüfen.
+- **Latenztest:** In den Einstellungen lässt sich der Vorlauf vorab einstellen: Die App blinkt im festen Takt hart auf und spielt dazu einen kurzen Ton (bzw. wahlweise den Reihenwechsel-Ton alle 3 s) mit dem aktuellen Vorlauf. Der Vorlauf wird am Platz des Zeitnehmers verstellt, bis Ton und Aufblinken zusammenfallen, und mit „Übernehmen“ gespeichert. Der Test ist nur möglich, solange kein Spiel läuft; die Musik ist dabei aus. Ein Mikrofon wird nicht verwendet.
 
 ## 6. Zeitplan und Abweichungsanzeige
 
@@ -762,7 +764,7 @@ Die Hauptansicht enthält:
 - Zugang zur Plankorrektur (8.3), über die auch die Turnierstartzeit geändert wird (3.2),
 - Funktionen „Turnier zurücksetzen“ und „Turnier beenden“,
 - Musiksteuerung mit Zufall und Wiederholen (Wiedergabe nur bei Pausenblöcken bzw. ohne laufendes Turnier) und Zugang zur Ansicht „Musik“ zum Bearbeiten der Playlist (7.2),
-- Geräteeinstellungen: Lautstärke und Auswahl der Signaltöne, Testton, Musikordner.
+- Geräteeinstellungen: Lautstärke und Auswahl der Signaltöne, Testton, Signal-Vorlauf mit Latenztest (5.8), Musikordner.
 
 Die aktive Blocklaufzeit wird **nicht** angezeigt.
 
@@ -1020,7 +1022,7 @@ Ergänzend gilt:
 - Touch-optimierte Oberfläche für Laptop und Tablet nach den Mindestanforderungen aus 10
 - Statusanzeigen und visuelle Rückmeldungen
 - Windows-Build (Portable EXE) erstellen und testen; Startzeit messen
-- Latenzmessung der Signale bei Kabelverbindung
+- Signal-Vorlauf und Latenztest (5.8)
 - Einsatz-Checkliste in der App und druckbare Kurzanleitung (10.3)
 - Versionsanzeige („Über“) und `CHANGELOG.md`
 - **Abnahmetest mit echter Stadionuhr:** ein vollständiges Probespiel, bei dem die Reihenwechsel-Buzzer nach Start und Sync synchron zur Tafel ertönen, vor der ersten Freigabe
@@ -1098,7 +1100,7 @@ Die erste produktiv nutzbare Version gilt als fertig, wenn:
 - [ ] das Endsignal in Spiel- und Pausenblöcken mit eingeschaltetem Endsignal bei 00:00 ertönt, nicht aber in Penaltyblöcken,
 - [ ] jedes Signal optisch gedoppelt wird, Signale eine eigene Lautstärke, wählbare Töne und einen Testton haben,
 - [ ] bei Wechsel oder Wegfall des Audio-Ausgabegeräts gewarnt wird,
-- [ ] Signale bei Kabelverbindung nachweislich (Latenzmessung) spätestens 100 ms nach ihrem Zeitpunkt ertönen,
+- [ ] Signale bei Kabelverbindung spätestens 100 ms nach ihrem Zeitpunkt ertönen – beim Abnahmetest gegen die Tafel abgeglichen, bei Bedarf per Signal-Vorlauf ausgeglichen (5.8),
 - [ ] der nächste Reihenwechsel angezeigt wird,
 - [ ] die aktive Blocklaufzeit dem Benutzer nicht angezeigt wird.
 

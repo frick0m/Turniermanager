@@ -8,7 +8,7 @@
 2. Windows: Updates pausieren, „Nicht stören“ an, keine anderen Programme mit Ton im Vordergrund. Android: „Nicht stören“ bzw. Flugmodus.
 3. App starten, **Pläne → Laden**. Bei einem Plan von einem anderen Tag fragt die App nach dem Datum.
 4. Die **Einsatz-Checkliste** in der rechten Spalte abhaken (blockiert nichts, jederzeit über den Knopf „Einsatz-Checkliste“ erreichbar).
-5. **Einstellungen → Testton** für Reihenwechsel und Endsignal, Lautstärken einstellen. Musik: **Playlist …** (auch Import einer `.m3u`-Playlist).
+5. **Einstellungen → Testton** für Reihenwechsel und Endsignal, Lautstärken einstellen. Kommt der Ton am Platz hörbar zu spät: **Latenztest**, Vorlauf verstellen, bis Ton und Blinken zusammenfallen, **Übernehmen**. Musik: **Playlist …** (auch Import einer `.m3u`-Playlist).
 6. **Sync einmal üben** (siehe unten).
 
 ## Ablauf eines Spiels

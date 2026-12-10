@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createSignalOutput } from '../../web/audio/signalOutput.js';
 
-function setup() {
+function setup({ startedOnDrop = null } = {}) {
   const log = [];
   const timers = { list: new Map(), nextId: 1 };
   const fakeTimers = {
@@ -11,7 +11,10 @@ function setup() {
     clearTimeout(id) { timers.list.delete(id); },
   };
   const player = {
-    schedule: (target) => log.push(['schedule', target?.key ?? null]),
+    schedule: (target) => {
+      log.push(['schedule', target?.key ?? null]);
+      return target === null ? startedOnDrop : null;
+    },
     play: (kind, key) => log.push(['play', key]),
   };
   const output = createSignalOutput({
@@ -37,6 +40,15 @@ describe('Ton und optisches Doppel gemeinsam (5.8)', () => {
     output.schedule(null);
     assert.equal(timers.list.size, 0);
     assert.deepEqual(log, [['schedule', 'a'], ['schedule', null]]);
+  });
+
+  it('T8/E15: Pause nach Tonbeginn (Vorlauf) → sofort genau ein Aufblinken, an der Marke keins mehr', () => {
+    const { output, log, timers } = setup({ startedOnDrop: { kind: 'lineChange', key: 'a' } });
+    output.schedule({ kind: 'lineChange', key: 'a', atMono: 1200 });
+    output.schedule(null);
+    assert.equal(timers.list.size, 0, 'Blink-Timer der Marke entfällt');
+    output.signal('lineChange', 'a'); // nach „Weiter“ erreicht der Kern die Marke
+    assert.deepEqual(log, [['schedule', 'a'], ['schedule', null], ['flash', 'lineChange'], ['play', 'a']]);
   });
 
   it('sofort ausgelöstes Signal klingt und blinkt sofort', () => {

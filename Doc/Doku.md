@@ -10,12 +10,12 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Von **Phase 5** sind Teil 1–4 umgesetzt (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Teil 5 – Windows-EXE, Latenzmessung und Abnahmetest mit Stadionuhr (Spezifikation 13) – ist in `Doc/Teil5.md` definiert. Schritt 1 ist umgesetzt: Berechtigungen der Oberfläche gesperrt, Startdiagnose im technischen Protokoll, Knopf „Protokollordner öffnen“. Der Windows-Build (ZIP und portable EXE) ist gebaut; die Startzeit ist auf dem Entwicklungsgerät gemessen (ZIP 3–4 s, siehe „Windows-Build“ und `Doc/Teil5.md`). Nächster Schritt: Messung auf dem Einsatzgerät.
+Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Von **Phase 5** sind Teil 1–4 umgesetzt (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Teil 5 – Windows-EXE, Signal-Vorlauf mit Latenztest und Abnahmetest mit Stadionuhr (Spezifikation 13) – ist in `Doc/Teil5.md` definiert. Umgesetzt: Berechtigungen der Oberfläche gesperrt, Startdiagnose im technischen Protokoll, Knopf „Protokollordner öffnen“; Windows-Build (ZIP und portable EXE, Startzeit auf dem Entwicklungsgerät: ZIP 3–4 s, siehe „Windows-Build“); Signal-Vorlauf und Latenztest (Paket 5). Offen: Startzeit auf dem Einsatzgerät, Abnahmetest in der Halle.
 
 Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen (eine Pause vor einem fest angesetzten Block reicht immer bis zu dessen Beginn), Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal (je Spiel- und Pausenblock abschaltbar) mit optischem Doppel, wählbaren Tönen und Testton. Der Turnierstand wird laufend gespeichert und nach einem Absturz oder Neustart wiederhergestellt (ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird angezeigt); bei Standby pausiert das Spiel. Lautstärke und Tonwahl bleiben erhalten. Dazu kommen Pausenmusik aus einem wählbaren Musikordner mit Playlist (Export als JSON, Import auch aus M3U), Zufall, Wiederholen, Ausblenden und Ducking, ein optionales eigenes Logo, eine nicht modale Einsatz-Checkliste und eine druckbare Kurzanleitung (`Doc/Kurzanleitung.md`). Im Querformat passt die Turnieransicht ohne Scrollen ins Fenster (große Taste neben der Hauptzeit, Ablauf scrollt für sich).
 
 Noch nicht enthalten:
-- Latenzmessung der Signale, geprüfte Windows-EXE und Abnahmetest mit Stadionuhr (Phase 5, Teil 5)
+- Startzeit auf dem Einsatzgerät und Abnahmetest mit Stadionuhr (Phase 5, Teil 5)
 
 ---
 
@@ -28,7 +28,7 @@ Noch nicht enthalten:
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | erledigt (Plandateien bereits dauerhaft gespeichert) |
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | erledigt |
-| 5 – Musik, Oberfläche, Windows-Build | Musik/Playlist, Logo, Touch-Oberfläche, Portable EXE, Latenzmessung, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt; offen: EXE, Latenzmessung, Abnahmetest |
+| 5 – Musik, Oberfläche, Windows-Build | Musik/Playlist, Logo, Touch-Oberfläche, Windows-Build, Signal-Vorlauf mit Latenztest, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt, aus Teil 5 Build und Signal-Vorlauf; offen: Startzeit auf dem Einsatzgerät, Abnahmetest |
 | 6 – Linux- und Android-Build | AppImage/`.deb`, Android-Erkundung, Capacitor-Hülle, signierte APK | offen |
 
 ---
@@ -59,7 +59,7 @@ Build.cmd            # Auslieferung: Stand prüfen, testen, bauen, nach ..\Turni
 node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
 ```
 
-Stand Phase 5 Teil 5, Schritt 2: `npm test` → 472 Tests bestanden; `npm run test:smoke` → 124 Prüfungen bestanden (inkl. Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
+Stand Phase 5 Teil 5, Paket 5: `npm test` → 486 Tests bestanden; `npm run test:smoke` → 133 Prüfungen bestanden (inkl. Signal-Vorlauf und Latenztest, Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
 
 ---
 
@@ -142,7 +142,9 @@ Bei jedem Start stehen darin:
 - Versionen und die Art des Builds (Entwicklung, entpackt oder portable EXE),
 - Betriebssystem und Startzeiten ab Prozessstart, ohne die Entpackzeit der portablen EXE,
 - die Dauer bis zur fertigen Oberfläche,
-- die Kenndaten des Audio-Kontexts: Abtastrate, Basis- und Ausgabelatenz. Sie werden nach jedem Wechsel des Ausgabegeräts erneut eingetragen.
+- die Kenndaten des Audio-Kontexts: Abtastrate, Basis- und Ausgabelatenz sowie der Signal-Vorlauf. Sie werden nach jedem Wechsel des Ausgabegeräts erneut eingetragen.
+
+Jede Änderung des Signal-Vorlaufs („Signal-Vorlauf 0 → 60 ms“) und Start und Ende des Latenztests stehen unter der Quelle `signal`; jede Einplanung nennt den verwendeten Vorlauf (`vorlauf=…ms`).
 
 Abgelehnte Berechtigungsanfragen stehen unter der Quelle `security`. Der Ordner lässt sich unter **Einstellungen → Über → Protokollordner öffnen** im Explorer öffnen.
 

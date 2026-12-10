@@ -16,11 +16,18 @@ export const DEFAULT_SOUND_IDS = Object.freeze({
   end: 'horn',
 });
 
+/** Kurzer Ton des Latenztests (Doc/Teil5.md, E11); nicht als Signalton wählbar. */
+export const LATENCY_CLICK_ID = 'latency-click';
+
 /**
  * Klangrezepte: Abschnitte mit Startzeit und Dauer in Sekunden, je Abschnitt
  * Oszillatoren mit Wellenform, Frequenz und Pegel.
  */
 const RECIPES = Object.freeze({
+  // Latenztest: kurz und mit harter Flanke, damit der Einsatz klar hörbar ist.
+  [LATENCY_CLICK_ID]: [
+    { start: 0, duration: 0.08, voices: [{ type: 'square', frequency: 1200, gain: 0.45 }] },
+  ],
   // Klassische Hallenhupe: rau, tief, gut hörbar über Lärm.
   'buzzer-low': [
     { start: 0, duration: 1.1, voices: [

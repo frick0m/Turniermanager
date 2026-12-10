@@ -21,6 +21,11 @@
 //   optische Doppel übernimmt die Oberfläche (12).
 // - Jeder eingeplante Ton wird mit Startzeit und Dauer (Audio-Zeit) gemeldet,
 //   damit die Musik währenddessen leiser wird (Ducking, 7.3).
+// - Signal-Vorlauf (Doc/Teil5.md, E8): Vorausgeplante Töne starten um `leadMs`
+//   früher und gleichen so die Verzögerung der Anlage aus, die das System nicht
+//   meldet. Der Vorlauf wirkt nur bei der Umrechnung auf die Audio-Zeit; die
+//   Vormerkung behält die Marke (optisches Doppel, Toleranz beim Neuplanen).
+//   Sofort gespielte Töne (Nachhol-Buzzer, Testton) kennen keinen Vorlauf (E13).
 
 const MAX_REMEMBERED_KEYS = 200;
 // Kleine Verschiebungen desselben Signals (z. B. Rundung beim Pausen-Countdown)
@@ -47,6 +52,7 @@ export function createSignalPlayer({
   let ctx = null;
   let output = null;
   let volume = 1;
+  let leadMs = 0;
   const buffers = { lineChange: null, end: null };
   const played = new Set(); // Schlüssel bereits begonnener bzw. gespielter Signale
   let pending = null; // vorausgeplant: { kind, key, atMono, source, when, timer }
@@ -118,7 +124,8 @@ export function createSignalPlayer({
     const source = audio.createBufferSource();
     source.buffer = buffer;
     source.connect(output);
-    const when = atMono === null ? audio.currentTime : audioTimeFor(atMono);
+    // Liegt die Marke näher als der Vorlauf, klemmt audioTimeFor auf „jetzt“ (E14).
+    const when = atMono === null ? audio.currentTime : audioTimeFor(atMono - leadMs);
     source.start(when);
     notify(onSound, { id: source, when, duration: buffer.duration });
     return { source, when };
@@ -129,12 +136,17 @@ export function createSignalPlayer({
     return pending?.source != null && context().currentTime >= pending.when - STARTED_MARGIN_S;
   }
 
-  /** Vormerkung verwerfen; ein bereits begonnener Ton läuft zu Ende und gilt als gespielt. */
+  /**
+   * Vormerkung verwerfen; ein bereits begonnener Ton läuft zu Ende und gilt als gespielt.
+   * @returns {{ kind: string, key: string } | null} der begonnene Ton (für das sofortige Aufblinken, E15)
+   */
   function dropPending() {
-    if (!pending) return;
+    if (!pending) return null;
     if (pending.timer !== null) timers.clearTimeout(pending.timer);
+    let started = null;
     if (pendingHasStarted()) {
       remember(pending.key);
+      started = { kind: pending.kind, key: pending.key };
       diag(`läuft weiter ${pending.key}`);
     } else {
       try {
@@ -146,6 +158,15 @@ export function createSignalPlayer({
       diag(`verworfen ${pending.key}${pending.source ? ' (gestoppt)' : ''}`);
     }
     pending = null;
+    return started;
+  }
+
+  /** Ein vorgemerktes, noch nicht begonnenes Signal neu einplanen (neuer Klang bzw. Vorlauf). */
+  function replanPending(onlyKind = null) {
+    if (!pending || pendingHasStarted() || (onlyKind !== null && pending.kind !== onlyKind)) return;
+    const { kind, key, atMono } = pending;
+    dropPending();
+    plan({ kind, key, atMono });
   }
 
   /** Startet die Vormerkung im Audiosystem (frischer Abgleich der Uhren). */
@@ -154,7 +175,7 @@ export function createSignalPlayer({
     pending.source = started?.source ?? null;
     pending.when = started?.when ?? null;
     diag(started
-      ? `eingeplant ${pending.key} in ${Math.round(pending.atMono - monoNow())}ms start=${started.when.toFixed(3)} ${audioState()}`
+      ? `eingeplant ${pending.key} in ${Math.round(pending.atMono - monoNow())}ms vorlauf=${leadMs}ms start=${started.when.toFixed(3)} ${audioState()}`
       : `vorgemerkt ohne Klang ${pending.key}`);
   }
 
@@ -162,7 +183,8 @@ export function createSignalPlayer({
     pending = {
       kind: target.kind, key: target.key, atMono: target.atMono, source: null, when: null, timer: null,
     };
-    const delay = target.atMono - monoNow() - lookaheadMs;
+    // Der Vorlauf verkürzt die Vorausplanung nicht (E12): früher einplanen.
+    const delay = target.atMono - leadMs - monoNow() - lookaheadMs;
     diag(`geplant ${target.key} in ${Math.round(target.atMono - monoNow())}ms`);
     if (delay <= 0) {
       startPending();
@@ -183,11 +205,23 @@ export function createSignalPlayer({
      */
     setBuffer(kind, buffer) {
       buffers[kind] = buffer;
-      if (pending?.kind === kind && !pendingHasStarted()) {
-        const { key, atMono } = pending;
-        dropPending();
-        plan({ kind, key, atMono });
-      }
+      replanPending(kind);
+    },
+
+    /**
+     * Signal-Vorlauf setzen (E8, E12). Ein vorgemerktes, noch nicht begonnenes
+     * Signal wird mit dem neuen Vorlauf neu eingeplant.
+     * @param {number} ms bereits begrenzt (signalSettings.normalizeLeadMs)
+     */
+    setLead(ms) {
+      const next = Number.isFinite(ms) && ms > 0 ? ms : 0;
+      if (next === leadMs) return;
+      leadMs = next;
+      replanPending();
+    },
+
+    get leadMs() {
+      return leadMs;
     },
 
     /** Für das Dekodieren eigener Dateien. */
@@ -218,20 +252,22 @@ export function createSignalPlayer({
         return value === null ? 'unbekannt' : `${value} ms`;
       };
       return `Audio ${audio.state}, ${audio.sampleRate} Hz, Basislatenz ${describeLatency(audio.baseLatency)}, `
-        + `Ausgabelatenz ${describeLatency(audio.outputLatency)}`;
+        + `Ausgabelatenz ${describeLatency(audio.outputLatency)}, Signal-Vorlauf ${leadMs} ms`;
     },
 
     /**
      * Plant das nächste Signal voraus bzw. bricht ein geplantes ab.
      * @param {{ kind: string, key: string, atMono: number } | null} target
+     * @returns {{ kind: string, key: string } | null} ein verworfenes, aber schon begonnenes Signal (E15)
      */
     schedule(target) {
       if (pending && target && pending.key === target.key
-          && Math.abs(pending.atMono - target.atMono) < RESCHEDULE_TOLERANCE_MS) return;
-      dropPending();
-      if (!target || played.has(target.key)) return;
+          && Math.abs(pending.atMono - target.atMono) < RESCHEDULE_TOLERANCE_MS) return null;
+      const started = dropPending();
+      if (!target || played.has(target.key)) return started;
       checkRunning();
       plan(target);
+      return started;
     },
 
     /**
@@ -260,11 +296,21 @@ export function createSignalPlayer({
       return started !== null;
     },
 
-    /** Testton (5.8). */
+    /** Testton (5.8): sofort, ohne Vorlauf (E13). */
     test(kind) {
       if (!checkRunning()) return false;
       start(kind, null);
       return true;
+    },
+
+    /**
+     * Ton des Latenztests (E10, E11): mit Vorlauf auf `atMono`, ohne Schlüssel und
+     * ohne die Vormerkung eines echten Signals zu berühren.
+     * @returns {boolean} eingeplant
+     */
+    testAt(kind, atMono) {
+      if (!checkRunning()) return false;
+      return start(kind, atMono) !== null;
     },
   };
 }

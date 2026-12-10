@@ -230,6 +230,7 @@ export function mountApp(root, {
     setHidden(tournamentView, elsewhere || !loaded);
     setHidden(editor.root, !inEditor);
     setHidden(settingsView.root, !inSettings);
+    if (!inSettings) settingsView.leave();
     setHidden(musicView.root, !inMusic);
     root.dataset.view = view;
     // Turnieransicht genau auf Fensterhöhe: Die Seite scrollt nie, die Spalten für sich.

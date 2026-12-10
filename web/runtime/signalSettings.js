@@ -1,9 +1,23 @@
-// Geräteeinstellungen der Signale (Spezifikation 5.8, 9): Lautstärke und
-// gewählter Ton je Signal (eingebauter Klang oder eigene Datei).
+// Geräteeinstellungen der Signale (Spezifikation 5.8, 9): Lautstärke,
+// gewählter Ton je Signal (eingebauter Klang oder eigene Datei) und
+// Signal-Vorlauf (Doc/Teil5.md, Entscheidungen 8 und 12).
 
 import { BUILTIN_SOUNDS, DEFAULT_SOUND_IDS } from '../audio/sounds.js';
 
 export const SIGNAL_SETTINGS_KEY = 'signals';
+
+/** Signal-Vorlauf in ms (E12): 0 bis 500, kein negativer Wert. Muss unter der Vorausplanung des Players (1 s) bleiben. */
+export const LEAD_MIN_MS = 0;
+export const LEAD_MAX_MS = 500;
+/** Schritte der Knöpfe im Latenztest bzw. in den Einstellungen (E12). */
+export const LEAD_STEPS_MS = Object.freeze([-50, -10, 10, 50]);
+
+/** Vorlauf auf ganze ms im erlaubten Bereich; Unbrauchbares wird 0 (sicherer Zustand: kein Vorlauf). */
+export function normalizeLeadMs(value) {
+  const number = Number(value);
+  if (value === null || value === '' || !Number.isFinite(number)) return LEAD_MIN_MS;
+  return Math.min(LEAD_MAX_MS, Math.max(LEAD_MIN_MS, Math.round(number)));
+}
 
 export const SIGNAL_KINDS = Object.freeze(['lineChange', 'end']);
 
@@ -19,6 +33,7 @@ export function defaultSignalSettings() {
     volume: 1,
     lineChange: { type: 'builtin', id: DEFAULT_SOUND_IDS.lineChange },
     end: { type: 'builtin', id: DEFAULT_SOUND_IDS.end },
+    leadMs: LEAD_MIN_MS,
   };
 }
 
@@ -37,6 +52,7 @@ export function normalizeSignalSettings(raw) {
     volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1,
     lineChange: normalizeChoice(raw?.lineChange, 'lineChange'),
     end: normalizeChoice(raw?.end, 'end'),
+    leadMs: normalizeLeadMs(raw?.leadMs),
   };
 }
 

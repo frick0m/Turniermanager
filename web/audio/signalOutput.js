@@ -1,10 +1,13 @@
 // Gemeinsame Ausgabe von Ton und optischem Doppel (Spezifikation 5.8).
 //
-// Ein vorausgeplantes Signal blinkt zum selben Zeitpunkt auf, zu dem der Ton
-// hörbar wird (Timer auf die monotone Zeit), nicht erst beim nächsten Takt.
-// Löst der Kern dasselbe Signal per Takt aus, verhindert der Schlüssel ein
-// zweites Aufblinken. Ein vom Kern sofort ausgelöstes Signal (z. B. Nachhol-
-// Buzzer, Sync auf 00:00) klingt und blinkt sofort.
+// Ein vorausgeplantes Signal blinkt genau auf seiner Marke auf (Timer auf die
+// monotone Zeit), nicht erst beim nächsten Takt. Der Ton startet um den
+// Signal-Vorlauf früher und ist dann in der Halle ebenfalls auf der Marke zu
+// hören (Doc/Teil5.md, E8). Löst der Kern dasselbe Signal per Takt aus,
+// verhindert der Schlüssel ein zweites Aufblinken. Ein vom Kern sofort
+// ausgelöstes Signal (z. B. Nachhol-Buzzer, Sync auf 00:00) klingt und blinkt
+// sofort. Wird ein schon begonnener Ton vor seiner Marke verworfen (Pause kurz
+// davor), blinkt es sofort, weil der Ton zu Ende läuft (E15).
 
 const MAX_REMEMBERED_KEYS = 200;
 
@@ -37,7 +40,8 @@ export function createSignalOutput({
   return {
     /** Nächstes Signal vorausplanen bzw. abbrechen (Zustands-Effekt). */
     schedule(target) {
-      player.schedule(target);
+      const started = player.schedule(target);
+      if (started) flashOnce(started.kind, started.key, 'Ton begonnen, Vormerkung verworfen');
       if (timer !== null) {
         timers.clearTimeout(timer);
         timer = null;

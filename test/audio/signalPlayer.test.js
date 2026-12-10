@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createSignalPlayer } from '../../web/audio/signalPlayer.js';
 import {
-  defaultSignalSettings, normalizeSignalSettings, sameSoundForBoth, soundLabel,
+  LEAD_MAX_MS, defaultSignalSettings, normalizeLeadMs, normalizeSignalSettings, sameSoundForBoth, soundLabel,
 } from '../../web/runtime/signalSettings.js';
 
 /** Nachgebildeter Audio-Kontext: Audio-Zeit = monotone Zeit / 1000 + 100 s, Ausgabelatenz 20 ms. */
@@ -158,9 +158,10 @@ describe('Signal-Player (5.8, 11.5 Nr. 7)', () => {
   it('beschreibt den Audio-Kontext fürs technische Protokoll', () => {
     const { player, ctx } = createFake();
     Object.assign(ctx, { sampleRate: 48_000, baseLatency: 0.0107, outputLatency: 0.042 });
-    assert.equal(player.describeAudio(), 'Audio running, 48000 Hz, Basislatenz 11 ms, Ausgabelatenz 42 ms');
+    assert.equal(player.describeAudio(), 'Audio running, 48000 Hz, Basislatenz 11 ms, Ausgabelatenz 42 ms, Signal-Vorlauf 0 ms');
     ctx.outputLatency = undefined;
-    assert.match(player.describeAudio(), /Ausgabelatenz unbekannt$/);
+    player.setLead(120);
+    assert.match(player.describeAudio(), /Ausgabelatenz unbekannt, Signal-Vorlauf 120 ms$/);
   });
 
   it('meldet einen nicht aktiven Audio-Kontext', async () => {
@@ -230,7 +231,98 @@ describe('Kurze Vorausplanung (Uhren laufen nicht auseinander)', () => {
   });
 });
 
+describe('Signal-Vorlauf (Doc/Teil5.md, E8, E12–E15)', () => {
+  const MARK = 65_000;
+  const audioAt = (mono) => mono / 1000 + 100 - 0.02; // Umrechnung des Fakes inkl. 20 ms Latenz
+
+  it('T1: ohne Vorlauf unverändert, mit 200 ms startet der Ton 200 ms früher', () => {
+    const { player, sources } = createFake();
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: MARK });
+    assert.ok(Math.abs(sources[0].startedAt - audioAt(MARK)) < 1e-9);
+    player.setLead(200);
+    assert.equal(sources[0].stopped, true, 'noch nicht begonnen → neu eingeplant (T6)');
+    assert.ok(Math.abs(sources[1].startedAt - audioAt(MARK - 200)) < 1e-9);
+  });
+
+  it('T6: die Vorausplanung bleibt trotz Vorlauf erhalten', () => {
+    const { player, sources, timers, advanceTo } = createFake({ lookaheadMs: 1000 });
+    player.setLead(300);
+    player.schedule({ kind: 'end', key: 'e', atMono: 5000 + 60_000 });
+    assert.equal([...timers.list.values()][0].ms, 60_000 - 300 - 1000);
+    advanceTo(5000 + 60_000 - 1300);
+    assert.equal(sources.length, 1);
+    assert.ok(Math.abs(sources[0].startedAt - audioAt(5000 + 60_000 - 300)) < 1e-9);
+  });
+
+  it('kleine Verschiebung des Ziels plant trotz Vorlauf nicht neu (Toleranz bezieht sich auf die Marke)', () => {
+    const { player, sources } = createFake();
+    player.setLead(200);
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: MARK });
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: MARK + 10 });
+    assert.equal(sources.length, 1);
+  });
+
+  it('T3/E13: Nachhol-Buzzer und Testton spielen unabhängig vom Vorlauf sofort', () => {
+    const { player, sources, clock } = createFake();
+    player.setLead(300);
+    player.play('lineChange', 'nachhol');
+    player.test('end');
+    assert.equal(sources[0].startedAt, clock.mono / 1000 + 100);
+    assert.equal(sources[1].startedAt, clock.mono / 1000 + 100);
+  });
+
+  it('T7/E14: Marke näher als der Vorlauf → Ton sofort, der Kern-Auslöser danach ist kein Doppel', () => {
+    const { player, sources, clock } = createFake();
+    player.setLead(200);
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: clock.mono + 100 });
+    assert.equal(sources[0].startedAt, clock.mono / 1000 + 100, 'auf „jetzt“ geklemmt');
+    clock.mono += 120;
+    assert.equal(player.play('lineChange', 'a'), false);
+    assert.equal(sources.length, 1);
+  });
+
+  it('T8/E15: Pause nach Tonbeginn, vor der Marke → Ton läuft weiter und wird als begonnen gemeldet', () => {
+    const { player, sources, clock } = createFake();
+    player.setLead(300);
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: 6000 });
+    clock.mono = 5800; // Ton läuft seit 100 ms, Marke erst in 200 ms
+    assert.deepEqual(player.schedule(null), { kind: 'lineChange', key: 'a' });
+    assert.equal(sources[0].stopped, false);
+    assert.equal(player.play('lineChange', 'a'), false, 'nach „Weiter“ an der Marke kein zweiter Ton');
+    assert.equal(player.schedule(null), null, 'nichts mehr vorgemerkt');
+  });
+
+  it('nicht begonnener Ton wird beim Abbruch nicht als begonnen gemeldet', () => {
+    const { player } = createFake();
+    player.setLead(300);
+    player.schedule({ kind: 'lineChange', key: 'a', atMono: MARK });
+    assert.equal(player.schedule(null), null);
+  });
+
+  it('Latenztest-Ton: mit Vorlauf, ohne die Vormerkung eines echten Signals zu berühren', () => {
+    const { player, sources } = createFake();
+    player.setBuffer('latency-click', { name: 'klick' });
+    player.schedule({ kind: 'end', key: 'e', atMono: MARK });
+    player.setLead(100);
+    assert.equal(player.testAt('latency-click', 7000), true);
+    const click = sources.at(-1);
+    assert.equal(click.buffer.name, 'klick');
+    assert.ok(Math.abs(click.startedAt - audioAt(6900)) < 1e-9);
+    assert.equal(sources.filter((s) => s.buffer.name === 'horn' && !s.stopped).length, 1, 'Endsignal bleibt vorgemerkt');
+  });
+});
+
 describe('Signal-Einstellungen (5.8)', () => {
+  it('T2: Vorlauf wird begrenzt, Unbrauchbares wird 0 (auch beim Laden)', () => {
+    assert.equal(normalizeLeadMs(120.4), 120);
+    assert.equal(normalizeLeadMs(-30), 0);
+    assert.equal(normalizeLeadMs(900), LEAD_MAX_MS);
+    for (const bad of ['x', null, undefined, '', NaN, Infinity, {}]) assert.equal(normalizeLeadMs(bad), 0, String(bad));
+    assert.equal(normalizeSignalSettings({ leadMs: '250' }).leadMs, 250);
+    assert.equal(normalizeSignalSettings({}).leadMs, 0);
+    assert.equal(defaultSignalSettings().leadMs, 0);
+  });
+
   it('Standard: volle Lautstärke, zwei verschiedene eingebaute Töne', () => {
     const settings = defaultSignalSettings();
     assert.equal(settings.volume, 1);

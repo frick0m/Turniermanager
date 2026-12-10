@@ -74,8 +74,11 @@ const player = createSignalPlayer({
   onSound: ({ id, when, duration }) => musicPlayer.duck(id, when, duration),
   onSoundCancelled: (id) => musicPlayer.unduck(id),
 });
-const signals = createSignalController({ platform, player, onWarning: (message, id) => showBanner(message, id) });
-// Ton und optisches Doppel gemeinsam: vorausgeplante Signale blinken zum Zeitpunkt des Tons.
+const signals = createSignalController({
+  platform, player, onWarning: (message, id) => showBanner(message, id), onDiagnostic: signalDiagnostic,
+});
+// Ton und optisches Doppel gemeinsam: vorausgeplante Signale blinken auf ihrer Marke,
+// der Ton startet um den Signal-Vorlauf früher (Doc/Teil5.md, E8).
 const signalOutput = createSignalOutput({ player, flash: (kind) => flashSignal(kind), onDiagnostic: signalDiagnostic });
 
 // --- Musik (7)
@@ -173,7 +176,7 @@ const AUDIO_SETTLE_MS = 1000;
 // Wechsel oder Wegfall des Audio-Ausgabegeräts (5.8, 12).
 platform.system.onAudioOutputChange(() => {
   showBanner(
-    'Audio-Ausgabegerät wurde gewechselt oder entfernt – Verbindung zur Lautsprecheranlage prüfen. Signale werden weiterhin auch optisch angezeigt.',
+    'Audio-Ausgabegerät wurde gewechselt oder entfernt – Verbindung zur Lautsprecheranlage und Signal-Vorlauf prüfen (Einstellungen → Latenztest). Signale werden weiterhin auch optisch angezeigt.',
     'audio-output',
   );
   setTimeout(() => audioDiagnostic(`Ausgabegerät gewechselt oder entfernt; ${player.describeAudio()}`), AUDIO_SETTLE_MS);
