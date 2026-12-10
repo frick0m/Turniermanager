@@ -160,6 +160,11 @@ Statt die Verzögerung nur festzustellen, wird sie ausgeglichen: Signale starten
 - T3 (E8): Nachhol-Buzzer und Testton spielen unabhängig vom Vorlauf sofort.
 - T4 (E8): Latenztest nicht startbar bei laufendem Spiel; Musik ist während des Tests aus.
 - T5 (E8): Im Latenztest wirkt eine Änderung auf den nächsten Ton; „Abbrechen“ stellt den alten Wert wieder her, „Übernehmen“ speichert ihn.
+- T6 (E12): Änderung des Vorlaufs bei vorausgeplantem, noch nicht begonnenem Signal plant es neu ein; die Vorausplanung (1 s) bleibt trotz Vorlauf erhalten.
+- T7 (E14): Marke 100 ms entfernt bei 200 ms Vorlauf → Ton sofort, der Kern-Auslöser danach ergibt „läuft bereits“, kein Doppel.
+- T8 (E15): Pause nach Tonbeginn, vor der Marke → genau ein Aufblinken sofort; nach „Weiter“ beim Erreichen der Marke weder Ton noch Aufblinken.
+- T9 (E11): Latenztest mit Buzzer → Abstand 3 s; mit kurzem Ton → 1 s; läuft parallel zu einem geplanten Pausen-Endsignal, ohne es zu verdrängen.
+- T10 (E16): Wechsel des Ausgabegeräts → Warnung enthält „Signal-Vorlauf prüfen“.
 
 #### Frühere Definition (durch Entscheidung 8 ersetzt)
 
@@ -226,7 +231,9 @@ Statt die Verzögerung nur festzustellen, wird sie ausgeglichen: Signale starten
 
 ## Offene Punkte
 
-Zum Latenztest (Paket 5, Entscheidung 8). Vorschläge nach unabhängiger Prüfung (10.12.2026), noch vom Nutzer zu bestätigen:
+Keine. O1–O8 hat der Nutzer am 10.12.2026 wie vorgeschlagen entschieden (Entscheidungen 10–17). Der Text bleibt zur Begründung stehen.
+
+Zum Latenztest (Paket 5, Entscheidung 8). Vorschläge nach unabhängiger Prüfung (10.12.2026):
 
 - **O1 – Bezugsgröße:** das Aufblinken auf dem Bildschirm des Einsatzgeräts, nicht die Tafel (deren Start enthält die Reaktionszeit des Zeitnehmers, 100–250 ms). Dafür ein eigenes, hartes Ein/Aus-Blinken (das heutige `flash-line` pulsiert weich und taugt nicht als Bezug). Das Bild selbst kommt am Laptop ca. 20–40 ms zu spät, der Vorlauf wird also etwas zu klein eingestellt; vertretbar gegenüber 100 ms. Ein Beamer oder Fernseher (z. B. Pi per HDMI) verfälscht deutlich mehr, deshalb am Laptop-Bildschirm einstellen. Die Tafel bleibt die Abnahme (Paket 6).
 - **O2 – Ton im Test:** ein kurzer Ton mit harter Flanke im Sekundentakt; wahlweise der gewählte Reihenwechsel-Buzzer alle 3 s, weil eigene Tondateien Stille am Anfang haben können, die der kurze Ton nicht erfasst.
@@ -263,6 +270,14 @@ Vom Nutzer am 10.12.2026 getroffen:
 
 8. **Vorlauf statt Latenzmessung:** Die Verzögerung wird nicht gemessen, sondern über einen eingebbaren Signal-Vorlauf ausgeglichen. Dazu kommt ein Latenztest, mit dem man den Vorlauf vorab einstellt (Paket 5). Ersetzt Entscheidung 1 und 3; die Ausnahme für den Audioeingang aus Entscheidung 4 entfällt, der Eingang bleibt dauerhaft gesperrt. Die Spezifikation (5.8, 13, 15) wird angepasst.
 9. **Version:** Testbuild `0.2.0` (Entscheidung 5 bestätigt, `1.0.0` erst nach dem Abnahmetest). Auslieferung als ZIP über `Build.cmd`.
+10. **(O1) Bezugsgröße des Latenztests:** hartes An/Aus-Blinken am Laptop-Bildschirm im Sekundentakt, nicht die Tafel.
+11. **(O2) Ton im Latenztest:** kurzer Ton mit harter Flanke jede Sekunde; umschaltbar auf den gewählten Reihenwechsel-Buzzer alle 3 s.
+12. **(O3) Bereich:** 0–500 ms, Knöpfe ±10 und ±50 ms, kein negativer Wert; höchster Vorlauf < Vorausplanung.
+13. **(O4) Testton:** spielt sofort, ohne Vorlauf.
+14. **(O5) Marke näher als der Vorlauf:** Ton sofort, kein Doppel.
+15. **(O6) Pause nach Tonbeginn, vor der Marke:** Ton läuft zu Ende, sofort aufblinken; beim späteren Erreichen der Marke kein zweites Aufblinken.
+16. **(O7) Ausgabegerät:** ein Vorlauf je Gerät; die Warnung zum Ausgabegerät nennt zusätzlich „Signal-Vorlauf prüfen“.
+17. **(O8) Hilfetext:** „Gleicht die Verzögerung der Anlage aus, die das System nicht selbst meldet. Am Platz des Zeitnehmers per Latenztest einstellen.“
 
 ## Reihenfolge nach Freigabe
 
