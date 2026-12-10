@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
 
 ## [Unveröffentlicht]
 
+## [0.2.0] – 2026-12-10
+
+Testbuild (Entscheidung 5 in `Doc/Teil5.md`: `0.x` bis zum bestandenen Abnahmetest, dann `1.0.0`). Erste Ausgabe; enthält alles seit Projektbeginn.
+
 ### Hinzugefügt
 - Grundgerüst nach Spezifikation 1.5, Phase 0: Electron 45.5.0 (exakt festgelegt), ES-Module ohne Bundler, eigenes Protokoll `app://`, Sandbox, Einzelinstanz.
 - Plattformschnittstelle mit Vertrag, Speicher-Implementierung und erster Electron-Implementierung (Systemfunktionen, Wachhalten, Standby-Ereignisse); gemeinsamer Vertragstest.
@@ -56,6 +60,7 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
 - Phase 5 Teil 5, Schritt 2:
   - Windows-Build als ZIP mit entpackter Anwendung (empfohlene Auslieferung) und als portable EXE. Die portable EXE entpackt sich bei jedem Start und brauchte mit Firmen-Virenschutz über 2 min; das ZIP startet nach dem ersten Mal in 3–4 s.
   - Nur deutsche und englische Chromium-Sprachdateien: 310 statt 358 MB, 20 statt 73 Dateien.
+- `Build.cmd`: baut die Auslieferung per Doppelklick (nur aus einem Commit, nach bestandenen Tests) und legt ZIP und EXE nach Version und Commit getrennt neben dem Repository ab.
 - Fenster ohne Menüleiste und ohne Rahmen: Die Kopfzeile der App ist die Titelleiste (Fenster daran ziehen, Doppelklick maximiert), rechts nur die Windows-Knöpfe −, □, × in den Farben der App. Neu laden (Strg+R) und Entwicklerwerkzeuge sind damit nicht mehr erreichbar.
 
 ### Geändert (Abgleich mit der Spezifikation)

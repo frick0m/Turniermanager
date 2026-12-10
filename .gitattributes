@@ -1,5 +1,7 @@
 # Einheitliche LF-Zeilenenden im Repository (Windows, Linux, Android)
 * text=auto eol=lf
+# Windows-Batchdateien brauchen CRLF (cmd.exe verarbeitet LF nicht zuverlässig).
+*.cmd text eol=crlf
 
 # Binärdateien
 *.png binary

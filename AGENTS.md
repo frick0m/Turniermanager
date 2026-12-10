@@ -14,6 +14,7 @@ Offline, open-source (MIT) timing app for ice-hockey tournaments (youth tourname
 - `node --test test/core/machine.test.js` — single test file; `--test-name-pattern="…"` filters by name
 - `npm run test:smoke` — Electron smoke test: launches the real app with a temp `userData`, a plan dated tomorrow, a music folder with a generated WAV and a logo file; checks security prefs, permissions (microphone denied, audio outputs visible), start diagnostics in the log, `app://`, preload bridge, ticking core, `node:sqlite`, music (playlist, playback, blocked during games), checklist, minimum control sizes (also tablet portrait via device emulation), 16:9 without scrolling (1280 × 720 and 1920 × 1080 via device emulation), collapsed music panel during games, "Über", logo, restore after reload and persisted settings; disables Chromium's window-occlusion detection (an occluded window would stop rendering) and cleans up old `tm-smoke-*` temp dirs first; exit code 0 = pass
 - `npm run dist` — electron-builder → Windows ZIP (recommended delivery, starts faster) and portable EXE in `dist/` (plus `dist/win-unpacked/`), Chromium locales limited to `de` and `en-US`; prerequisites and package-content check in `Doc/Doku.md` → "Windows-Build". The user launches the built EXE, not the agent
+- `Build.cmd` (or `node scripts/build-release.js [--smoke]`) — release build: aborts on uncommitted changes, `npm install` if needed, `npm test`, `npm run dist`, copies ZIP and EXE to `..\Turniermanager-Builds\<version> (<commit>)\` (never overwrites, relative paths only). `dist/` and builds are never committed
 - `node scripts/make-icon.js` — regenerate the app icon (`web/assets/icon.svg` + `icon.png`, 512 × 512, no dependencies)
 - No lint, no build step. Local Node is 22; Electron 45.5.0 (pinned) ships Node 24.22 with `node:sqlite`. `npm audit` reports moderate `minimatch` issues inside electron-builder (build tool only, suggested "fix" is a downgrade) — intentionally not applied.
 
@@ -85,5 +86,5 @@ SOLID + Law of Demeter, applied pragmatically to vanilla JS:
 - electron-builder config: `files` whitelist covers only the target layout (`web/**`, `electron/**`) and must never include `ASSETS/`.
 - Dependencies: `electron` + `electron-builder` in `devDependencies` only, versions pinned exactly; no runtime dependencies on desktop (`node:sqlite` is built in). Capacitor and its plugins come with Phase 6.
 - Builds: Windows EXE on Windows; Linux via WSL2 or the electron-builder Docker image; Android via Android Studio/Gradle. Keep the Android signing key out of the repo.
-- Versioning: SemVer, one `CHANGELOG.md` entry per release, version shown in the app ("Über").
+- Versioning: SemVer (currently `0.2.0`; test builds `0.x`, `1.0.0` only after the passed acceptance test), one `CHANGELOG.md` entry per release, version shown in the app ("Über").
 - Git: single-person project — commit directly on `master`, no feature branches.

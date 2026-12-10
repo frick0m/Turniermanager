@@ -55,6 +55,7 @@ npm run dev:web      # Oberfläche im Browser: http://localhost:5173 (Daten nur 
 npm test             # alle Node-Tests
 npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # Windows-ZIP und portable EXE (siehe „Windows-Build“)
+Build.cmd            # Auslieferung: Stand prüfen, testen, bauen, nach ..\Turniermanager-Builds ablegen
 node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
 ```
 
@@ -68,9 +69,18 @@ Spezifikation 11.3. Gebaut wird unter Windows 10/11 (x64).
 
 **Voraussetzungen:** Node 22 und einmal `npm install`. Beim ersten Build lädt electron-builder seine Werkzeuge (NSIS, 7-Zip, Symbole) aus dem Internet nach `%LOCALAPPDATA%\electron-builder\Cache`. Danach geht es ohne Internet.
 
-**Befehl:** `npm run dist`. Er ergibt im Ordner `dist/` (nicht im Repository):
+**Auslieferung bauen:** `Build.cmd` im Hauptordner doppelklicken (oder `node scripts/build-release.js`, mit `--smoke` zusätzlich der Smoke-Test). Das Skript
+1. bricht ab, wenn es nicht committete Änderungen gibt (jede Auslieferung stammt aus einem Commit),
+2. führt bei fehlendem `node_modules` `npm install` aus,
+3. führt `npm test` aus und baut nur, wenn alle Tests bestehen,
+4. ruft `npm run dist` auf,
+5. kopiert ZIP und portable EXE nach `..\Turniermanager-Builds\<Version> (<Commit>)\`, also neben das Repository. Ein schon vorhandener Ordner wird nicht überschrieben.
 
-| Ausgabe | Größe (0.1.0) | Zweck |
+Alle Pfade sind relativ zum Repository. `dist/` und die Ablage kommen nie in Git (Größe, GitHub-Grenze 100 MB je Datei).
+
+**Befehl ohne Skript:** `npm run dist`. Er ergibt im Ordner `dist/` (nicht im Repository):
+
+| Ausgabe | Größe (0.2.0) | Zweck |
 |---|---|---|
 | `Turniermanager-<Version>-win.zip` | ca. 135 MB | Entpackte Anwendung als ZIP, das ist die empfohlene Auslieferung. Einmal entpacken (nicht nach `%TEMP%`), Start über `Turniermanager.exe`. Die portable EXE brauchte auf einem Firmen-Laptop mit Defender for Endpoint über 2 min (`Doc/Teil5.md`, Entscheidung 2). |
 | `Turniermanager <Version>.exe` | ca. 98 MB | Portable EXE. Sie entpackt sich bei jedem Start in einen temporären Ordner und ist deshalb langsamer. |

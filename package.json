@@ -1,7 +1,7 @@
 {
   "name": "turniermanager",
   "productName": "Turniermanager",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Offline-Zeitsteuerung für Eishockey-Turniere mit Reihenwechsel-Signal",
   "license": "MIT",
