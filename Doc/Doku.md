@@ -58,7 +58,7 @@ npm run dist         # Windows-ZIP und portable EXE (siehe „Windows-Build“)
 node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
 ```
 
-Stand Phase 5 Teil 5, Schritt 1: `npm test` → 467 Tests bestanden; `npm run test:smoke` → 118 Prüfungen bestanden (inkl. gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
+Stand Phase 5 Teil 5, Schritt 2: `npm test` → 467 Tests bestanden; `npm run test:smoke` → 122 Prüfungen bestanden (inkl. Fenster ohne Menü und Rahmen, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
 
 ---
 

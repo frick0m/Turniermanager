@@ -56,6 +56,7 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
 - Phase 5 Teil 5, Schritt 2:
   - Windows-Build als ZIP mit entpackter Anwendung (empfohlene Auslieferung) und als portable EXE. Die portable EXE entpackt sich bei jedem Start und brauchte mit Firmen-Virenschutz über 2 min; das ZIP startet nach dem ersten Mal in 3–4 s.
   - Nur deutsche und englische Chromium-Sprachdateien: 310 statt 358 MB, 20 statt 73 Dateien.
+- Fenster ohne Menüleiste und ohne Rahmen: Die Kopfzeile der App ist die Titelleiste (Fenster daran ziehen, Doppelklick maximiert), rechts nur die Windows-Knöpfe −, □, × in den Farben der App. Neu laden (Strg+R) und Entwicklerwerkzeuge sind damit nicht mehr erreichbar.
 
 ### Geändert (Abgleich mit der Spezifikation)
 - „für alle folgenden Spiele übernehmen“: je Spiel zunächst aus, gilt nur solange angehakt, zeigt den Wert; Abhaken hebt die Vorgabe nicht mehr auf.

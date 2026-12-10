@@ -71,6 +71,16 @@ button.danger { border-color: var(--danger); }
 .app-info { color: var(--muted); font-size: 0.8rem; }
 .header-button { font-size: 0.95rem; }
 
+/* Kopfzeile als Titelleiste (Window Controls Overlay, Standard-Web): Unter Electron
+   zieht sie das Fenster, rechts bleibt Platz für die Fensterknöpfe. Ohne Overlay
+   (Browser, Android) greifen die Rückfallwerte, der Abstand bleibt 1,25rem. */
+.app-header {
+  -webkit-app-region: drag;
+  app-region: drag;
+  padding-right: max(1.25rem, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+}
+.app-header :is(button, input, select) { -webkit-app-region: no-drag; app-region: no-drag; }
+
 /* ------------------------------------------------- Banner und Hinweise */
 
 .banners { display: grid; gap: 2px; }

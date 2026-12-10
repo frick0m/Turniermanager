@@ -142,6 +142,7 @@ Es gibt keinen Linter und keinen Build-Schritt. Lokal läuft Node 22; Electron 4
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `backgroundThrottling: false`, `autoplayPolicy: 'no-user-gesture-required'`.
 - Inhalte kommen über `app://local/…`. `resolveAppPath` lässt keine Pfade außerhalb von `web/` zu, die CSP steht in `web/index.html`.
 - Es läuft nur eine Instanz. Navigation und neue Fenster sind gesperrt.
+- Kein Anwendungsmenü (`Menu.setApplicationMenu(null)`, damit auch kein Strg+R und keine Entwicklerwerkzeuge) und kein Fensterrahmen (`titleBarStyle: 'hidden'` mit `titleBarOverlay`): Die Kopfzeile der App ist die Titelleiste (`app-region: drag`, ihre Knöpfe `no-drag`, rechter Abstand über die Standard-Variablen `env(titlebar-area-*)`), Windows zeichnet nur −, □ und ×.
 - Berechtigungen (`electron/permissions.js`, vor dem ersten Fenster installiert): Jede Anfrage der Seite (z. B. Mikrofon, Kamera) wird abgelehnt und unter der Quelle `security` protokolliert. Als Prüfung ist nur `speaker-selection` erlaubt; ohne sie liefert `enumerateDevices` nur leere Einträge, und die Warnung zum Ausgabegerät (5.8) bliebe stumm. Geräte (USB, HID, seriell) nie. Den Audioeingang gibt erst die Latenzmessung frei (`Doc/Teil5.md`, Schritt 3).
 - Die Preload-Brücke gibt nur einzelne benannte Funktionen frei, nie `ipcRenderer` selbst.
 - Electron ist exakt auf 45.5.0 festgelegt (Node 24.22, `node:sqlite` vorhanden). Anheben höchstens einmal pro Saison, danach den Smoke-Test laufen lassen.

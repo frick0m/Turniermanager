@@ -1,6 +1,6 @@
 // Electron-Hauptprozess (Spezifikation 11.2, 11.5 Nr. 2, Nr. 3).
 
-import { app, BrowserWindow, protocol, session } from 'electron';
+import { app, BrowserWindow, Menu, protocol, session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -20,6 +20,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.join(here, '..', 'web');
 const PRELOAD = path.join(here, 'preload.cjs');
 const WINDOW_ICON = path.join(WEB_ROOT, 'assets', 'icon.png');
+
+// Eigene Kopfzeile statt Fensterrahmen: Windows zeichnet nur die Knöpfe −, □, ×
+// in den Farben der Kopfzeile (--surface, --text in web/ui/styles.css).
+const TITLE_BAR_OVERLAY = { color: '#1b2027', symbolColor: '#f2f4f7', height: 40 };
 
 // Es läuft höchstens eine Instanz (11.2). Eine zweite Instanz holt die erste
 // in den Vordergrund und beendet sich.
@@ -49,6 +53,9 @@ function start() {
   app.whenReady().then(() => {
     const readyMs = uptimeMs();
     const { music, logFile } = registerIpcHandlers();
+    // Kein Menü: Es enthält nichts für den Turnierbetrieb, und mit ihm entfallen
+    // Neu laden (Strg+R) und Entwicklerwerkzeuge (Strg+Shift+I) während des Spiels.
+    Menu.setApplicationMenu(null);
     // Vor dem ersten Fenster: Berechtigungen sind gesperrt, Ablehnungen werden protokolliert.
     installPermissionPolicy(session.defaultSession, createPermissionPolicy({
       log: (message) => logFile.info('security', message),
@@ -101,6 +108,9 @@ function createMainWindow() {
     title: 'Turniermanager',
     icon: WINDOW_ICON,
     backgroundColor: '#111418',
+    // Kopfzeile der App ist die Titelleiste (Ziehfläche per CSS app-region).
+    titleBarStyle: 'hidden',
+    titleBarOverlay: TITLE_BAR_OVERLAY,
     webPreferences: {
       preload: PRELOAD,
       contextIsolation: true,

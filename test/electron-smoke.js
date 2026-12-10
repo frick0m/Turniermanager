@@ -2,7 +2,7 @@
 // Sicherheitsvorgaben, Laden über app://, Preload-Brücke, Takt und node:sqlite.
 // Aufruf: npm run test:smoke  (Exit-Code 0 = bestanden)
 
-import { app } from 'electron';
+import { app, Menu } from 'electron';
 import {
   mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
 } from 'node:fs';
@@ -575,6 +575,30 @@ async function checkStartDiagnostics() {
   check(log.includes('[security] Berechtigung abgelehnt: media (audio)'), 'Protokoll: abgelehnte Berechtigung');
 }
 
+/** Kein Menü, Kopfzeile als Titelleiste: Ziehfläche, Knöpfe bedienbar, nichts unter den Fensterknöpfen. */
+async function checkTitleBar(contents) {
+  check(Menu.getApplicationMenu() === null, 'Kein Anwendungsmenü (kein Strg+R, keine Entwicklerwerkzeuge)');
+  const bar = await contents.executeJavaScript(`(() => {
+    const header = document.querySelector('.app-header');
+    const overlay = navigator.windowControlsOverlay;
+    const area = overlay?.getTitlebarAreaRect();
+    const region = (node) => getComputedStyle(node).getPropertyValue('app-region') || getComputedStyle(node).getPropertyValue('-webkit-app-region');
+    const buttons = [...header.querySelectorAll('button')].filter((node) => node.checkVisibility());
+    const covered = !area ? ['kein Overlay'] : buttons
+      .filter((node) => { const r = node.getBoundingClientRect(); return r.top < area.y + area.height && r.right > area.x + area.width + 0.5; })
+      .map((node) => node.dataset.testid);
+    return {
+      overlay: Boolean(overlay?.visible),
+      header: region(header),
+      buttons: [...new Set(buttons.map(region))].join(),
+      covered,
+    };
+  })()`);
+  check(bar.overlay, 'Fensterknöpfe als Overlay über der Kopfzeile (kein Fensterrahmen)');
+  check(bar.header === 'drag' && bar.buttons === 'no-drag', 'Kopfzeile zieht das Fenster, ihre Knöpfe bleiben bedienbar', JSON.stringify(bar));
+  check(bar.covered.length === 0, 'Kein Knopf der Kopfzeile unter den Fensterknöpfen', bar.covered.join(', '));
+}
+
 async function runChecks(window) {
   const contents = window.webContents;
 
@@ -604,6 +628,7 @@ async function runChecks(window) {
   check(page.require === 'undefined' && page.process === 'undefined', 'kein Node-Zugriff im Renderer', `require=${page.require}, process=${page.process}`);
   check(page.ready, 'Oberfläche bereit');
   check(page.info.includes('electron'), 'Plattform „electron“ gewählt', page.info);
+  await checkTitleBar(contents);
 
   await runUiFlow(contents);
 
