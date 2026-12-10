@@ -58,6 +58,16 @@ Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1
 
 **L3, zweiter Lauf:** `.deb`-Hürde behoben (`libxcrypt-compat` von Hand installiert). Das Flatpak scheiterte beim Kopieren nach `/tmp` mit `Unknown system error -122` (EDQUOT): `/tmp` liegt bei Fedora im Arbeitsspeicher mit Obergrenze bzw. Kontingent. `build-linux.sh` setzt `TMPDIR` jetzt auf `~/.cache/turniermanager-build-tmp` (Festplatte) und löscht den Ordner am Ende; das gilt gleich für Fedora und Ubuntu/Kubuntu. Auf der VM lief noch Commit `182b1b4`, `git pull` dort prüfen.
 
+**L3, dritter Lauf (Commit `2031194`):** Build erfolgreich, alle vier Pakete liegen in `Turniermanager-Builds/0.2.0 (2031194)/`. Als Nächstes die Prüfliste: Start und Bedienung auf der Fedora-VM (Flatpak), dann auf dem Inspiron (Kubuntu 26.04).
+
+**L3, Flatpak auf der Fedora-VM (10.12.2026):** Läuft laut Nutzer einwandfrei, Testton hörbar, Musikordner wählbar. Protokoll:
+- Start: „App bereit nach 179 ms“, „Oberfläche bereit nach 322 ms“, Datenbank bereit, Art des Builds „gebaut, entpackt“, `System linux 7.3.6-100.fc43.x86_64 x64`.
+- Sandbox aktiv; abgelehnte Prüfungen `media (audio)`, `media (video)`, `background-sync` unter `security`, wie vorgesehen.
+- Audio 48000 Hz, Ausgabelatenz beim Start 56 ms, während der Wiedergabe 224–232 ms (Audioweg der VM). Ist bereits eingerechnet: Buzzer bei 23:00 und 22:00 eingeplant, Aufblinken „0ms nach Soll“, Kern-Signal „läuft bereits“, kein Doppel. Korrekturen (−10 s) planen korrekt neu.
+- Menüeintrag erscheint nach Ab- und Anmelden (Benutzer-Flatpak, `XDG_DATA_DIRS`).
+- Befund: Die Hauptzeit überlagerte die Taste „Weiter“, weil Noto Sans breitere fette Ziffern hat als Segoe UI. Behoben: `mainView.js` misst die Textbreite und verkleinert über `--fit`; Smoke-Test prüft die Überschneidung (auch mit Verdana).
+- Noch offen auf dem Inspiron: hörbare Pünktlichkeit (Latenztest), `.deb` und `.tar.gz` unter Kubuntu 26.04 (Sandbox), Standby, Fenster unter KDE/Wayland, Startzeit und Last auf alter Hardware (LT8).
+
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
 
 | Was tun | OK, wenn |

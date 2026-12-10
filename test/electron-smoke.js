@@ -193,6 +193,20 @@ function digitShare(u) {
   })()`);
 }
 
+/** Überschneidung der Ziffern der Hauptzeit mit der großen Taste in px (0 = keine), dazu der Anpassungsfaktor. */
+function timeOverlap(u) {
+  return u.js(`(() => {
+    const time = document.querySelector('[data-testid="main-time"]');
+    const range = document.createRange();
+    range.selectNodeContents(time);
+    const t = range.getBoundingClientRect();
+    const p = document.querySelector('[data-testid="primary"]').getBoundingClientRect();
+    const x = Math.min(t.right, p.right) - Math.max(t.left, p.left);
+    const y = Math.min(t.bottom, p.bottom) - Math.max(t.top, p.top);
+    return { overlap: x > 0.5 && y > 0.5 ? Math.round(Math.min(x, y)) : 0, fit: time.dataset.fit, font: getComputedStyle(time).fontFamily.split(',')[0] };
+  })()`);
+}
+
 /**
  * 16:9 ohne Scrollen: Überhang der Seite und der Hauptspalte in px, ob der
  * Ablauf für sich scrollt und ob der aktive Block darin sichtbar ist.
@@ -337,6 +351,21 @@ async function runUiFlow(contents) {
   const smallPortrait = await smallControls(u);
   check(portrait.portrait && primaryPortrait.share >= 0.25 && primaryPortrait.height >= 120 && primaryPortrait.overflow <= 0 && smallPortrait.length === 0,
     'Tablet im Hochformat: Mindestgrößen erfüllt, kein waagrechtes Scrollen (10)', JSON.stringify({ portrait, primaryPortrait, smallPortrait }));
+  // Hauptzeit und große Taste überschneiden sich nie, auch mit einer Schrift mit breiten
+  // Ziffern (unter Linux Noto Sans; hier Verdana, die unter Windows vorhanden ist).
+  const overlapRuns = [];
+  for (const font of [null, 'Verdana']) {
+    await u.js(`document.querySelector('[data-testid="main-time"]').style.fontFamily = ${JSON.stringify(font ?? '')}`);
+    for (const size of [[1920, 1080], [1280, 720], [800, 1280]]) {
+      await emulate(contents, size);
+      overlapRuns.push({ size: size.join('×'), ...(await timeOverlap(u)), digits: Number((await digitShare(u)).toFixed(3)) });
+    }
+  }
+  await u.js(`document.querySelector('[data-testid="main-time"]').style.fontFamily = ''`);
+  // 20 % Höhe gelten für die Systemschrift; Verdana ist bewusst extrem breit und prüft nur die Überschneidung.
+  check(overlapRuns.every((run) => run.overlap === 0)
+    && overlapRuns.filter((run) => run.font !== 'Verdana' && !run.size.startsWith('800')).every((run) => run.digits >= 0.2),
+  'Hauptzeit überschneidet die große Taste nie, auch mit breiter Schrift; mit Systemschrift im Querformat ≥ 20 % hoch', JSON.stringify(overlapRuns));
   await emulate(contents, null);
 
   check(await u.visible('undo'), 'Rückgängig nach Blockwechsel angeboten');

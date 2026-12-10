@@ -16,6 +16,8 @@ npm-debug.log*
 *.db-wal
 *.db-shm
 *.log
+# Vom Nutzer abgelegte Protokolle und Screenshots zur Auswertung
+/logs/
 
 # Android / Capacitor (Projekt selbst wird eingecheckt, Build-Ausgaben nicht)
 android/.gradle/

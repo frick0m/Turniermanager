@@ -640,7 +640,9 @@ button:active:not(:disabled) { filter: brightness(1.3); transform: scale(0.98); 
 .main-view { container-type: inline-size; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 /* --chars = Zeichenzahl der Anzeige (mainView.js). Ziffer ≈ 0,56 em, Doppelpunkt ≈ 0,28 em:
    190cqi / Zeichenzahl hält „24:00“, „180:00“, „1:05:00“ und „15:34:47“ unter 95 % der Breite. */
-.main-time { --chars: 5; font-size: min(30vh, calc(190cqi / var(--chars))); }
+.main-time { --chars: 5; font-size: min(30vh, calc(190cqi / var(--chars) * var(--fit, 1))); }
+/* --fit (mainView.js) verkleinert nur den Breitenanteil, wenn die Systemschrift breitere
+   Ziffern hat als angenommen (z. B. Noto Sans unter Linux); Segoe UI bleibt bei 1. */
 
 /* Zustandsleiste links an der Hauptansicht und oben an der Steuerleiste:
    jeder Zustand hat eine eigene Farbe (10). */
@@ -727,7 +729,7 @@ button:active:not(:disabled) { filter: brightness(1.3); transform: scale(0.98); 
   .hero .sync-row { flex: none; }
   /* Breite für die Zeit = Hauptspalte − große Taste (25vw) − Abstand (0,5rem); Faktor 1,9 wie oben.
      Die Ränder sind schmal, damit die Ziffern auch bei 1280 × 800 noch 20 % der Höhe erreichen. */
-  .main-time { font-size: min(30vh, calc((190cqi - 47.5vw - 0.95rem) / var(--chars))); }
+  .main-time { font-size: min(30vh, calc((190cqi - 47.5vw - 0.95rem) / var(--chars) * var(--fit, 1))); }
   .main-view { border-left-width: 6px; padding-left: 0.6rem; }
 
   /* Rahmen genau auf Fensterhöhe, die Seite scrollt nie (app.js: fixed-frame).

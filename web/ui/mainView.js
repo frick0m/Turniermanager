@@ -15,6 +15,11 @@ const INTERVAL_CHOICES = [15, 20, 30, 40, 45, 50, 60, 70, 75, 80, 90, 100, 105, 
 /** Länge von „MM:SS“; längere Anzeigen (z. B. „1:05:00“, „180:00“) bekommen eine kleinere Schrift. */
 const SHORT_TIME_LENGTH = 5;
 const REMAINING_HELP = 'Bestätigen, wenn die Tafel auf diesen Wert springt';
+/**
+ * Breite der Hauptzeit, mit der die CSS-Formel rechnet: Schriftgröße = 1,9 × Breite / Zeichenzahl,
+ * davon 95 % für den Text (styles.css). Ergibt Zeichenzahl / 2 em; Segoe UI liegt darunter.
+ */
+const ALLOWED_EM_PER_CHAR = 0.5;
 
 function intervalOptions(current) {
   const values = new Set(INTERVAL_CHOICES);
@@ -185,6 +190,26 @@ export function createMainView(actions) {
 
   let lastClock = null;
 
+  // Hauptzeit an die Systemschrift anpassen: Das Verhältnis Textbreite zu Schriftgröße
+  // hängt nur von Schrift und Zeichenzahl ab (Ziffern mit fester Breite), nicht von der
+  // Fenstergröße. Gemessen wird deshalb nur bei neuer Zeichenzahl und nach einer
+  // Größenänderung des Fensters (falls sich dabei die Schrift ändert), nie je Bild.
+  let fittedLength = null;
+  window.addEventListener('resize', () => { fittedLength = null; });
+
+  function fitMainTime(chars) {
+    if (fittedLength === chars) return;
+    const fontSize = parseFloat(getComputedStyle(mainTime).fontSize);
+    const range = document.createRange();
+    range.selectNodeContents(mainTime);
+    const textWidth = range.getBoundingClientRect().width;
+    if (!(fontSize > 0 && textWidth > 0)) return; // gerade nicht sichtbar: beim nächsten Bild
+    const fit = Math.min(1, (chars * ALLOWED_EM_PER_CHAR) / (textWidth / fontSize));
+    mainTime.style.setProperty('--fit', fit.toFixed(3));
+    mainTime.dataset.fit = fit.toFixed(3);
+    fittedLength = chars;
+  }
+
   function renderSettings(state, clock) {
     const runId = q.activeRunId(state);
     if (runId !== settingsRunId) {
@@ -261,10 +286,13 @@ export function createMainView(actions) {
     const mainText = clock ? formatGameClock(clock.remainingMs) : formatCountdown(countdown.remainingMs);
     setText(mainTime, mainText);
     // Lange Anzeigen (H:MM:SS) brauchen eine kleinere Schrift, damit sie in die Breite passen (styles.css).
+    const chars = Math.max(mainText.length, SHORT_TIME_LENGTH);
     if (mainTime.dataset.chars !== String(mainText.length)) {
       mainTime.dataset.chars = String(mainText.length);
-      mainTime.style.setProperty('--chars', String(Math.max(mainText.length, SHORT_TIME_LENGTH)));
+      mainTime.style.setProperty('--chars', String(chars));
+      fittedLength = null;
     }
+    fitMainTime(chars);
     renderSchedule(state, now);
     setHidden(adjustPanel, Boolean(clock));
     primary.classList.toggle('attention', Boolean(countdown?.overdue));

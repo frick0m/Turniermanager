@@ -61,7 +61,7 @@ npm run dist:linux   # Linux-Pakete, nur unter Linux (siehe „Linux-Build“)
 node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
 ```
 
-Stand Phase 5 Teil 5, Paket 5: `npm test` → 486 Tests bestanden; `npm run test:smoke` → 133 Prüfungen bestanden (inkl. Signal-Vorlauf und Latenztest, Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
+Stand Phase 5 Teil 5, Paket 5: `npm test` → 486 Tests bestanden; `npm run test:smoke` → 134 Prüfungen bestanden (inkl. Signal-Vorlauf und Latenztest, Hauptzeit ohne Überschneidung auch mit breiter Schrift, Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
 
 ---
 

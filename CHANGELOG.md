@@ -8,6 +8,9 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
 - **Signal-Vorlauf** (Einstellungen, 0–500 ms, Standard 0): Vorausgeplante Signale starten um diesen Wert früher und gleichen so Verzögerungen der Anlage aus, die das System nicht meldet (Mischpult, Funkstrecke, HDMI, Bluetooth). Das Aufblinken bleibt auf der Marke; Nachhol-Buzzer und Testton spielen ohne Vorlauf. Die Warnung beim Wechsel des Ausgabegeräts erinnert daran, den Vorlauf zu prüfen.
 - **Latenztest** in den Einstellungen: hartes Aufblinken im Takt mit einem kurzen Ton (alle 2 s) oder dem Reihenwechsel-Ton (alle 3 s); Vorlauf mit ±10/±50 ms verstellen, bis Ton und Blinken zusammenfallen, dann „Übernehmen“ oder „Abbrechen“. Nur ohne laufendes Spiel, die Musik wird dabei gestoppt. Ersetzt die geplante Latenzmessung per Mikrofon.
 
+### Behoben
+- Hauptzeit überlagerte unter Linux (Systemschrift Noto Sans mit breiteren Ziffern) die große Taste. Die Zeit wird jetzt an ihre gemessene Breite angepasst; unter Windows ändert sich nichts.
+
 ### Geändert
 - Sync in zwei Richtungen mit 1 s Reaktionstoleranz: **Sync ▼** (`S`, Normalfall) rundet ab und gleicht eine App aus, die bis knapp 9 s hinter der Tafel liegt (bisher ±5 s um den nächstgelegenen Wert, was bei verspätetem Start oft auf den falschen Wert sprang). **Sync ▲** (`Shift`+`S`, neuer schmaler Knopf daneben) rundet auf, wenn die App vorgeht.
 
