@@ -54,6 +54,8 @@ Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1
 - Geprüft unter Windows: Konfiguration gültig (`.tar.gz`-Probe mit neuem Dateinamen, keine Hinweise mehr zu `desktopName`, Symbol, Kategorie), `bash -n build-linux.sh`. Nicht unter Linux gebaut, nicht getestet.
 - Offen für L3: ob der Dateidialog im Flatpak über das Portal auch Ordner außerhalb von `~/Musik` freigibt (LT2a); ob `chrome-sandbox` mit SUID im `.tar.gz` unter Ubuntu 26.04 genügt.
 
+**L3, erster Lauf (Fedora 43 in der VM, 10.12.2026):** `npm test` 486/486 bestanden. Build brach beim `.deb` ab: Das von electron-builder geladene `fpm` bringt ein Ruby mit, das `libcrypt.so.1` braucht (`ruby: error while loading shared libraries: libcrypt.so.1`). Fedora liefert sie nur im Paket `libxcrypt-compat`. `build-linux.sh` prüft das jetzt und bietet die Installation an.
+
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
 
 | Was tun | OK, wenn |

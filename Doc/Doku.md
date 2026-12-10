@@ -106,7 +106,7 @@ Mitgeliefert werden nur die Chromium-Sprachdateien für Deutsch und Englisch (`e
 Arbeitsdokument `Doc/Linux.md`. Gebaut wird **unter Linux** (x64), z. B. auf Fedora oder Ubuntu/Kubuntu. Unter Windows entsteht nur das `.tar.gz`; AppImage, `.deb` und Flatpak brauchen Linux-Werkzeuge (`Doc/Linux.md`, L1).
 
 **Auslieferung bauen:** `./build-linux.sh` im Hauptordner (mit `--smoke` zusätzlich der Smoke-Test, dafür braucht es eine grafische Sitzung). Das Skript
-1. prüft Git, Node (ab 22), npm, `flatpak`, `flatpak-builder` und `ar` (binutils). Fehlt etwas, nennt es den passenden `dnf`- bzw. `apt`-Befehl und installiert erst nach Rückfrage (Administrator-Passwort),
+1. prüft Git, Node (ab 22), npm, `flatpak`, `flatpak-builder`, `ar` (binutils) und `libcrypt.so.1` (für das `.deb`-Werkzeug fpm; Fedora: `libxcrypt-compat`). Fehlt etwas, nennt es den passenden `dnf`- bzw. `apt`-Befehl und installiert erst nach Rückfrage (Administrator-Passwort),
 2. richtet nach Rückfrage die Flatpak-Quelle Flathub und die Laufzeit (`org.freedesktop.Platform`, `Sdk` und `org.electronjs.Electron2.BaseApp`, Version 25.08) für den eigenen Benutzer ein (einmalig, einige hundert MB),
 3. ruft `node scripts/build-release.js --linux` auf: gleiche Schritte wie unter Windows (sauberer Stand, Tests, `npm run dist:linux`) und Ablage in `../Turniermanager-Builds/<Version> (<Commit>)/`. Windows- und Linux-Pakete desselben Commits landen im selben Ordner; vorhandene Dateien werden nicht überschrieben.
 

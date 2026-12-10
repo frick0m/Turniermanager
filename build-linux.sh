@@ -28,6 +28,16 @@ need flatpak flatpak
 need flatpak-builder flatpak-builder
 need ar binutils
 
+# fpm (für das .deb) bringt ein Ruby mit, das libcrypt.so.1 braucht;
+# Fedora liefert sie nur noch im Paket libxcrypt-compat.
+if ! ldconfig -p 2> /dev/null | grep -q 'libcrypt\.so\.1 '; then
+  if command -v dnf > /dev/null 2>&1; then
+    missingPackages+=(libxcrypt-compat)
+  else
+    missingPackages+=(libcrypt1)
+  fi
+fi
+
 if command -v dnf > /dev/null 2>&1; then
   installCommand="sudo dnf install -y"
 elif command -v apt-get > /dev/null 2>&1; then
