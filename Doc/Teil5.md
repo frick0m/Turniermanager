@@ -125,7 +125,43 @@ Weitere Punkte:
   - Deshalb ist als einzige Prüfung `speaker-selection` erlaubt: Die Audio-Ausgänge sind mit Kennung sichtbar, Mikrofone und Kameras bleiben verborgen, `getUserMedia` wird abgelehnt.
 - Der Smoke-Test prüft, dass eine Berechtigungsanfrage abgelehnt wird.
 
-### 5. Latenzmessung
+### 5. Signal-Vorlauf und Latenztest (ersetzt die Latenzmessung, Entscheidung 8)
+
+Statt die Verzögerung nur festzustellen, wird sie ausgeglichen: Signale starten um einen einstellbaren Vorlauf früher und kommen so zur Marke in der Halle an. Der Latenztest dient dazu, den Vorlauf vorab, z. B. beim Aufbau, einzustellen.
+
+**Signal-Vorlauf:**
+- Geräteeinstellung `signals.leadMs` unter Einstellungen → Signale, Feld „Signal-Vorlauf (ms)“. Standard 0, erlaubt 0–500 ms (benannte Konstanten), beim Laden erneut begrenzt (ungültig → 0).
+- Gilt für alle vorausgeplanten Signale: Reihenwechsel-Buzzer, Endsignal im Spiel- und Pausenblock. Der Player plant den Ton um `leadMs` früher ein; die Vorausplanung (1 s) reicht dafür.
+- Das optische Doppel bleibt genau auf der Marke (Bildschirm ohne nennenswerte Verzögerung).
+- Nicht vorausplanbare Signale (Nachhol-Buzzer nach Korrektur oder Sync, Testton) spielen wie bisher sofort.
+- Jede Änderung des Werts kommt ins Protokoll (Quelle `signal`), dazu der Wert in der Startdiagnose (Quelle `audio`).
+
+**Latenztest (Vorschlag, siehe offene Punkte):**
+- Knopf „Latenztest“ unter Einstellungen → Signale. Startbar nur, wenn kein Spiel läuft; die Musik wird dafür ausgeblendet und gestoppt.
+- Die App zeigt groß einen Sekundenzähler und lässt ihn jede volle Sekunde aufblinken. Zu jedem Aufblinken plant sie über denselben Weg wie die Signale einen kurzen Ton ein, mit dem aktuellen Vorlauf.
+- Während der Test läuft, ändern −50/−10/+10/+50 ms den Vorlauf sofort; die nächsten Töne nutzen ihn. Ziel: Ton und Aufblinken fallen am Platz des Zeitnehmers zusammen.
+- „Übernehmen“ speichert den Wert, „Abbrechen“ stellt den vorherigen wieder her. Der Test endet auch beim Verlassen der Einstellungen.
+- Keine Mikrofonfreigabe nötig: Der Audioeingang bleibt dauerhaft gesperrt (Paket 4).
+
+**Bausteine:**
+- Grenzen und Normalisierung in `web/runtime/signalSettings.js`, mit Tests.
+- Vorlauf beim Einplanen in `web/audio/signalPlayer.js`, mit Tests (manuelle Audio-Uhr).
+- Latenztest: Taktgeber als kleine Einheit in `web/audio/` (plant Töne, meldet die Blinkzeitpunkte), Oberfläche in `settingsView.js`.
+- Smoke-Test: Feld vorhanden und begrenzt, Latenztest startbar ohne Spiel und nicht im Spiel, Abbrechen stellt den alten Wert wieder her.
+
+**Spezifikationsänderungen (nach Abschluss der Definition):**
+- 5.8 „Latenz“: Vorlauf als Ausgleich der Ausgabeverzögerung, einstellbar per Latenztest; auch für Bluetooth nutzbar, eine Zusage gibt es dort weiterhin nicht.
+- 13, Phase 5: „Latenzmessung der Signale“ → „Signal-Vorlauf und Latenztest“.
+- 15: „nachweislich (Latenzmessung)“ → „beim Abnahmetest gegen die Tafel abgeglichen, bei Bedarf per Vorlauf ausgeglichen“.
+
+**Testpunkte (Entwurf):**
+- T1 (E8): Vorlauf 0 → Signale unverändert; Vorlauf 200 ms → Ton 200 ms früher eingeplant, Aufblinken unverändert auf der Marke.
+- T2 (E8): Ungültige Werte (negativ, > 500, kein Zahlwert) werden begrenzt bzw. auf 0 gesetzt, auch beim Laden.
+- T3 (E8): Nachhol-Buzzer und Testton spielen unabhängig vom Vorlauf sofort.
+- T4 (E8): Latenztest nicht startbar bei laufendem Spiel; Musik ist während des Tests aus.
+- T5 (E8): Im Latenztest wirkt eine Änderung auf den nächsten Ton; „Abbrechen“ stellt den alten Wert wieder her, „Übernehmen“ speichert ihn.
+
+#### Frühere Definition (durch Entscheidung 8 ersetzt)
 
 **Variante A (pragmatisch, ohne neuen Code):** Als Messung gelten die Werte im Protokoll (`outputLatency`, Abgleich über `getOutputTimestamp`) und der Höreindruck beim Abnahmetest. Das ist kein unabhängiger Nachweis, denn die Werte sind Angaben des Treibers.
 
@@ -159,7 +195,7 @@ Weitere Punkte:
 
 - **Vorbereitung:**
   - Einsatz-Checkliste, Kabel zur Anlage, Lautstärken.
-  - Latenzmessung, Ergebnis eintragen.
+  - Signal-Vorlauf per Latenztest einstellen, Wert eintragen (Entscheidung 8).
   - Plan für den Test.
 - **Testplan:**
   - Probespiel mit hallenüblicher Spieldauer und Reihenzeit, z. B. 20:00 und 90 s (13 Marken, letzte bei 00:30).
@@ -172,6 +208,11 @@ Weitere Punkte:
   - Mindestens ein Sync mitten im Spiel, danach weitere Marken.
   - Endsignal bzw. Sirene bei 00:00.
   - Im Pausenblock: Musik, Ducking beim Pausen-Endsignal (Entscheidung 7).
+- **Ergänzungen (10.12.2026):**
+  - Kein Auseinanderlaufen: Versatz bei der ersten Marke und bei der letzten Marke vor dem Sync notieren. Ein fester Versatz kommt vom Start per Hand; wächst er, laufen App-Uhr und Tafel unterschiedlich schnell.
+  - Getestet wird mit dem Einsatzgerät und der ZIP-Auslieferung, inklusive Startzeit.
+  - Optional: Wiederherstellung üben – bei laufendem Spiel schließen und neu starten, pausiert zurück, mit Sync weiter.
+- **Bestanden, wenn:** alle Marken genau einmal ertönen (kein Ausfall, kein Doppel), Buzzer und Sprung der Tafel hörbar und sichtbar zusammenfallen, auch nach Pause/Weiter und nach dem Sync, 00:00 richtig behandelt wird und das Ducking hörbar ist.
 - **Ergebnis:** bestanden/nicht bestanden, Auffälligkeiten; die Protokolldatei sichern.
 - **Auswertung:** Ich lese danach `turniermanager.log` (Signal-Entscheidungen mit Restzeit).
 
@@ -185,7 +226,24 @@ Weitere Punkte:
 
 ## Offene Punkte
 
-Keine. Alle Punkte sind entschieden (siehe unten).
+Zum Latenztest (Paket 5, Entscheidung 8). Vorschläge nach unabhängiger Prüfung (10.12.2026), noch vom Nutzer zu bestätigen:
+
+- **O1 – Bezugsgröße:** das Aufblinken auf dem Bildschirm des Einsatzgeräts, nicht die Tafel (deren Start enthält die Reaktionszeit des Zeitnehmers, 100–250 ms). Dafür ein eigenes, hartes Ein/Aus-Blinken (das heutige `flash-line` pulsiert weich und taugt nicht als Bezug). Das Bild selbst kommt am Laptop ca. 20–40 ms zu spät, der Vorlauf wird also etwas zu klein eingestellt; vertretbar gegenüber 100 ms. Ein Beamer oder Fernseher (z. B. Pi per HDMI) verfälscht deutlich mehr, deshalb am Laptop-Bildschirm einstellen. Die Tafel bleibt die Abnahme (Paket 6).
+- **O2 – Ton im Test:** ein kurzer Ton mit harter Flanke im Sekundentakt; wahlweise der gewählte Reihenwechsel-Buzzer alle 3 s, weil eigene Tondateien Stille am Anfang haben können, die der kurze Ton nicht erfasst.
+- **O3 – Bereich und Schritte:** 0–500 ms, Knöpfe ±10 und ±50 ms; kein negativer Wert. Höchster Vorlauf < Vorausplanung (`lookaheadMs`), im Code festgehalten.
+- **O4 – Testton:** spielt weiter sofort, ohne Vorlauf (keine Marke, nichts vorzuverlegen).
+- **O5 – Marke näher als der Vorlauf** (Start, Weiter, Korrektur kurz davor): Der Ton ertönt sofort (verhält sich heute schon so, `audioTimeFor` klemmt auf die aktuelle Audio-Zeit); kein Doppel, weil der Kern ihn danach als „läuft bereits“ erkennt.
+- **O6 – Pause kurz vor der Marke:** Hat der Ton wegen des Vorlaufs schon begonnen, läuft er zu Ende und gilt als gespielt. Heute fehlt dann das Aufblinken, und es käme später ohne Ton nach. Vorschlag: in diesem Fall sofort aufblinken.
+- **O7 – Wechsel des Ausgabegeräts:** Der Vorlauf passt dann meist nicht mehr (z. B. Klinke ↔ Bluetooth). Vorschlag: ein Wert je Gerät, die vorhandene Warnung zum Ausgabegerät um „Signal-Vorlauf prüfen“ ergänzen.
+- **O8 – Was der Vorlauf ausgleicht:** nur den Rest über der Latenz, die das System meldet und die `getOutputTimestamp` schon ausgleicht (unter Linux meldet Chromium sie vermutlich kaum, dort trägt der Vorlauf fast alles). Das steht im Hilfetext des Felds. Eingestellt wird am Platz des Zeitnehmers (Schallweg ca. 3 ms je Meter).
+
+**Technische Vorgaben aus der Prüfung (keine Entscheidung nötig, am Code belegt):**
+- Der Vorlauf wirkt erst bei der Umrechnung auf die Audio-Zeit (`start()`/`audioTimeFor` in `signalPlayer.js`). `pending.atMono` und das Ziel aus `levelTargets` bleiben die Marke, sonst blinkt es nicht mehr auf der Marke, und die 20-ms-Toleranz würde nie greifen (Neuplanung bei jedem Takt).
+- `setLead()` im Player plant ein noch nicht begonnenes Signal neu ein (Muster `setBuffer`); `schedule()` kehrt heute bei gleichem Schlüssel sofort zurück.
+- Die Wartezeit bis zum Einplanen zieht den Vorlauf ab (`plan()`, `delay`), damit die Vorausplanung erhalten bleibt.
+- Der Latenztest bekommt eine eigene Methode im Player, nicht über `schedule()`: Es gibt nur eine Vormerkung, Test und Pausen-Endsignal würden sich verdrängen.
+- Protokollzeile „eingeplant“ nennt den Vorlauf; Kommentar in `signalOutput.js` („blinkt zum Zeitpunkt des Tons“) und `CLAUDE.md` anpassen.
+- Ducking (`onSound` mit tatsächlichem `when`), Nachhol-Buzzer und Pausen-Endsignal sind nicht betroffen.
 
 ## Entscheidungen
 
@@ -201,10 +259,15 @@ Vom Nutzer am 03.12.2026 getroffen:
    - Unter „Über“ kommt der Knopf „Protokollordner öffnen“. Er öffnet nur den festen Ordner `logs` im App-Datenverzeichnis, ohne Parameter von der Oberfläche.
 7. **Code-Signierung:** keine. Die Kurzanleitung erklärt die SmartScreen-Warnung „Unbekannter Herausgeber“ („Weitere Informationen“ → „Trotzdem ausführen“).
 
+Vom Nutzer am 10.12.2026 getroffen:
+
+8. **Vorlauf statt Latenzmessung:** Die Verzögerung wird nicht gemessen, sondern über einen eingebbaren Signal-Vorlauf ausgeglichen. Dazu kommt ein Latenztest, mit dem man den Vorlauf vorab einstellt (Paket 5). Ersetzt Entscheidung 1 und 3; die Ausnahme für den Audioeingang aus Entscheidung 4 entfällt, der Eingang bleibt dauerhaft gesperrt. Die Spezifikation (5.8, 13, 15) wird angepasst.
+9. **Version:** Testbuild `0.2.0` (Entscheidung 5 bestätigt, `1.0.0` erst nach dem Abnahmetest). Auslieferung als ZIP über `Build.cmd`.
+
 ## Reihenfolge nach Freigabe
 
 1. Pakete 4 und 3: klein und im Smoke-Test prüfbar. **Erledigt** (467 Tests, 118 Smoke-Prüfungen).
 2. Paket 1: Build; der Nutzer testet die EXE und misst die Startzeit (Paket 2). **Build erledigt.** Erste Messung zu langsam; ZIP und reduzierte Sprachdateien gebaut (10.12.2026), damit 3–4 s auf dem Entwicklungsgerät. Die Messung auf dem Einsatzgerät steht aus.
-3. Paket 5: Latenzmessung.
+3. Paket 5: Signal-Vorlauf und Latenztest (Entscheidung 8), nach Bestätigung von O1–O8.
 4. Paket 6: Protokoll, dann der Abnahmetest in der Halle.
 5. Paket 7: Abschluss.
