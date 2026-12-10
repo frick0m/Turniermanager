@@ -85,7 +85,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 | Plattform | Stand | Hinweise |
 |---|---|---|
 | Windows 10/11 (x64) | Testversion verfügbar | ZIP (empfohlen) oder portable EXE, keine Installation |
-| Linux (x64) | in Arbeit | Flatpak, `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
+| Linux (x64) | Testversion, erprobt auf Fedora 43 | Flatpak (empfohlen), `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
 | Android | geplant | als APK, später |
 
 Für den Einsatz in der Halle:
@@ -97,17 +97,61 @@ Für den Einsatz in der Halle:
 
 Fertige Pakete werden bis zur Version `1.0.0` noch nicht als GitHub-Release veröffentlicht. Bis dahin baut man sie selbst (siehe [Selbst bauen](#selbst-bauen)).
 
-**Windows**
+### Windows
+
 1. `Turniermanager-<Version>-win.zip` in einen festen Ordner entpacken, nicht nach `%TEMP%`.
 2. `Turniermanager.exe` starten.
 3. Die Anwendung ist nicht signiert. Beim ersten Start meldet SmartScreen deshalb „Unbekannter Herausgeber“; weiter geht es über „Weitere Informationen“ → „Trotzdem ausführen“.
 
 Die portable EXE entpackt sich bei jedem Start neu und ist deshalb langsamer. Mit Virenschutz in Unternehmensumgebungen dauerte das im Test über zwei Minuten, das ZIP startete in 3–4 Sekunden.
 
-**Linux** (sobald verfügbar)
-- **Flatpak** (empfohlen für Fedora und Ubuntu/Kubuntu): `flatpak install --user ./Turniermanager-<Version>-linux.flatpak`. Beim ersten Mal wird die Laufzeitumgebung aus dem Internet geladen, danach läuft die App offline.
-- **`.deb`** (Ubuntu/Kubuntu): `sudo apt install ./Turniermanager-<Version>-linux.deb`.
-- **AppImage / `.tar.gz`**: Hinweise zu FUSE und zur Sandbox in [Doc/Doku.md](Doc/Doku.md#linux-build).
+### Linux mit Flatpak (empfohlen)
+
+Flatpak läuft auf Fedora, Ubuntu, Kubuntu und den meisten anderen Distributionen gleich. Die App läuft dabei in einer eigenen Sandbox mit nur den nötigen Rechten: Bild, Ton, Standby-Meldungen und lesender Zugriff auf `~/Musik`, kein Netz.
+
+**1. Flatpak einrichten** (einmalig, mit Internet)
+
+```bash
+# Fedora: Flatpak ist schon installiert.
+# Ubuntu/Kubuntu:
+sudo apt install flatpak
+
+# Flathub als Quelle für die Laufzeitumgebung (nur für den eigenen Benutzer):
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+Nach der allerersten Einrichtung einmal ab- und wieder anmelden, damit Flatpak-Apps im Startmenü erscheinen.
+
+**2. Turniermanager installieren** (im Ordner mit der Datei)
+
+```bash
+flatpak install --user ./Turniermanager-<Version>-linux.flatpak
+```
+
+Fehlt noch die Laufzeitumgebung (`org.freedesktop.Platform`, einige hundert MB), bietet Flatpak an, sie von Flathub zu laden; mit „y“ bestätigen. Danach läuft die App ohne Internet, die Installation also vor dem Turnier erledigen.
+
+**3. Starten**
+- Über das Startmenü (GNOME/KDE): „Turniermanager“ unter „Zubehör“.
+- Oder im Terminal: `flatpak run io.github.frick0m.turniermanager`.
+
+**Aktualisieren, entfernen**
+
+```bash
+flatpak install --user --reinstall ./Turniermanager-<neue Version>-linux.flatpak   # Update, Daten bleiben erhalten
+flatpak uninstall --user io.github.frick0m.turniermanager                         # entfernen
+flatpak uninstall --user --delete-data io.github.frick0m.turniermanager           # entfernen samt Plänen und Einstellungen
+```
+
+**Musik:** Die App darf nur `~/Musik` lesen (in der englischen Oberfläche `~/Music`). Die Pausenmusik dort ablegen, gern in Unterordnern.
+
+**Daten:** Pläne, Einstellungen, Turnierstand und Protokoll liegen unter `~/.var/app/io.github.frick0m.turniermanager/config/Turniermanager/`. Das Protokoll öffnet auch **Einstellungen → Über → Protokollordner öffnen**.
+
+### Linux ohne Flatpak
+
+- **`.deb`** (Ubuntu/Kubuntu): `sudo apt install ./Turniermanager-<Version>-linux.deb`. Der Eintrag im Startmenü ist sofort da. Unter Ubuntu ab 24.04 richtet das Paket auch das AppArmor-Profil ein, das die Sandbox braucht. Entfernen: `sudo apt remove turniermanager`.
+- **AppImage / `.tar.gz`:** ohne Installation, aber ohne Startmenü-Eintrag. Unter Ubuntu ab 23.10 starten sie wegen AppArmor ohne zusätzliche Schritte nicht. Hinweise zu FUSE und zur Sandbox stehen in [Doc/Doku.md](Doc/Doku.md#linux-build).
+
+Ohne Flatpak liegen die Daten unter `~/.config/Turniermanager/`. Die App wird nie mit `--no-sandbox` gestartet.
 
 ## Bedienung in Kürze
 
