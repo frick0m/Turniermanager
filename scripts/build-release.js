@@ -1,7 +1,11 @@
 // Auslieferung bauen (Spezifikation 11.3): prüft den Stand, testet, baut und legt
-// ZIP und portable EXE nach Version und Commit getrennt neben dem Repository ab.
-// Aufruf: Build.cmd (Doppelklick) oder `node scripts/build-release.js [--smoke]`.
-// Alle Pfade sind relativ zum Repository. Nicht Teil des Builds.
+// die Pakete nach Version und Commit getrennt neben dem Repository ab.
+// - Windows (ZIP und portable EXE): Build.cmd (Doppelklick) oder `node scripts/build-release.js [--smoke]`.
+// - Linux (AppImage, .tar.gz, .deb, Flatpak; Doc/Linux.md): build-linux.sh bzw.
+//   `node scripts/build-release.js --linux [--smoke]`, nur unter Linux.
+// Windows- und Linux-Pakete desselben Commits landen im selben Ordner; vorhandene
+// Dateien werden nie überschrieben. Alle Pfade sind relativ zum Repository.
+// Nicht Teil des Builds.
 
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -15,6 +19,7 @@ const DIST = path.join(REPO_ROOT, 'dist');
 const BYTES_PER_MB = 1024 * 1024;
 
 const withSmoke = process.argv.includes('--smoke');
+const forLinux = process.argv.includes('--linux');
 
 /** Führt einen Befehl im Repository aus; Ausgabe direkt in die Konsole. */
 function run(command, args, { capture = false } = {}) {
@@ -50,14 +55,24 @@ function sizeMb(file) {
 }
 
 const { version, productName } = JSON.parse(readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
-const artifacts = [`${productName}-${version}-win.zip`, `${productName} ${version}.exe`];
+// Dateinamen wie in package.json → build (artifactName bzw. Standard von electron-builder).
+const LINUX_EXTENSIONS = ['AppImage', 'tar.gz', 'deb', 'flatpak'];
+const artifacts = forLinux
+  ? LINUX_EXTENSIONS.map((ext) => `${productName}-${version}-linux.${ext}`)
+  : [`${productName}-${version}-win.zip`, `${productName} ${version}.exe`];
+const distScript = forLinux ? 'dist:linux' : 'dist';
+
+// Linux-Pakete lassen sich unter Windows nicht vollständig bauen (Doc/Linux.md, L1).
+if (forLinux && process.platform !== 'linux') fail('Die Linux-Pakete werden unter Linux gebaut (build-linux.sh).');
+if (!forLinux && process.platform !== 'win32') fail('Die Windows-Pakete werden unter Windows gebaut (Build.cmd).');
 
 step('Stand prüfen');
 checkCleanWorkingTree();
 const commit = run('git', ['rev-parse', '--short', 'HEAD'], { capture: true });
 const target = path.join(BUILDS_ROOT, `${version} (${commit})`);
-if (existsSync(target)) fail(`Dieser Stand ist schon abgelegt: ${target}`);
-console.log(`Version ${version}, Commit ${commit}`);
+const existing = artifacts.filter((name) => existsSync(path.join(target, name)));
+if (existing.length > 0) fail(`Dieser Stand ist schon abgelegt (${existing.join(', ')}): ${target}`);
+console.log(`Version ${version}, Commit ${commit}, ${forLinux ? 'Linux' : 'Windows'}`);
 
 if (!existsSync(path.join(REPO_ROOT, 'node_modules'))) {
   step('Abhängigkeiten installieren');
@@ -72,7 +87,7 @@ if (withSmoke) {
 }
 
 step('Build');
-run('npm', ['run', 'dist']);
+run('npm', ['run', distScript]);
 
 step('Ablegen');
 mkdirSync(target, { recursive: true });

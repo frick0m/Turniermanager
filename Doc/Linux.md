@@ -1,6 +1,6 @@
 # Linux-Build
 
-Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1–7), Umsetzung beginnt mit L1.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
+Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1–8). L1 erledigt, L2 umgesetzt (nicht unter Linux gebaut, nicht getestet), als Nächstes L3 auf der Fedora-VM bzw. dem Inspiron.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
 
 ## Ist-Zustand
 
@@ -38,6 +38,35 @@ Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1
 ### L1. Probe-Build auf dem Entwicklungsgerät
 - `electron-builder --linux tar.gz AppImage` versuchsweise unter Windows ausführen und das Ergebnis festhalten.
 - Ergebnis entscheidet L2: alles unter Windows, nur `.tar.gz` unter Windows oder alles auf dem Linux-Gerät.
+- **Ergebnis (10.12.2026, electron-builder 26.18.0, Ausgabe nur im Scratchpad, danach gelöscht):**
+  - `.tar.gz`: gebaut (118 MB).
+  - AppImage: scheitert, `mksquashfs` gibt es nur für Linux/macOS (`spawn …\darwin\mksquashfs ENOENT`).
+  - `.deb`: verlangt zuerst eine Projekt-Homepage und einen Maintainer; mit Platzhaltern scheitert es an `fpm` (`spawn fpm ENOENT`).
+  - Flatpak braucht ohnehin `flatpak-builder` unter Linux.
+  - Hinweise von electron-builder: `desktopName` fehlt (Fenster-Zuordnung unter KDE/GNOME), Kategorie fehlt, kein Linux-Symbol gesetzt.
+- **Folge:** Alle Linux-Pakete werden auf Linux gebaut (Entscheidungen 2 und 7, `build-linux.sh`). Ein `Build_Linux.cmd` nur für `.tar.gz` lohnt nicht.
+
+**Umsetzung L2 (10.12.2026):**
+- `package.json`: `homepage`, `desktopName` (`io.github.frick0m.turniermanager.desktop`, Fenster-Zuordnung), Skript `dist:linux`, `build.linux` (Ziele, `executableName` `turniermanager`, Symbol, Kategorie, Maintainer mit noreply-Adresse, einheitliche Dateinamen `Turniermanager-<Version>-linux.<Endung>`), `build.flatpak` (Laufzeit 25.08; Rechte nur Wayland/X11-Rückfall, Grafik, Audio, IPC, `xdg-music:ro`, logind; kein Netz, kein Home).
+- Das `.deb` bringt über electron-builder ein AppArmor-Profil mit und spielt es beim Installieren ein (Ubuntu ab 24.04); kein eigenes Profil nötig.
+- `scripts/build-release.js --linux`: Linux-Pakete, Abbruch auf dem falschen Betriebssystem, Prüfung „schon abgelegt“ jetzt je Datei statt je Ordner (Windows und Linux im selben Ordner).
+- `build-linux.sh` (neu, LF, ausführbar): Voraussetzungen prüfen, Installation nur nach Rückfrage, Flatpak-Laufzeit für den eigenen Benutzer.
+- Geprüft unter Windows: Konfiguration gültig (`.tar.gz`-Probe mit neuem Dateinamen, keine Hinweise mehr zu `desktopName`, Symbol, Kategorie), `bash -n build-linux.sh`. Nicht unter Linux gebaut, nicht getestet.
+- Offen für L3: ob der Dateidialog im Flatpak über das Portal auch Ordner außerhalb von `~/Musik` freigibt (LT2a); ob `chrome-sandbox` mit SUID im `.tar.gz` unter Ubuntu 26.04 genügt.
+
+**Prüfliste L3 (Fedora-VM, dann Inspiron):**
+
+| Was tun | OK, wenn |
+|---|---|
+| `git clone https://github.com/frick0m/Turniermanager.git`, dann `./build-linux.sh` | fehlende Pakete werden mit `dnf`/`apt`-Befehl genannt und nach „j“ installiert; danach „Tests“ ohne Fehler und am Ende „Fertig. Abgelegt in: …/Turniermanager-Builds/0.x.y (<Commit>)“ mit vier Dateien `…-linux.AppImage`, `.tar.gz`, `.deb`, `.flatpak` |
+| `flatpak install --user ./Turniermanager-…-linux.flatpak`, App aus dem Startmenü starten | Fenster ohne Rahmen erscheint, Fensterknöpfe rechts, Kopfzeile verschiebt das Fenster (LT4) |
+| Einstellungen → Testton, Latenztest | Töne hörbar, Blinken im Takt (LT5) |
+| Einstellungen → Musikordner wählen (`~/Musik` und ein Ordner außerhalb) | `~/Musik` funktioniert; Ergebnis für den anderen Ordner notieren (LT2a) |
+| Einstellungen → Über → Protokollordner öffnen | Dateimanager öffnet `…/Turniermanager/logs`; erste Zeilen nennen `System linux …` (LT7) |
+| Kubuntu: `sudo apt install ./Turniermanager-…-linux.deb`, starten | startet ohne Sandbox-Fehler (LT2) |
+| Kubuntu: `.tar.gz` entpacken, `chrome-sandbox` per `chown root`/`chmod 4755`, `./turniermanager` | startet ohne Sandbox-Fehler; Ergebnis ohne SUID-Schritt notieren (LT2) |
+| Spiel laufen lassen, Laptop zuklappen und öffnen | Spiel pausiert, Hinweis zur Unterbrechung (LT6) |
+| `npm test` und `npm run test:smoke` im Repository | „# fail 0“ bzw. „Smoke-Test bestanden“ (LT3) |
 
 ### L2. Build-Skript
 - `package.json`: `build.linux` mit Zielen (AppImage, `tar.gz`, `deb`, `flatpak`), Kategorie, Symbol; `build.flatpak` mit minimalen Rechten (Wayland/X11, Audio, Musikordner nur lesend, kein Netz); Skript `dist:linux`.
@@ -91,6 +120,8 @@ Vom Nutzer am 10.12.2026 getroffen:
    - Ubuntu ab 23.10 schränkt die Sandbox per AppArmor ein, also auch 26.04 (Entscheidung 5).
    - Fedora folgt später mit dem Flatpak.
 7. **Bau-Rechner:** Zum Bauen steht zusätzlich eine Fedora-VM auf dem Haupt-PC des Nutzers zur Verfügung (schnell). Gebaut wird bevorzugt dort, sonst auf dem Inspiron. `build-linux.sh` nennt fehlende Pakete deshalb für `dnf` und `apt`. Die VM eignet sich nicht für Audio- und Latenzprüfungen; die laufen auf dem Inspiron (LT5, LT8). Die Fedora-VM dient zugleich als erster Fedora-Test (Start, Flatpak, LT2/LT2a).
+
+8. **Paket-Metadaten (aus L1):** Homepage `https://github.com/frick0m/Turniermanager`, Maintainer `frick0m` mit der GitHub-noreply-Adresse (wie die Git-Identität des Repositorys), keine persönliche Adresse im Paket.
 
 **Definition am 10.12.2026 vom Nutzer für fertig erklärt.**
 

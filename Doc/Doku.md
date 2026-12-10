@@ -56,6 +56,8 @@ npm test             # alle Node-Tests
 npm run test:smoke   # Smoke-Test der echten Electron-App
 npm run dist         # Windows-ZIP und portable EXE (siehe „Windows-Build“)
 Build.cmd            # Auslieferung: Stand prüfen, testen, bauen, nach ..\Turniermanager-Builds ablegen
+npm run dist:linux   # Linux-Pakete, nur unter Linux (siehe „Linux-Build“)
+./build-linux.sh     # Linux-Auslieferung: Voraussetzungen prüfen, dann wie Build.cmd
 node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
 ```
 
@@ -96,6 +98,34 @@ Mitgeliefert werden nur die Chromium-Sprachdateien für Deutsch und Englisch (`e
 - Die EXE ist nicht signiert (`Doc/Teil5.md`, Entscheidung 7). Beim ersten Start meldet Windows SmartScreen „Unbekannter Herausgeber“; weiter geht es über „Weitere Informationen“ → „Trotzdem ausführen“.
 - Daten liegen unabhängig vom Speicherort der EXE unter `%APPDATA%\Turniermanager`: Pläne, eigene Dateien, Musikordner, Datenbank und Protokoll. Eine neue EXE (Update) übernimmt sie. Auch `npm start` nutzt denselben Ordner.
 - Weitergegeben wird das ZIP (oder die EXE). `dist/` ist von Git ausgeschlossen.
+
+---
+
+## Linux-Build
+
+Arbeitsdokument `Doc/Linux.md`. Gebaut wird **unter Linux** (x64), z. B. auf Fedora oder Ubuntu/Kubuntu. Unter Windows entsteht nur das `.tar.gz`; AppImage, `.deb` und Flatpak brauchen Linux-Werkzeuge (`Doc/Linux.md`, L1).
+
+**Auslieferung bauen:** `./build-linux.sh` im Hauptordner (mit `--smoke` zusätzlich der Smoke-Test, dafür braucht es eine grafische Sitzung). Das Skript
+1. prüft Git, Node (ab 22), npm, `flatpak`, `flatpak-builder` und `ar` (binutils). Fehlt etwas, nennt es den passenden `dnf`- bzw. `apt`-Befehl und installiert erst nach Rückfrage (Administrator-Passwort),
+2. richtet nach Rückfrage die Flatpak-Quelle Flathub und die Laufzeit (`org.freedesktop.Platform`, `Sdk` und `org.electronjs.Electron2.BaseApp`, Version 25.08) für den eigenen Benutzer ein (einmalig, einige hundert MB),
+3. ruft `node scripts/build-release.js --linux` auf: gleiche Schritte wie unter Windows (sauberer Stand, Tests, `npm run dist:linux`) und Ablage in `../Turniermanager-Builds/<Version> (<Commit>)/`. Windows- und Linux-Pakete desselben Commits landen im selben Ordner; vorhandene Dateien werden nicht überschrieben.
+
+**Pakete** (`Turniermanager-<Version>-linux.<Endung>`):
+
+| Paket | Für | Start |
+|---|---|---|
+| `.flatpak` | Fedora, Ubuntu/Kubuntu (empfohlen) | `flatpak install --user ./Turniermanager-<Version>-linux.flatpak`; braucht beim ersten Mal Internet für die Laufzeit, danach offline. Ubuntu/Kubuntu brauchen vorher `sudo apt install flatpak`. |
+| `.deb` | Ubuntu/Kubuntu | `sudo apt install ./Turniermanager-<Version>-linux.deb`; richtet unter Ubuntu ab 24.04 das AppArmor-Profil für die Sandbox selbst ein. |
+| `.AppImage` | andere Distributionen | ausführbar machen und starten; braucht FUSE 2 (Ubuntu: `libfuse2t64`). Unter Ubuntu ab 23.10 ohne eigenes AppArmor-Profil nicht startfähig, dort Flatpak oder `.deb` verwenden. |
+| `.tar.gz` | alle | entpacken, `turniermanager` starten. Für die Sandbox muss `chrome-sandbox` Root gehören und das SUID-Bit tragen (`sudo chown root chrome-sandbox && sudo chmod 4755 chrome-sandbox`). Das sollte auch unter Ubuntu ab 23.10 genügen, weil Chromium dann ohne User-Namespaces auskommt (in L3 zu prüfen). |
+
+`--no-sandbox` ist nie vorgesehen (Spezifikation 11.2).
+
+**Flatpak-Rechte** (`package.json` → `build.flatpak.finishArgs`): Wayland (X11 nur als Rückfall), Grafik, Audio, IPC, nur lesend der Musikordner `~/Musik` (`xdg-music:ro`) und die Standby-Meldungen von systemd-logind. Kein Netz, kein Zugriff auf das übrige Home-Verzeichnis.
+
+**Daten:** `~/.config/Turniermanager/` (Flatpak: `~/.var/app/io.github.frick0m.turniermanager/config/Turniermanager/`), Protokoll im Unterordner `logs/`.
+
+**Stand:** Konfiguration und Skript sind erstellt, die Linux-Pakete noch nicht gebaut und nicht getestet (`Doc/Linux.md`, L3).
 
 ---
 

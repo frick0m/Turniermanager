@@ -1,0 +1,229 @@
+# Turniermanager
+
+Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** im Nachwuchsbereich, bei denen die Reihen auf ein Signal wechseln.
+
+Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltyschießen. Er zeigt die Spielzeit groß an und gibt den Reihenwechsel-Buzzer und das Endsignal über die Hallenanlage aus. In den Pausen kann er Musik spielen. Mannschaften, Ergebnisse und Tabellen gibt es bewusst nicht, ebenso keine Cloud und kein Konto: Alles läuft lokal auf dem Gerät des Zeitnehmers.
+
+> **Stand:** Testversion `0.2.0` für Windows, noch nicht in der Halle abgenommen. Die Linux-Pakete sind in Arbeit, Android folgt später. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
+
+---
+
+## Inhalt
+
+- [Funktionen](#funktionen)
+- [Grundsätze](#grundsätze)
+- [Systemvoraussetzungen](#systemvoraussetzungen)
+- [Installation](#installation)
+- [Bedienung in Kürze](#bedienung-in-kürze)
+- [Signale und Signal-Vorlauf](#signale-und-signal-vorlauf)
+- [Daten und Datenschutz](#daten-und-datenschutz)
+- [Selbst bauen](#selbst-bauen)
+- [Entwicklung](#entwicklung)
+- [Aufbau des Projekts](#aufbau-des-projekts)
+- [Dokumentation](#dokumentation)
+- [Lizenz](#lizenz)
+
+---
+
+## Funktionen
+
+**Turnierplan**
+- Planeditor für Spiel-, Pausen- und Penaltyblöcke mit fester Uhrzeit oder „im Anschluss“. Die geplanten Zeiten berechnet die App.
+- Eine Pause vor einem fest angesetzten Block reicht immer bis zu dessen Beginn.
+- Pläne als JSON-Dateien speichern, importieren und exportieren; ein Beispielplan ist dabei.
+- Prüfung des Plans (Überschneidungen, Zeitgrenzen, kein Block über Mitternacht).
+
+**Turnierablauf**
+- Beim Laden wählt die App den passenden Einstiegsblock nach Uhrzeit, mit Datumsprüfung.
+- In Pausen zählt ein Countdown bis zum nächsten Block. „Pause anpassen“ verschiebt das Ende (±5 min oder auf eine Uhrzeit).
+- Die Abweichung vom Zeitplan wird angezeigt.
+- Blockwechsel, Sprünge und übersprungene Blöcke. **Rückgängig** ist 10 Sekunden lang möglich; ein laufendes Spiel läuft danach korrekt weiter.
+- **Plankorrektur** im laufenden Turnier: Sie ändert nur die Turnierkopie des Tages. Ob die Plandatei überschrieben wird, fragt die App erst beim Beenden.
+
+**Spieluhr**
+- Start, Pause und Weiter mit der **Leertaste**.
+- Die Restzeit wird wie auf der Stadiontafel aufgerundet angezeigt.
+- **Sync** auf die Stadionuhr: `S` rundet ab (Normalfall), `Shift`+`S` rundet auf, jeweils auf 10 s mit 1 s Reaktionstoleranz.
+- Feinkorrektur mit ↑/↓ (±1 s) und `Shift`+↑/↓ (±10 s) oder durch direkte Eingabe.
+- Spieldauer und Reihenzeit lassen sich je Spiel anpassen, wahlweise für alle folgenden Spiele.
+
+**Signale**
+- Der Reihenwechsel-Buzzer ertönt an festen Marken (Spieldauer − n × Reihenzeit).
+- Wird eine Marke durch eine Korrektur übersprungen, holt die App den Buzzer nach festen Regeln nach oder überspringt ihn still.
+- Das Endsignal ertönt bei 00:00, auch am Ende einer Pause. Es ist je Block abschaltbar, z. B. wenn die Halle eine eigene Sirene hat.
+- Jedes Signal erscheint auch **optisch** als Aufblinken des Bildschirms.
+- Die Töne werden eingebaut erzeugt, eigene Tondateien sind möglich. Dazu kommen Testton, eigene Lautstärke und eine Warnung, wenn das Audio-Ausgabegerät wechselt.
+- Der **Signal-Vorlauf** mit **Latenztest** gleicht die Verzögerung der Hallenanlage aus (siehe unten).
+
+**Musik**
+- Pausenmusik aus einem wählbaren Ordner mit Playlist, Zufall, Wiederholen und Ausblenden.
+- Während eines Signals wird die Musik kurz leiser (Ducking).
+- Playlists lassen sich als JSON exportieren und importieren, auch M3U/M3U8 aus anderen Programmen.
+- Musik spielt nur in Pausen und nur auf Knopfdruck. Beim Wechsel in ein Spiel wird sie automatisch ausgeblendet.
+
+**Robustheit**
+- Der Turnierstand wird laufend gespeichert. Nach einem Absturz, Neustart oder Standby ist das Turnier wieder da; ein laufendes Spiel steht dann auf „pausiert“, und die Dauer der Unterbrechung wird angezeigt.
+- Ein verdecktes oder minimiertes Fenster bremst den Timer nicht.
+- Ein technisches Protokoll ohne Turnierinhalte hilft bei der Fehlersuche.
+
+**Oberfläche**
+- Für Touch und Tastatur ausgelegt: große Bedienelemente (mindestens 64 × 64 px) und eine große Hauptzeit.
+- Im Querformat ab 1280 × 720 passt alles ohne Scrollen auf den Bildschirm.
+- Einsatz-Checkliste für den Aufbau, optional ein eigenes Logo in der Kopfzeile.
+- Eine druckbare [Kurzanleitung](Doc/Kurzanleitung.md) für Zeitnehmer.
+
+## Grundsätze
+
+- **Nichts passiert automatisch:** Die App wechselt keinen Block von selbst (auch nicht bei 00:00), startet keinen Timer und keine Musik. Die einzige Ausnahme ist die Wahl des Einstiegsblocks beim Laden.
+- **Drei getrennte Zeiten:** Zeitplan und Countdowns richten sich nach der Uhrzeit, die Spieluhr nach einer monotonen Uhr. Ein Verstellen der Systemuhr bringt die Spieluhr deshalb nicht durcheinander.
+- **Offline und lokal:** keine Netzwerkzugriffe, keine Telemetrie, keine Konten.
+- **Sicher voreingestellt:** Mikrofon, Kamera und Gerätezugriffe sind gesperrt. Die Oberfläche läuft in der Sandbox von Electron.
+- **Vereinsneutral:** keine Vereinsnamen, -logos oder -farben im Code und in den Beispielen. Ein eigenes Logo lässt sich lokal einbinden.
+
+## Systemvoraussetzungen
+
+| Plattform | Stand | Hinweise |
+|---|---|---|
+| Windows 10/11 (x64) | Testversion verfügbar | ZIP (empfohlen) oder portable EXE, keine Installation |
+| Linux (x64) | in Arbeit | Flatpak, `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
+| Android | geplant | als APK, später |
+
+Für den Einsatz in der Halle:
+- Audio **per Kabel** zur Lautsprecheranlage. Bei Bluetooth gibt es keine Zusage zur Genauigkeit.
+- Netzteil anschließen.
+- Bildschirm mindestens 1280 × 720.
+
+## Installation
+
+Fertige Pakete werden bis zur Version `1.0.0` noch nicht als GitHub-Release veröffentlicht. Bis dahin baut man sie selbst (siehe [Selbst bauen](#selbst-bauen)).
+
+**Windows**
+1. `Turniermanager-<Version>-win.zip` in einen festen Ordner entpacken, nicht nach `%TEMP%`.
+2. `Turniermanager.exe` starten.
+3. Die Anwendung ist nicht signiert. Beim ersten Start meldet SmartScreen deshalb „Unbekannter Herausgeber“; weiter geht es über „Weitere Informationen“ → „Trotzdem ausführen“.
+
+Die portable EXE entpackt sich bei jedem Start neu und ist deshalb langsamer. Mit Virenschutz in Unternehmensumgebungen dauerte das im Test über zwei Minuten, das ZIP startete in 3–4 Sekunden.
+
+**Linux** (sobald verfügbar)
+- **Flatpak** (empfohlen für Fedora und Ubuntu/Kubuntu): `flatpak install --user ./Turniermanager-<Version>-linux.flatpak`. Beim ersten Mal wird die Laufzeitumgebung aus dem Internet geladen, danach läuft die App offline.
+- **`.deb`** (Ubuntu/Kubuntu): `sudo apt install ./Turniermanager-<Version>-linux.deb`.
+- **AppImage / `.tar.gz`**: Hinweise zu FUSE und zur Sandbox in [Doc/Doku.md](Doc/Doku.md#linux-build).
+
+## Bedienung in Kürze
+
+1. **Aufbau:** Audio per Kabel anschließen, App starten, unter **Pläne** einen Plan laden und die Einsatz-Checkliste abhaken.
+2. Unter **Einstellungen** den Testton abspielen und die Lautstärken einstellen. Kommt der Ton am Platz hörbar zu spät, den **Latenztest** nutzen.
+3. **Spiel:** Anpfiff = **Leertaste**. Jeder weitere Pfiff = Leertaste (Pause bzw. Weiter).
+4. Springt die Stadionuhr auf einen glatten 10-s-Wert, mit **`S`** synchronisieren.
+5. Nach 00:00 mit **„Nächster Block“** weiter. In der Pause läuft der Countdown, Musik startet nur per ▶.
+
+| Taste | Funktion |
+|---|---|
+| Leertaste | Start / Pause / Weiter |
+| `S` | Sync ▼ (abrunden, Normalfall) |
+| `Shift` + `S` | Sync ▲ (aufrunden) |
+| ↑ / ↓ | Restzeit ±1 s |
+| `Shift` + ↑ / ↓ | Restzeit ±10 s |
+
+Die Tasten wirken auch, wenn ein Zeitfeld den Fokus hat, nicht aber in Namensfeldern und offenen Dialogen. Details stehen in der [Kurzanleitung](Doc/Kurzanleitung.md).
+
+## Signale und Signal-Vorlauf
+
+Die App plant jedes Signal im Audiosystem voraus. So ertönt es pünktlich zur Marke, ohne auf den nächsten Programmtakt zu warten. Die vom System gemeldete Ausgabelatenz ist dabei schon berücksichtigt.
+
+Mischpult, Funkstrecke, HDMI oder Bluetooth verzögern den Ton zusätzlich, und diese Verzögerung meldet das System nicht. Dafür gibt es den **Signal-Vorlauf** (Einstellungen, 0–500 ms): Vorausgeplante Signale starten um diesen Wert früher. Das Aufblinken bleibt auf der Marke.
+
+Den passenden Wert findet man mit dem **Latenztest**: Der Bildschirm blinkt im Takt, dazu kommt ein Ton. Am Platz des Zeitnehmers verstellt man den Vorlauf, bis beides zusammenfällt, und übernimmt ihn dann. Ein Mikrofon ist dafür nicht nötig.
+
+## Daten und Datenschutz
+
+Alle Daten bleiben auf dem Gerät:
+
+| Was | Windows | Linux |
+|---|---|---|
+| Pläne, eigene Dateien, Einstellungen, Turnierstand | `%APPDATA%\Turniermanager\` | `~/.config/Turniermanager/` (Flatpak: `~/.var/app/io.github.frick0m.turniermanager/config/Turniermanager/`) |
+| Technisches Protokoll | `…\logs\turniermanager.log` | `…/logs/turniermanager.log` |
+
+- Das Protokoll enthält keine Plan- oder Turnierinhalte, nur technische Ereignisse (Signale, Bedienaktionen mit Restzeit, Fehler). Es ist auf 2 × 512 KB begrenzt und lässt sich unter **Einstellungen → Über → Protokollordner öffnen** aufrufen.
+- Vom gewählten Musikordner kennt die Oberfläche nur Titelnamen. Gelesen wird nur innerhalb dieses Ordners.
+- Updates werden nicht automatisch geladen: Eine neue Version ersetzt einfach die alte, die Daten bleiben erhalten.
+
+## Selbst bauen
+
+Voraussetzungen: [Node.js](https://nodejs.org/) 22 oder neuer und Git.
+
+```bash
+git clone https://github.com/frick0m/Turniermanager.git
+cd Turniermanager
+npm install
+```
+
+**Windows:** `Build.cmd` doppelklicken. Das Skript
+- bricht bei nicht committeten Änderungen ab,
+- führt die Tests aus und baut ZIP und portable EXE,
+- legt beides unter `..\Turniermanager-Builds\<Version> (<Commit>)\` ab.
+
+Ohne Skript: `npm run dist` (Ausgabe in `dist/`).
+
+**Linux:** `./build-linux.sh`. Das Skript
+- prüft die Voraussetzungen (u. a. `flatpak-builder`) und installiert fehlende Pakete nur nach Rückfrage,
+- baut AppImage, `.tar.gz`, `.deb` und Flatpak,
+- legt sie im selben Ordner wie die Windows-Pakete ab.
+
+Unter Windows lassen sich die Linux-Pakete nicht vollständig bauen.
+
+Ausführlich: [Doc/Doku.md](Doc/Doku.md), Abschnitte „Windows-Build“ und „Linux-Build“.
+
+## Entwicklung
+
+| Befehl | Zweck |
+|---|---|
+| `npm start` | App in Electron starten |
+| `npm run dev:web` | Oberfläche im Browser unter http://localhost:5173, Daten nur im Arbeitsspeicher |
+| `npm test` | alle Kerntests (`node:test`, ohne Electron) |
+| `node --test test/core/machine.test.js` | eine einzelne Testdatei |
+| `npm run test:smoke` | Smoke-Test: startet die echte App mit eigenem Datenordner und bedient die Oberfläche |
+| `node scripts/make-icon.js` | App-Symbol neu erzeugen |
+
+- Es gibt keinen Bundler, keinen Linter und keinen Build-Schritt für den Code, und keine Laufzeit-Abhängigkeiten.
+- `electron` und `electron-builder` sind exakt festgelegte Entwicklungsabhängigkeiten.
+- Jede fachliche Regel des Kerns ist mit simulierter Zeit getestet.
+
+**Mitmachen:** Fehlerberichte und Vorschläge gern als Issue. Bei Signalproblemen bitte die betreffenden Zeilen aus dem technischen Protokoll anhängen. Texte, Kommentare und Testnamen sind auf Deutsch.
+
+## Aufbau des Projekts
+
+```
+web/            gemeinsamer Web-Kern (Vanilla JavaScript, HTML, CSS, ES-Module)
+  core/         reiner Zustandsautomat: Turnierablauf, Spieluhr, Marken, Planprüfung – ohne Zeitabfragen, unter Node testbar
+  runtime/      verbindet Kern, Zeit und Effekte (Takt, Speichern, Musik- und Signaleinstellungen)
+  audio/        Signalausgabe per Web Audio, Latenztest, Musik
+  platform/     Plattformschnittstelle (Pläne, Laufzeitstand, Einstellungen, Medien, System) und Adapter
+  ui/           Oberfläche: nur Anzeige und Eingabe
+electron/       Desktop-Hülle: Fenster, Protokoll app://, SQLite (node:sqlite), Dateien, Berechtigungen
+scripts/        Entwicklungsserver, Build-Skript, App-Symbol
+test/           Tests, gleiche Gliederung wie web/
+Doc/            Dokumentation und Arbeitsdokumente
+```
+
+- Der Kern ist ein reiner Zustandsautomat `reduce(state, event) → { state, effects }`. Jedes Ereignis trägt seinen Zeitstempel, der Kern fragt die Zeit nie selbst ab.
+- Effekte wie Töne, Speichern und Musik laufen getrennt davon und halten den Timer nie an.
+- Plattformspezifisches gehört nur in `electron/` bzw. später in den Android-Adapter, damit der Web-Kern unverändert in einer Android-WebView läuft.
+
+## Dokumentation
+
+| Datei | Inhalt |
+|---|---|
+| [Turniermanager_Spezifikation_v1.5.md](Turniermanager_Spezifikation_v1.5.md) | maßgebliche fachliche Spezifikation |
+| [Doc/Kurzanleitung.md](Doc/Kurzanleitung.md) | eine Seite für Zeitnehmer, zum Ausdrucken |
+| [Doc/Doku.md](Doc/Doku.md) | Projektstand, Build, Protokoll, Hinweise |
+| [Doc/Teil5.md](Doc/Teil5.md) | Windows-Build, Signal-Vorlauf, Abnahmetest |
+| [Doc/Linux.md](Doc/Linux.md) | Linux-Build |
+| [Doc/Offene-Punkte.md](Doc/Offene-Punkte.md) | Entscheidungen zu Auslegungsfragen |
+| [CHANGELOG.md](CHANGELOG.md) | Änderungen je Version |
+
+## Lizenz
+
+[MIT](LICENSE) © 2026 frick0m
+
+Die eingebauten Signaltöne erzeugt die App selbst per Klangsynthese. Es werden keine fremden Tondateien, Musikstücke oder Logos mitgeliefert.

@@ -6,6 +6,8 @@
   "description": "Offline-Zeitsteuerung für Eishockey-Turniere mit Reihenwechsel-Signal",
   "license": "MIT",
   "author": "frick0m",
+  "homepage": "https://github.com/frick0m/Turniermanager",
+  "desktopName": "io.github.frick0m.turniermanager.desktop",
   "type": "module",
   "main": "electron/main.js",
   "scripts": {
@@ -13,7 +15,8 @@
     "dev:web": "node scripts/serve-web.js",
     "test": "node --test \"test/**/*.test.js\"",
     "test:smoke": "electron test/electron-smoke.js",
-    "dist": "electron-builder --win portable zip"
+    "dist": "electron-builder --win portable zip",
+    "dist:linux": "electron-builder --linux AppImage tar.gz deb flatpak --x64"
   },
   "build": {
     "appId": "io.github.frick0m.turniermanager",
@@ -33,6 +36,41 @@
         "zip"
       ],
       "icon": "web/assets/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz",
+        "deb",
+        "flatpak"
+      ],
+      "executableName": "turniermanager",
+      "syncDesktopName": true,
+      "icon": "web/assets/icon.png",
+      "category": "Utility",
+      "synopsis": "Zeitsteuerung für Eishockey-Turniere",
+      "maintainer": "frick0m <158023266+frick0m@users.noreply.github.com>",
+      "artifactName": "${productName}-${version}-linux.${ext}"
+    },
+    "appImage": {
+      "artifactName": "${productName}-${version}-linux.${ext}"
+    },
+    "deb": {
+      "artifactName": "${productName}-${version}-linux.${ext}"
+    },
+    "flatpak": {
+      "artifactName": "${productName}-${version}-linux.${ext}",
+      "runtimeVersion": "25.08",
+      "baseVersion": "25.08",
+      "finishArgs": [
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--share=ipc",
+        "--device=dri",
+        "--socket=pulseaudio",
+        "--filesystem=xdg-music:ro",
+        "--system-talk-name=org.freedesktop.login1"
+      ]
     }
   },
   "devDependencies": {
