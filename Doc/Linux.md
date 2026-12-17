@@ -77,7 +77,9 @@ Arbeitsdokument, Stand 17.12.2026. **Status: Definition fertig (Entscheidungen 1
 - 9.1: Nach Beenden und Neustart kam das Spiel pausiert mit derselben Restzeit zurück, ein beendetes Spiel als beendet.
 - LT6 Standby: Spiel lief (Restzeit 1430,5 s), Zuklappen → sofort pausiert, etwa 35 s Ruhezustand (laut `journalctl`), nach dem Aufklappen weiter pausiert mit derselben Restzeit; „Weiter“ plant den nächsten Buzzer passend neu. Ob der Hinweis zur Unterbrechung erschien, steht nicht im Protokoll.
 - Beobachtung: Electron meldet unter Linux Standby und Aufwachen je zweimal (`powerMonitor`). Ohne Wirkung: Das zweite `SYSTEM_SUSPEND` findet kein laufendes Spiel mehr, das zweite `SYSTEM_RESUME` trägt dieselbe Dauer erneut ein. Keine Änderung nötig.
-- Noch offen: Ruckeln und Prozessorlast bei laufendem Spiel (LT8, nicht gesondert bewertet), `.tar.gz` mit und ohne SUID-Schritt (LT2), Flatpak-Musikordner außerhalb von `~/Musik` (LT2a), `npm test`/`npm run test:smoke` auf dem Linux-Gerät (LT3).
+- LT8 Last: Bei laufendem Spiel über 30 s gemessen (`top`) braucht die App zusammen etwa 7,5 % eines Kerns (Oberfläche 5,0 %, Grafik 1,5 %, Audio 0,9 %, Hauptprozess unter 0,5 %), also rund 1 % des i7-3612QM (8 Threads). Läuft unter Wayland (`--ozone-platform=wayland`). Hauptzeit und Blinken laut Nutzer ruckelfrei.
+- LT3: `npm test` im Repository auf dem Inspiron (Stand `4bd6098`, Node 22.22.1): 486/486 bestanden. Den Smoke-Test dort nicht ausgeführt: Im Repository fehlt Electron (`npm install` nötig), und Kubuntu sperrt die Sandbox für Programme ohne AppArmor-Profil (`kernel.apparmor_restrict_unprivileged_userns = 1`); das Profil des `.deb` gilt nur für `/opt/Turniermanager`. Der Smoke-Test läuft stattdessen auf der Fedora-VM.
+- Noch offen: Smoke-Test auf der Fedora-VM (LT3), `.tar.gz` mit und ohne SUID-Schritt (LT2), Flatpak-Musikordner außerhalb von `~/Musik` (LT2a).
 
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
 
