@@ -1,11 +1,18 @@
 # Turniermanager – Projektspezifikation 1.5
 
-**Stand:** November 2026  
+**Stand:** November 2026, Nachträge Dezember 2026 (siehe „Nachträge zu 1.5“)  
 **Lizenz:** Open Source (MIT), Veröffentlichung auf GitHub vorgesehen  
 **Zielplattformen:** Windows (Priorität 1), Linux (Priorität 2), Android als APK (Priorität 3) – jeweils PC, Laptop oder Tablet  
 **Technologie:** Gemeinsamer Web-Kern (Vanilla JavaScript, HTML, CSS); Electron für Windows und Linux, Capacitor für Android
 
 ---
+
+## Nachträge zu 1.5 (17.12.2026)
+
+| Bereich | Änderung | Abschnitt |
+|---|---|---|
+| Windows-Auslieferung | ZIP mit entpackter Anwendung als empfohlener Weg, weil die portable EXE wegen des Virenschutzes deutlich langsamer startet; die portable EXE bleibt zusätzlich (`Doc/Teil5.md`) | 11.3, 13, 15 |
+| Linux-Build | Vor den Abnahmetest in Phase 5 vorgezogen. Formate: Flatpak (empfohlen), `.deb` für Ubuntu/Kubuntu, AppImage und `.tar.gz`. Gebaut wird direkt unter Linux statt unter WSL2 oder Docker; die Sandbox bleibt in allen Formaten aktiv (`Doc/Linux.md`) | 11.3, 13, 15 |
 
 ## Änderungen gegenüber 1.4
 
@@ -873,13 +880,14 @@ Die Oberfläche greift ausschließlich über die Plattformschnittstelle auf Betr
 
 | Plattform | Priorität | Format |
 |---|---|---|
-| Windows 10/11 (x64) | 1 | Portable EXE |
-| Linux (x64) | 2 | AppImage und `.deb` |
+| Windows 10/11 (x64) | 1 | ZIP mit entpackter Anwendung (empfohlen) und portable EXE |
+| Linux (x64) | 2 | Flatpak (empfohlen), `.deb` (Ubuntu/Kubuntu), AppImage und `.tar.gz` |
 | Android | 3 | Signierte APK zur direkten Installation |
 
-- Die Auslieferung erfolgt ohne App-Store. Updates werden manuell eingespielt (neue EXE bzw. APK); es gibt kein Auto-Update.
-- Die Startzeit der portablen EXE (sie entpackt sich bei jedem Start) wird in Phase 5 gemessen. Ist sie zu lang, wird ein ZIP mit entpackter Anwendung als Alternative vorgelegt.
-- Build-Umgebung: Windows-Build unter Windows; Linux-Build unter WSL2 oder im Docker-Image von electron-builder; Android-Build mit Android Studio/Gradle und passendem JDK. Die Schritte und die Sicherung des Signaturschlüssels werden dokumentiert.
+- Die Auslieferung erfolgt ohne App-Store. Updates werden manuell eingespielt (neues ZIP, Linux-Paket bzw. APK); es gibt kein Auto-Update.
+- Die portable EXE entpackt sich bei jedem Start und startete auf dem Entwicklungsgerät wegen des Virenschutzes erst nach über 2 Minuten, das ZIP in wenigen Sekunden. Deshalb ist das ZIP der empfohlene Weg. Die Startzeit auf dem Einsatzgerät wird in Phase 5 gemessen.
+- Unter Linux bleibt die Chromium-Sandbox in allen Formaten aktiv (kein `--no-sandbox`). Das `.deb` richtet unter Ubuntu ab 24.04 das nötige AppArmor-Profil selbst ein; das Flatpak läuft in seiner eigenen Sandbox mit einzeln freigegebenen Rechten.
+- Build-Umgebung: Windows-Build unter Windows; Linux-Build direkt unter Linux (x64) mit einem Skript, das fehlende Werkzeuge nennt (unter Windows entsteht nur das `.tar.gz`); Android-Build mit Android Studio/Gradle und passendem JDK. Die Schritte und die Sicherung des Signaturschlüssels werden dokumentiert.
 - Der Build enthält nur Programmdateien, App-Symbol und Beispielplan (die Signaltöne werden erzeugt, 5.8). **Musik ist nie Bestandteil des Builds**; das Verzeichnis `ASSETS/` enthält nur lokales Entwicklungsmaterial und ist weder im Build noch im Repository enthalten (1.2).
 - Für Android ist ein eigener Signaturschlüssel erforderlich. Er ist sicher aufzubewahren, da ohne ihn keine Updates einer installierten APK möglich sind.
 - Die Android-Mindestversion wird in Phase 6 festgelegt.
@@ -1016,19 +1024,19 @@ Ergänzend gilt:
 - Standby- und Resume-Ereignisse behandeln
 - Wachhalten von System und Bildschirm
 
-### Phase 5 – Musik, Oberfläche und Windows-Build
+### Phase 5 – Musik, Oberfläche, Windows- und Linux-Build
 - Musikordner wählen, Playlist bearbeiten (inkl. Export/Import) und Musikwiedergabe mit Zufall, Wiederholen, Fortsetzen, Ausblenden und Ducking (nur in Pausenblöcken bzw. ohne laufendes Turnier)
 - Optionales eigenes Logo und neutrales App-Symbol
 - Touch-optimierte Oberfläche für Laptop und Tablet nach den Mindestanforderungen aus 10
 - Statusanzeigen und visuelle Rückmeldungen
-- Windows-Build (Portable EXE) erstellen und testen; Startzeit messen
+- Windows-Build (ZIP und portable EXE) erstellen und testen; Startzeit messen
+- Linux-Build (Flatpak, `.deb`, AppImage, `.tar.gz`) erstellen und testen, vor den Abnahmetest vorgezogen (siehe „Nachträge zu 1.5“)
 - Signal-Vorlauf und Latenztest (5.8)
 - Einsatz-Checkliste in der App und druckbare Kurzanleitung (10.3)
 - Versionsanzeige („Über“) und `CHANGELOG.md`
 - **Abnahmetest mit echter Stadionuhr:** ein vollständiges Probespiel, bei dem die Reihenwechsel-Buzzer nach Start und Sync synchron zur Tafel ertönen, vor der ersten Freigabe
 
-### Phase 6 – Linux- und Android-Build
-- Linux-Build (AppImage, `.deb`) erstellen und testen
+### Phase 6 – Android-Build
 - Android-Erkundung (11.5 Nr. 12) als erster Android-Schritt, Ergebnisse vor der eigentlichen Android-Umsetzung einarbeiten
 - Capacitor-Hülle für Android mit Implementierung der Plattformschnittstelle (inkl. eigenem Plugin für Ordnerzugriff, Dateiauswahl und Audiogerät)
 - SQLite unter Android
@@ -1135,8 +1143,8 @@ Die erste produktiv nutzbare Version gilt als fertig, wenn:
 
 **Plattformen**
 - [ ] die Anwendung offline funktioniert,
-- [ ] ein lauffähiger Windows-Build (Portable EXE) bereitgestellt werden kann,
-- [ ] ein lauffähiger Linux-Build (AppImage, `.deb`) bereitgestellt werden kann,
+- [ ] ein lauffähiger Windows-Build (ZIP und portable EXE) bereitgestellt werden kann,
+- [ ] ein lauffähiger Linux-Build (Flatpak, `.deb`, AppImage, `.tar.gz`) bereitgestellt werden kann,
 - [ ] eine lauffähige, signierte Android-APK bereitgestellt werden kann,
 - [ ] die Version in der App angezeigt wird und ein `CHANGELOG.md` gepflegt ist.
 

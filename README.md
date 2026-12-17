@@ -4,7 +4,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** im Nachwu
 
 Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltyschießen. Er zeigt die Spielzeit groß an und gibt den Reihenwechsel-Buzzer und das Endsignal über die Hallenanlage aus. In den Pausen kann er Musik spielen. Mannschaften, Ergebnisse und Tabellen gibt es bewusst nicht, ebenso keine Cloud und kein Konto: Alles läuft lokal auf dem Gerät des Zeitnehmers.
 
-> **Stand:** Testversion `0.2.0` für Windows, noch nicht in der Halle abgenommen. Die Linux-Pakete sind in Arbeit, Android folgt später. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
+> **Stand:** Testversion `0.3.0` für Windows und Linux, noch nicht in der Halle abgenommen. Android folgt später. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
 
 ---
 
@@ -85,7 +85,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 | Plattform | Stand | Hinweise |
 |---|---|---|
 | Windows 10/11 (x64) | Testversion verfügbar | ZIP (empfohlen) oder portable EXE, keine Installation |
-| Linux (x64) | Testversion, erprobt auf Fedora 43 | Flatpak (empfohlen), `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
+| Linux (x64) | Testversion, erprobt auf Fedora 43 (Flatpak) und Kubuntu 26.04 (`.deb`) | Flatpak (empfohlen), `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
 | Android | geplant | als APK, später |
 
 Für den Einsatz in der Halle:
@@ -142,14 +142,14 @@ flatpak uninstall --user io.github.frick0m.turniermanager                       
 flatpak uninstall --user --delete-data io.github.frick0m.turniermanager           # entfernen samt Plänen und Einstellungen
 ```
 
-**Musik:** Die App darf nur `~/Musik` lesen (in der englischen Oberfläche `~/Music`). Die Pausenmusik dort ablegen, gern in Unterordnern.
+**Musik:** Die App darf nur `~/Musik` lesen (in der englischen Oberfläche `~/Music`). Die Pausenmusik dort ablegen, gern in Unterordnern. Ob der Ordnerdialog auch andere Ordner freigibt, ist noch nicht geprüft.
 
 **Daten:** Pläne, Einstellungen, Turnierstand und Protokoll liegen unter `~/.var/app/io.github.frick0m.turniermanager/config/Turniermanager/`. Das Protokoll öffnet auch **Einstellungen → Über → Protokollordner öffnen**.
 
 ### Linux ohne Flatpak
 
 - **`.deb`** (Ubuntu/Kubuntu): `sudo apt install ./Turniermanager-<Version>-linux.deb`. Der Eintrag im Startmenü ist sofort da. Unter Ubuntu ab 24.04 richtet das Paket auch das AppArmor-Profil ein, das die Sandbox braucht. Entfernen: `sudo apt remove turniermanager`.
-- **AppImage / `.tar.gz`:** ohne Installation, aber ohne Startmenü-Eintrag. Unter Ubuntu ab 23.10 starten sie wegen AppArmor ohne zusätzliche Schritte nicht. Hinweise zu FUSE und zur Sandbox stehen in [Doc/Doku.md](Doc/Doku.md#linux-build).
+- **AppImage / `.tar.gz`:** ohne Installation, aber ohne Startmenü-Eintrag. Unter Ubuntu ab 23.10 starten sie wegen AppArmor ohne zusätzliche Schritte nicht; diese Wege sind noch nicht erprobt. Hinweise zu FUSE und zur Sandbox stehen in [Doc/Doku.md](Doc/Doku.md#linux-build).
 
 Ohne Flatpak liegen die Daten unter `~/.config/Turniermanager/`. Die App wird nie mit `--no-sandbox` gestartet.
 

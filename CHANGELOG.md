@@ -2,9 +2,12 @@
 
 Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [0.3.0] – 2026-12-17
+
+Testbuild für Windows und erstmals für Linux, noch nicht in der Halle abgenommen.
 
 ### Hinzugefügt
+- **Linux-Pakete** (x64): Flatpak (empfohlen), `.deb` für Ubuntu/Kubuntu, AppImage und `.tar.gz`. Gebaut direkt unter Linux mit `./build-linux.sh`; das Skript nennt fehlende Werkzeuge mit dem passenden `dnf`- bzw. `apt`-Befehl und installiert erst nach Rückfrage. Die Sandbox bleibt in allen Formaten aktiv. Erprobt als Flatpak unter Fedora 43 und als `.deb` unter Kubuntu 26.04 auf einem Laptop von 2012 (Start, Signale, Standby, Wiederherstellung). Installation im README und in `Doc/Doku.md`, Prüfung in `Doc/Linux.md`.
 - **Signal-Vorlauf** (Einstellungen, 0–500 ms, Standard 0): Vorausgeplante Signale starten um diesen Wert früher und gleichen so Verzögerungen der Anlage aus, die das System nicht meldet (Mischpult, Funkstrecke, HDMI, Bluetooth). Das Aufblinken bleibt auf der Marke; Nachhol-Buzzer und Testton spielen ohne Vorlauf. Die Warnung beim Wechsel des Ausgabegeräts erinnert daran, den Vorlauf zu prüfen.
 - **Latenztest** in den Einstellungen: hartes Aufblinken im Takt mit einem kurzen Ton (alle 2 s) oder dem Reihenwechsel-Ton (alle 3 s); Vorlauf mit ±10/±50 ms verstellen, bis Ton und Blinken zusammenfallen, dann „Übernehmen“ oder „Abbrechen“. Nur ohne laufendes Spiel, die Musik wird dabei gestoppt. Ersetzt die geplante Latenzmessung per Mikrofon.
 

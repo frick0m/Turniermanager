@@ -10,7 +10,7 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Von **Phase 5** sind Teil 1–4 umgesetzt (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Teil 5 – Windows-EXE, Signal-Vorlauf mit Latenztest und Abnahmetest mit Stadionuhr (Spezifikation 13) – ist in `Doc/Teil5.md` definiert. Umgesetzt: Berechtigungen der Oberfläche gesperrt, Startdiagnose im technischen Protokoll, Knopf „Protokollordner öffnen“; Windows-Build (ZIP und portable EXE, Startzeit auf dem Entwicklungsgerät: ZIP 3–4 s, siehe „Windows-Build“); Signal-Vorlauf und Latenztest (Paket 5). Offen: Startzeit auf dem Einsatzgerät, Abnahmetest in der Halle.
+Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Von **Phase 5** sind Teil 1–4 umgesetzt (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Teil 5 – Windows-EXE, Signal-Vorlauf mit Latenztest und Abnahmetest mit Stadionuhr (Spezifikation 13) – ist in `Doc/Teil5.md` definiert. Umgesetzt: Berechtigungen der Oberfläche gesperrt, Startdiagnose im technischen Protokoll, Knopf „Protokollordner öffnen“; Windows-Build (ZIP und portable EXE, Startzeit auf dem Entwicklungsgerät: ZIP 3–4 s, siehe „Windows-Build“); Signal-Vorlauf und Latenztest (Paket 5). Vorgezogen und mit 0.3.0 ausgegeben: Linux-Build (Flatpak, `.deb`, AppImage, `.tar.gz`; `Doc/Linux.md`, siehe „Linux-Build“). Offen: Startzeit auf dem Einsatzgerät, Abnahmetest in der Halle.
 
 Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen (eine Pause vor einem fest angesetzten Block reicht immer bis zu dessen Beginn), Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal (je Spiel- und Pausenblock abschaltbar) mit optischem Doppel, wählbaren Tönen und Testton. Der Turnierstand wird laufend gespeichert und nach einem Absturz oder Neustart wiederhergestellt (ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird angezeigt); bei Standby pausiert das Spiel. Lautstärke und Tonwahl bleiben erhalten. Dazu kommen Pausenmusik aus einem wählbaren Musikordner mit Playlist (Export als JSON, Import auch aus M3U), Zufall, Wiederholen, Ausblenden und Ducking, ein optionales eigenes Logo, eine nicht modale Einsatz-Checkliste und eine druckbare Kurzanleitung (`Doc/Kurzanleitung.md`). Im Querformat passt die Turnieransicht ohne Scrollen ins Fenster (große Taste neben der Hauptzeit, Ablauf scrollt für sich).
 
@@ -28,8 +28,8 @@ Noch nicht enthalten:
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | erledigt (Plandateien bereits dauerhaft gespeichert) |
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | erledigt |
-| 5 – Musik, Oberfläche, Windows-Build | Musik/Playlist, Logo, Touch-Oberfläche, Windows-Build, Signal-Vorlauf mit Latenztest, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt, aus Teil 5 Build und Signal-Vorlauf; offen: Startzeit auf dem Einsatzgerät, Abnahmetest |
-| 6 – Linux- und Android-Build | AppImage/`.deb`, Android-Erkundung, Capacitor-Hülle, signierte APK | offen |
+| 5 – Musik, Oberfläche, Windows- und Linux-Build | Musik/Playlist, Logo, Touch-Oberfläche, Windows-Build, Linux-Build (vorgezogen), Signal-Vorlauf mit Latenztest, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt, aus Teil 5 Windows-Build und Signal-Vorlauf, Linux-Build (0.3.0); offen: Startzeit auf dem Einsatzgerät, Abnahmetest |
+| 6 – Android-Build | Android-Erkundung, Capacitor-Hülle, signierte APK | offen |
 
 ---
 
@@ -125,7 +125,7 @@ Arbeitsdokument `Doc/Linux.md`. Gebaut wird **unter Linux** (x64), z. B. auf Fed
 
 **Daten:** `~/.config/Turniermanager/` (Flatpak: `~/.var/app/io.github.frick0m.turniermanager/config/Turniermanager/`), Protokoll im Unterordner `logs/`.
 
-**Stand:** Konfiguration und Skript sind erstellt, die Linux-Pakete noch nicht gebaut und nicht getestet (`Doc/Linux.md`, L3).
+**Stand (0.3.0):** Gebaut auf Fedora 43. Erprobt als Flatpak unter Fedora 43 und als `.deb` unter Kubuntu 26.04 auf einem Dell Inspiron 7520 von 2012: Start unter 1,2 s bis zur bereiten Oberfläche, Signale ohne hörbaren Versatz zum Aufblinken, etwa 7,5 % eines Kerns bei laufendem Spiel, Standby und Wiederherstellung wie vorgesehen (`Doc/Linux.md`, L3). Noch nicht erprobt: AppImage, `.tar.gz` mit SUID-Schritt, Flatpak-Musikordner außerhalb von `~/Musik`, Smoke-Test unter Linux.
 
 ---
 

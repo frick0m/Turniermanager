@@ -1,6 +1,6 @@
 # Linux-Build
 
-Arbeitsdokument, Stand 17.12.2026. **Status: Definition fertig (Entscheidungen 1–8). L1 erledigt, L2 umgesetzt, L3 im Wesentlichen bestanden (Flatpak auf der Fedora-VM, `.deb` auf dem Inspiron mit Kubuntu 26.04; Rest siehe unten), als Nächstes L4.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
+Arbeitsdokument, Stand 17.12.2026. **Status: Definition fertig (Entscheidungen 1–8). L1 erledigt, L2 umgesetzt, L3 im Wesentlichen bestanden (Flatpak auf der Fedora-VM, `.deb` auf dem Inspiron mit Kubuntu 26.04), L4 mit Version 0.3.0 erledigt. Nicht erprobte Wege siehe „Umsetzung“.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
 
 ## Ist-Zustand
 
@@ -163,3 +163,28 @@ Vom Nutzer am 10.12.2026 getroffen:
 - LT6: Standby pausiert das Spiel, Wiederherstellung nach Neustart funktioniert.
 - LT7: Protokoll unter `~/.config/Turniermanager/logs/`, „Protokollordner öffnen“ öffnet den Dateimanager.
 - LT8 (E6): Auf dem Inspiron 7520: Startzeit bis zum Fenster (Ziel wie unter Windows: wenige Sekunden), Hauptzeit und Blinken ruckelfrei, Prozessorlast bei laufendem Spiel im Rahmen; Signale per Latenztest gegen das Blinken abgestimmt.
+
+## Umsetzung
+
+| Paket | Commits | Stand |
+|---|---|---|
+| Definition | `2c61cf2` | Entscheidungen 1–8, vom Nutzer am 10.12.2026 für fertig erklärt |
+| L1, L2 | `182b1b4` | Konfiguration in `package.json`, `build-linux.sh`, `scripts/build-release.js --linux`, README |
+| L3 | `e527192`, `2031194`, `e084ff2`, `4bd6098`, `9b4b92f`, `9bde31c` | Build auf der Fedora-VM; Korrekturen für fpm (`libcrypt.so.1`), `/tmp`-Kontingent und die Breite der Hauptzeit (Noto Sans); Prüfung auf Fedora und dem Inspiron |
+| L4 | Commit mit Version 0.3.0 | Spezifikation 11.3/13/15 mit „Nachträge zu 1.5“, `CHANGELOG.md`, README, Kurzanleitung, `Doc/Doku.md`, `CLAUDE.md`, `AGENTS.md` |
+
+**Testpunkte:**
+
+| Testpunkt | Ergebnis |
+|---|---|
+| LT1 | bestanden (Build auf der Fedora-VM, vier Pakete) |
+| LT2 | Flatpak (Fedora 43) und `.deb` (Kubuntu 26.04) bestanden; AppImage und `.tar.gz` nicht erprobt |
+| LT2a | `~/Musik` bestanden; Ordner außerhalb nicht erprobt |
+| LT3 | `npm test` auf Fedora und Kubuntu bestanden; Smoke-Test unter Linux nicht ausgeführt |
+| LT4 | bestanden (Fedora-VM, KDE unter Wayland auf Kubuntu) |
+| LT5 | bestanden (Testton, Latenztest, Signale 0 ms nach Soll, Musikordner wählbar); Gerätewechsel nicht gesondert geprüft |
+| LT6 | bestanden (Standby mit laufendem Spiel, Wiederherstellung nach Neustart) |
+| LT7 | bestanden (Protokoll an der vorgesehenen Stelle, auf beiden Systemen gelesen) |
+| LT8 | bestanden (Oberfläche bereit nach 613–1118 ms, etwa 7,5 % eines Kerns, ruckelfrei, Vorlauf 0 ms) |
+
+Die offenen Punkte (AppImage, `.tar.gz` mit SUID, Flatpak-Musikordner außerhalb `~/Musik`, Smoke-Test unter Linux) hält der Nutzer für 0.3.0 nicht für nötig (17.12.2026); sie stehen als „noch nicht erprobt“ in README und `Doc/Doku.md`.
