@@ -1,6 +1,6 @@
 # Linux-Build
 
-Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1–8). L1 erledigt, L2 umgesetzt (nicht unter Linux gebaut, nicht getestet), als Nächstes L3 auf der Fedora-VM bzw. dem Inspiron.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
+Arbeitsdokument, Stand 17.12.2026. **Status: Definition fertig (Entscheidungen 1–8). L1 erledigt, L2 umgesetzt, L3 im Wesentlichen bestanden (Flatpak auf der Fedora-VM, `.deb` auf dem Inspiron mit Kubuntu 26.04; Rest siehe unten), als Nächstes L4.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
 
 ## Ist-Zustand
 
@@ -68,6 +68,16 @@ Arbeitsdokument, Stand 10.12.2026. **Status: Definition fertig (Entscheidungen 1
 - Befund: Die Hauptzeit überlagerte die Taste „Weiter“, weil Noto Sans breitere fette Ziffern hat als Segoe UI. Behoben: `mainView.js` misst die Textbreite und verkleinert über `--fit`; Smoke-Test prüft die Überschneidung (auch mit Verdana).
 - Nachprüfung mit Commit `e084ff2` (Flatpak neu installiert): Hauptzeit endet vor der großen Taste, keine Überschneidung, Ziffern weiterhin über 20 % der Fensterhöhe (Screenshot des Nutzers, Fenster etwa 1560 × 950). Der zunächst gescheiterte `--reinstall` lag an einem falschen Pfad (Datei im Repository- statt im Build-Ordner gesucht), der Befehl im README stimmt.
 - Noch offen auf dem Inspiron: hörbare Pünktlichkeit (Latenztest), `.deb` und `.tar.gz` unter Kubuntu 26.04 (Sandbox), Standby, Fenster unter KDE/Wayland, Startzeit und Last auf alter Hardware (LT8).
+
+**L3, `.deb` auf dem Inspiron 7520 (Kubuntu 26.04, Kernel 7.0.0, 17.12.2026):** Läuft laut Nutzer einwandfrei, das Flatpak auf der Fedora-VM ebenso. Protokoll (`~/.config/Turniermanager/logs/turniermanager.log`, per SSH gelesen), keine Warnungen und Fehler:
+- LT2: `.deb` installiert und startet ohne Sandbox-Fehler; abgelehnte Prüfungen unter `security` wie vorgesehen.
+- LT4: Fenster ohne Rahmen, Fensterknöpfe und Kopfzeile unter KDE wie erwartet.
+- LT8 Startzeit (drei Starts): „App bereit nach 197–277 ms“, „Fenster angelegt nach 275–383 ms“, „Oberfläche bereit nach 613–1118 ms“ (der erste Start am langsamsten); vom Klick bis zum Fenster laut Nutzer deutlich unter 5 s.
+- LT5: Audio 48000 Hz, Basislatenz 11 ms, Ausgabelatenz 32–40 ms. Alle Buzzer und das Endsignal „0ms nach Soll“ aufgeblinkt (einmal −1 ms), Kern-Signal jeweils „läuft bereits“, kein Doppel. Kein Versatz zwischen Ton und Blinken hörbar, Signal-Vorlauf 0 ms genügt. Korrekturen, Pause und Weiter planen richtig neu; Nachhol-Buzzer beim Setzen auf 01:00 sofort.
+- 9.1: Nach Beenden und Neustart kam das Spiel pausiert mit derselben Restzeit zurück, ein beendetes Spiel als beendet.
+- LT6 Standby: Spiel lief (Restzeit 1430,5 s), Zuklappen → sofort pausiert, etwa 35 s Ruhezustand (laut `journalctl`), nach dem Aufklappen weiter pausiert mit derselben Restzeit; „Weiter“ plant den nächsten Buzzer passend neu. Ob der Hinweis zur Unterbrechung erschien, steht nicht im Protokoll.
+- Beobachtung: Electron meldet unter Linux Standby und Aufwachen je zweimal (`powerMonitor`). Ohne Wirkung: Das zweite `SYSTEM_SUSPEND` findet kein laufendes Spiel mehr, das zweite `SYSTEM_RESUME` trägt dieselbe Dauer erneut ein. Keine Änderung nötig.
+- Noch offen: Ruckeln und Prozessorlast bei laufendem Spiel (LT8, nicht gesondert bewertet), `.tar.gz` mit und ohne SUID-Schritt (LT2), Flatpak-Musikordner außerhalb von `~/Musik` (LT2a), `npm test`/`npm run test:smoke` auf dem Linux-Gerät (LT3).
 
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
 
