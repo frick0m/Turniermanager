@@ -156,10 +156,6 @@ button.danger { border-color: var(--danger); }
   padding: 1rem 1.25rem;
 }
 
-@media (orientation: portrait) {
-  .tournament-view { grid-template-columns: 1fr; }
-}
-
 .main-view { display: grid; gap: 0.75rem; align-content: start; }
 
 .block-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
@@ -435,17 +431,18 @@ button.danger { border-color: var(--danger); }
   background: var(--surface);
   border-top: 2px solid var(--accent);
 }
+/* Ein langer Blockname bricht um; die große Taste behält ihre Mindestbreite. */
 .bar-info { display: grid; min-width: 10rem; }
-.bar-block { font-weight: 700; font-size: 1.2rem; }
+.bar-block { font-weight: 700; font-size: 1.2rem; overflow-wrap: anywhere; }
 .bar-status { color: var(--muted); }
 .control-bar.overdue .bar-status, .control-bar.overdue .bar-time { color: var(--behind); }
-.bar-time { font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 10rem; }
-.bar-primary { flex: 1; min-height: 80px; font-size: 1.8rem; font-weight: 700; border: 0; background: var(--start); }
+.bar-time { font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 10rem; flex: none; }
+.bar-primary { flex: 1 0 12rem; min-height: 80px; font-size: 1.8rem; font-weight: 700; border: 0; background: var(--start); }
 .bar-primary[data-action="pause"] { background: var(--pause); }
 .bar-primary[data-action="resume"] { background: var(--resume); }
 .bar-primary[data-action="nextBlock"] { background: var(--pause-block); font-size: 1.4rem; }
 .bar-primary[data-action="none"] { background: var(--surface-2); color: var(--muted); }
-.bar-sync { min-height: 80px; min-width: 8rem; font-size: 1.5rem; font-weight: 700; }
+.bar-sync { flex: none; min-height: 80px; min-width: 8rem; font-size: 1.5rem; font-weight: 700; }
 .bar-sync.unavailable { opacity: 0.45; }
 .bar-sync-up { min-width: var(--touch); padding: 0 0.75rem; }
 
@@ -468,7 +465,8 @@ button.danger { border-color: var(--danger); }
   opacity: 0;
 }
 .signal-flash-label {
-  font-size: 18vh;
+  /* Der Breitenanteil greift nur im Hochformat („WECHSEL“). */
+  font-size: min(18vh, 17vw);
   font-weight: 900;
   letter-spacing: 0.05em;
   color: #111418;
@@ -541,7 +539,7 @@ button.danger { border-color: var(--danger); }
 .main-time { font-size: 30vh; }
 
 .settings-view { padding-bottom: 9rem; }
-.bar-undo { min-height: 80px; font-weight: 600; border-color: var(--accent); }
+.bar-undo { flex: none; min-height: 80px; font-weight: 600; border-color: var(--accent); }
 
 /* ---------------------------------------------------- Phase 5: Musik */
 
@@ -606,7 +604,8 @@ button.danger { border-color: var(--danger); }
 .music-view { display: grid; gap: 1rem; padding: 1rem 1.25rem 9rem; }
 .music-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(16rem, 22rem);
+  /* Die Playlist braucht am meisten Platz (drei Tasten je Titel); rechts passen genau vier Musiktasten nebeneinander. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 18.5rem;
   gap: 1rem;
   align-items: start;
 }
@@ -639,7 +638,9 @@ button.danger { border-color: var(--danger); }
 }
 .music-row-handle { color: var(--muted); cursor: grab; }
 .music-row-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.music-row-meta { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.music-row-text { flex: 1; min-width: 0; display: grid; }
+.music-row-meta { color: var(--muted); font-size: 0.85rem; }
+.music-row-meta:empty { display: none; }
 .music-row-mark { color: var(--ahead); font-size: 0.85rem; padding: 0 0.5rem; }
 .music-row-button { padding: 0; font-size: 1.1rem; }
 .music-row.current { border-color: var(--music); border-width: 2px; }
@@ -746,6 +747,11 @@ button:active:not(:disabled) { filter: brightness(1.3); transform: scale(0.98); 
   grid-template-areas: "time title title" "time details status";
 }
 .block-status { text-align: right; }
+/* Lange Statustexte („unterbrochen (23:45) · überfällig“) in eigener Zeile, sonst bliebe für Dauer und Typ kein Platz. */
+.block-entry[data-status="interrupted"], .block-entry.overdue {
+  grid-template-areas: "time title title" "time details details" "time status status";
+}
+.block-entry[data-status="interrupted"] .block-status, .block-entry.overdue .block-status { text-align: left; }
 
 /* „Playlist …“ steht rechts in der Kopfzeile der Musiksteuerung. */
 .music-head { justify-content: flex-start; }
@@ -758,6 +764,17 @@ button:active:not(:disabled) { filter: brightness(1.3); transform: scale(0.98); 
 .side-column .music-panel.not-allowed .music-collapse { display: block; }
 .side-column .music-panel.collapsed { padding: 0.5rem; }
 .side-column .music-panel.collapsed > :not(.music-collapse) { display: none; }
+
+@media (orientation: portrait) {
+  .tournament-view { grid-template-columns: minmax(0, 1fr); }
+  /* Steuerleiste zweizeilig: oben Block, Zeit und Rückgängig, unten große Taste und Sync. */
+  .control-bar { flex-wrap: wrap; row-gap: 0.5rem; }
+  .bar-info { flex: 1 1 0; }
+  .bar-undo { order: 1; }
+  .bar-primary { order: 2; flex: 1 1 calc(100% - 16rem); }
+  .bar-sync { order: 3; }
+  .editor-view, .settings-view, .music-view { padding-bottom: 13rem; }
+}
 
 @media (orientation: landscape) {
   .hero { grid-template-columns: auto minmax(25vw, 1fr); gap: 0.5rem; align-items: stretch; }

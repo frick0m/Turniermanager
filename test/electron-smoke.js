@@ -60,10 +60,30 @@ function sineWav(seconds) {
   return buffer;
 }
 
+/** Datei mit ID3v2.3-Tag und Füllbytes ohne abspielbaren Ton. */
+function taggedMp3({ artist, title }) {
+  const frame = (id, text) => {
+    const content = Buffer.from(`\0${text}`, 'latin1');
+    const header = Buffer.alloc(10);
+    header.write(id, 0, 'latin1');
+    header.writeUInt32BE(content.length, 4);
+    return Buffer.concat([header, content]);
+  };
+  const frames = Buffer.concat([frame('TPE1', artist), frame('TIT2', title)]);
+  // Größe mit 7 Nutzbits je Byte; hier immer unter 128 Bytes.
+  return Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, frames.length]), frames, Buffer.alloc(256)]);
+}
+
 // Musikordner (7.1) wie nach einer früheren Auswahl: Pfad steht nur im Hauptprozess.
+/** So breit muss ein Titel in der Playlist mindestens sein, damit er lesbar bleibt. */
+const MIN_TITLE_WIDTH_PX = 200;
+/** So breit bleibt die große Taste der Steuerleiste mindestens (12rem). */
+const MIN_BAR_PRIMARY_PX = 216;
 const musicDir = path.join(userData, 'musik-test');
 mkdirSync(musicDir);
 writeFileSync(path.join(musicDir, 'Pausenmusik.wav'), sineWav(30));
+// Nur die ID3-Tags zählen; abgespielt wird diese Datei nicht. Sie steht in der Liste hinter „Pausenmusik“.
+writeFileSync(path.join(musicDir, 'Titel mit Tag.mp3'), taggedMp3({ artist: 'Testinterpret', title: 'Testtitel' }));
 writeFileSync(path.join(userData, 'musikordner.json'), JSON.stringify({ path: musicDir }));
 
 // Eigenes Logo (10.2) wie nach dem Kopieren ins App-Datenverzeichnis; die Einstellung setzt der Ablauf.
@@ -193,7 +213,11 @@ function digitShare(u) {
   })()`);
 }
 
-/** Überschneidung der Ziffern der Hauptzeit mit der großen Taste in px (0 = keine), dazu der Anpassungsfaktor. */
+/**
+ * Überschneidung der Ziffern der Hauptzeit mit der großen Taste in px (0 = keine), dazu der Anpassungsfaktor.
+ * Waagrecht zählt der Text, senkrecht die Zeile (0,85 em, enthält die Ziffern ganz): Der Kasten
+ * des Textes selbst ist wegen der Ober- und Unterlängen der Schrift viel höher als die Ziffern.
+ */
 function timeOverlap(u) {
   return u.js(`(() => {
     const time = document.querySelector('[data-testid="main-time"]');
@@ -202,7 +226,8 @@ function timeOverlap(u) {
     const t = range.getBoundingClientRect();
     const p = document.querySelector('[data-testid="primary"]').getBoundingClientRect();
     const x = Math.min(t.right, p.right) - Math.max(t.left, p.left);
-    const y = Math.min(t.bottom, p.bottom) - Math.max(t.top, p.top);
+    const line = time.getBoundingClientRect();
+    const y = Math.min(line.bottom, p.bottom) - Math.max(line.top, p.top);
     return { overlap: x > 0.5 && y > 0.5 ? Math.round(Math.min(x, y)) : 0, fit: time.dataset.fit, font: getComputedStyle(time).fontFamily.split(',')[0] };
   })()`);
 }
@@ -259,6 +284,69 @@ async function emulate(contents, size) {
   await wait(300);
 }
 
+/** Breite des Titels in der Playlist mit langem Namen und längstem Status; danach steht der alte Text wieder da. */
+function playlistRowFit(u) {
+  return u.js(`(() => {
+    const row = document.querySelector('[data-testid="playlist-0"]');
+    const label = row.querySelector('.music-row-label');
+    const meta = row.querySelector('.music-row-meta');
+    const previous = [label.textContent, meta.textContent];
+    label.textContent = '08. Beispielinterpret - Ein ziemlich langer Titel';
+    meta.textContent = '1:02:58 · gespielt · fehlt im Musikordner';
+    const result = {
+      window: innerWidth + '×' + innerHeight, label: Math.round(label.getBoundingClientRect().width),
+      height: Math.round(row.getBoundingClientRect().height), overflow: row.scrollWidth - row.clientWidth,
+      page: document.documentElement.scrollWidth - innerWidth,
+      buttonRows: new Set([...document.querySelectorAll('.music-button')].map((node) => Math.round(node.getBoundingClientRect().top))).size,
+    };
+    [label.textContent, meta.textContent] = previous;
+    return result;
+  })()`);
+}
+
+/** Überlauf im ersten Eintrag des Ablaufs mit langem Status und Breite von „WECHSEL“; Texte werden zurückgesetzt. */
+function tightTextFit(u) {
+  return u.js(`(() => {
+    const entry = document.querySelector('[data-testid="block-0"]');
+    const details = entry.querySelector('.block-details');
+    const status = entry.querySelector('.block-status');
+    const flash = document.querySelector('.signal-flash-label');
+    const previous = [details.textContent, status.textContent, flash.textContent, entry.dataset.status];
+    details.textContent = '15 min · Penaltyblock';
+    status.textContent = 'unterbrochen (23:45) · überfällig';
+    flash.textContent = 'WECHSEL';
+    entry.dataset.status = 'interrupted';
+    const result = {
+      list: Math.max(details.scrollWidth - details.clientWidth, status.scrollWidth - status.clientWidth),
+      flash: Math.round(flash.getBoundingClientRect().width), width: innerWidth,
+    };
+    [details.textContent, status.textContent, flash.textContent, entry.dataset.status] = previous;
+    return result;
+  })()`);
+}
+
+/** Sichtbare Steuerleiste mit langem Blocknamen und „Rückgängig“; danach steht der alte Stand wieder da. */
+function controlBarFit(u) {
+  return u.js(`(() => {
+    const bar = [...document.querySelectorAll('.control-bar')].find((node) => node.checkVisibility());
+    const name = bar.querySelector('.bar-block');
+    const undo = bar.querySelector('.bar-undo');
+    const primary = bar.querySelector('.bar-primary');
+    const previous = [name.textContent, undo.textContent, undo.hidden];
+    name.textContent = 'Halbfinale 2: Mannschaft Blau gegen Mannschaft Rot (Feld A)';
+    undo.textContent = 'Rückgängig (10 s)';
+    undo.hidden = false;
+    const result = {
+      width: innerWidth, primary: Math.round(primary.getBoundingClientRect().width), text: primary.scrollWidth - primary.clientWidth,
+      right: Math.round(Math.max(...[...bar.children].map((node) => node.getBoundingClientRect().right))),
+      height: Math.round(bar.getBoundingClientRect().height),
+      space: parseFloat(getComputedStyle(bar.parentElement).paddingBottom),
+    };
+    [name.textContent, undo.textContent, undo.hidden] = previous;
+    return result;
+  })()`);
+}
+
 const toSeconds = (mmss) => {
   const [m, s] = String(mmss).split(':').map(Number);
   return m * 60 + s;
@@ -282,8 +370,22 @@ async function runUiFlow(contents) {
   await u.click('music-add-all');
   await wait(100);
   check(/Pausenmusik/.test(await u.text('playlist-0') ?? ''), '„Alle hinzufügen“ füllt die Playlist', await u.text('playlist-0'));
+  const taggedRow = await poll(() => u.text('playlist-1'), (t) => /Testinterpret – Testtitel/.test(t ?? ''), { attempts: 30 });
+  check(/Testinterpret – Testtitel/.test(taggedRow ?? ''), 'Playlist zeigt Interpret und Titel aus dem ID3-Tag (7.2)', String(taggedRow));
   const smallInMusic = await smallControls(u);
   check(smallInMusic.length === 0, 'Ansicht „Musik“: alle Bedienelemente mindestens 64 × 64 px (10)', smallInMusic.join(', '));
+  // Der Titel bleibt neben den Tasten lesbar (Tablet, Laptop, Smartphone, hochkant).
+  const playlistRows = [];
+  const smallInMusicSizes = [];
+  for (const size of [[1280, 800], [1280, 720], [1560, 720], [800, 1280]]) {
+    await emulate(contents, size);
+    playlistRows.push(await playlistRowFit(u));
+    smallInMusicSizes.push(...await smallControls(u));
+  }
+  await emulate(contents, null);
+  check(playlistRows.every((run) => run.label >= MIN_TITLE_WIDTH_PX && run.overflow <= 0 && run.page <= 0 && run.buttonRows === 1) && smallInMusicSizes.length === 0,
+    `Playlist: Titel auch mit langem Status mindestens ${MIN_TITLE_WIDTH_PX} px breit, Tasten weiter 64 × 64 px, Musiktasten in einer Reihe`,
+    JSON.stringify({ playlistRows, smallInMusicSizes }));
   await u.click('music-back');
   await wait(100);
   await u.click('music-play');
@@ -411,6 +513,31 @@ async function runUiFlow(contents) {
     'Kopfzeile im Standardfenster einzeilig, auch mit langem Turniernamen', JSON.stringify(headers));
 
   check(await u.visible('undo'), 'Rückgängig nach Blockwechsel angeboten');
+
+  // Texte im Ablauf überdecken sich auch mit dem längsten Status nicht; „WECHSEL“ passt in die Breite.
+  const tightTexts = [];
+  for (const size of [[1280, 720], [1560, 720], [800, 1280]]) {
+    await emulate(contents, size);
+    tightTexts.push(await tightTextFit(u));
+  }
+  check(tightTexts.every((run) => run.list <= 0 && run.flash <= run.width),
+    'Ablauf: Dauer, Typ und langer Status ohne Überdeckung; Aufblinken passt in die Breite', JSON.stringify(tightTexts));
+  await emulate(contents, [800, 1280]);
+  const portraitDigits = await digitShare(u);
+  check(portraitDigits >= 0.13, 'Hochformat: Hauptzeit nutzt die ganze Breite (10)', String(portraitDigits));
+  // Steuerleiste mit langem Blocknamen und „Rückgängig“ (8.3).
+  await emulate(contents, null);
+  await u.click('open-settings');
+  const barRuns = [];
+  for (const size of [[1280, 720], [1560, 720], [800, 1280]]) {
+    await emulate(contents, size);
+    barRuns.push(await controlBarFit(u));
+  }
+  check(barRuns.every((run) => run.primary >= MIN_BAR_PRIMARY_PX && run.right <= run.width && run.text <= 0 && run.height <= run.space),
+    'Steuerleiste: große Taste behält ihre Breite, alles im Fenster, Ansicht nicht verdeckt', JSON.stringify(barRuns));
+  await emulate(contents, null);
+  await u.click('settings-back');
+  await wait(100);
 
   // „für alle folgenden Spiele übernehmen“ (4.4, 4.12): zunächst aus, Wert angezeigt, setzt die Vorgabe.
   check(!(await u.js("document.querySelector('[data-testid=\"duration-all\"]').checked")), 'Häkchen „für alle folgenden Spiele“ zunächst aus');

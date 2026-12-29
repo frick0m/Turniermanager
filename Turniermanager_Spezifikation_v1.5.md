@@ -536,6 +536,7 @@ Es gibt genau **eine Playlist** je Gerät. Sie ist eine Geräteeinstellung (9), 
 - Titel entfernen, Playlist leeren.
 - Reihenfolge ändern: per Ziehen und – für Touch – mit „nach oben“ / „nach unten“.
 - Anzeige von Anzahl und Gesamtdauer der Titel sowie der Anzahl noch nicht gespielter Titel.
+- Anzeige als „Interpret – Titel“ aus den ID3-Tags von MP3-Dateien; ohne Tag und bei anderen Dateiarten der Dateiname. Die Titelliste des Musikordners zeigt immer Dateinamen. Kennung eines Titels bleibt der Dateiname (Export, Import).
 - Während der Bearbeitung bleiben Pausen-Countdown und laufender Titel in einer Leiste sichtbar.
 
 **Export und Import:**

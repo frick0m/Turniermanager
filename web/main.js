@@ -28,6 +28,7 @@ import { PersistenceProblem, createPersistence } from './runtime/persistence.js'
 import { ensureSamplePlans } from './runtime/samplePlans.js';
 import { createStore } from './runtime/store.js';
 import { createTicker } from './runtime/ticker.js';
+import { readTrackTags } from './runtime/trackTags.js';
 import { mountApp } from './ui/app.js';
 
 function selectPlatform() {
@@ -113,6 +114,7 @@ music = createMusicController({
   player: musicPlayer,
   onWarning: (message, id) => showBanner(message, id),
   probeDuration,
+  readTags: readTrackTags,
 });
 
 const effects = createEffectRunner({

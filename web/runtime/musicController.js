@@ -10,6 +10,7 @@
 
 import * as pl from '../core/playlist.js';
 import { PlatformErrorCode } from '../platform/contract.js';
+import { canHaveTags } from './trackTags.js';
 
 export const MusicStatus = Object.freeze({
   STOPPED: 'stopped',
@@ -21,8 +22,12 @@ export const MusicStatus = Object.freeze({
 
 export const MUSIC_NOT_ALLOWED_HINT = 'Musik nur in Pausenblöcken oder ohne laufendes Turnier';
 
-/** Anzeigename: Pfad ohne Dateiendung. */
-export function trackLabel(name) {
+/** So viele gelesene Titel werden gemeinsam übernommen, damit die Anzeige nicht je Titel neu entsteht. */
+const TAG_BATCH_SIZE = 20;
+
+/** Anzeigename: „Interpret – Titel“ aus der Datei, sonst Pfad ohne Dateiendung. */
+export function trackLabel(name, tags = null) {
+  if (tags?.title) return tags.artist ? `${tags.artist} – ${tags.title}` : tags.title;
   return name.replace(/\.[^./]+$/, '');
 }
 
@@ -33,9 +38,10 @@ export function trackLabel(name) {
  * @param {(message: string, id?: string) => void} [deps.onWarning] Banner
  * @param {() => number} [deps.random]
  * @param {(url: string) => Promise<number|null>} [deps.probeDuration] Dauer eines Titels in ms
+ * @param {(url: string) => Promise<{ title?: string, artist?: string }>} [deps.readTags] Angaben aus der Datei
  */
 export function createMusicController({
-  platform, player, onWarning = () => {}, random = Math.random, probeDuration = null,
+  platform, player, onWarning = () => {}, random = Math.random, probeDuration = null, readTags = null,
 }) {
   let settings = pl.defaultMusicSettings();
   let folder = null;
@@ -48,6 +54,9 @@ export function createMusicController({
   let current = null; // { name, preview }
   let playToken = 0;
   let probing = false;
+  let readingTags = false;
+  const unreadableTags = new Set(); // in dieser Sitzung nicht lesbar, nicht erneut versuchen
+  const outdatedTags = new Set(); // nach „Neu einlesen“ erneut lesen, bis dahin gilt die alte Angabe
   let version = 0;
   let cachedView = null;
   const listeners = new Set();
@@ -126,6 +135,53 @@ export function createMusicController({
     }
   }
 
+  const needsTags = (track) => (!track.tags || outdatedTags.has(track.name))
+    && canHaveTags(track.name) && byName.has(track.name) && !unreadableTags.has(track.name);
+
+  /** Interpret und Titel im Hintergrund lesen (7.2), eine Datei nach der anderen. */
+  async function readMissingTags() {
+    if (!readTags || readingTags) return;
+    readingTags = true;
+    const pending = new Map();
+    let found = false;
+    const apply = () => {
+      const next = pl.setTrackTags(settings, pending);
+      found ||= next !== settings;
+      pending.clear();
+      update(next, { save: false });
+    };
+    try {
+      let track;
+      // Jedes Mal neu suchen: Playlist und Ordner können sich währenddessen ändern.
+      while ((track = settings.tracks.find((entry) => needsTags(entry) && !pending.has(entry.name)))) {
+        const { name } = track;
+        try {
+          pending.set(name, await readTags(await platform.media.getTrackUrl(byName.get(name).id)));
+          outdatedTags.delete(name);
+        } catch {
+          unreadableTags.add(name);
+        }
+        if (pending.size >= TAG_BATCH_SIZE) apply();
+      }
+      apply();
+      if (found) persist();
+    } finally {
+      readingTags = false;
+    }
+  }
+
+  /** Angaben aus den Dateien im Hintergrund ergänzen. */
+  function completeTrackInfo() {
+    probeDurations();
+    readMissingTags();
+  }
+
+  /** Dateien können sich geändert haben: Angaben erneut lesen. */
+  function rereadTags() {
+    unreadableTags.clear();
+    for (const name of pl.trackNames(settings)) outdatedTags.add(name);
+  }
+
   function finishStopped() {
     status = MusicStatus.STOPPED;
     current = null;
@@ -194,7 +250,7 @@ export function createMusicController({
       }
       await refreshTracks();
       refreshUpcoming();
-      probeDurations();
+      completeTrackInfo();
     },
 
     /** Musikordner wählen bzw. wechseln (7.1). @returns {Promise<boolean>} gewählt */
@@ -203,17 +259,20 @@ export function createMusicController({
       if (result.status !== 'ok') return false;
       folder = result.folder;
       failed.clear();
+      rereadTags();
       await refreshTracks();
       refreshUpcoming();
-      probeDurations();
+      completeTrackInfo();
       return true;
     },
 
     /** Ordner neu einlesen (z. B. nach dem Einstecken eines USB-Sticks). */
     async reloadFolder() {
       failed.clear();
+      rereadTags();
       await refreshTracks();
       refreshUpcoming();
+      readMissingTags();
     },
 
     /** Musik erlaubt? Sonst wird ausgeblendet und gestoppt (7, 7.3). */
@@ -327,7 +386,7 @@ export function createMusicController({
     addTracks(names) {
       update(pl.addTracks(settings, names));
       refreshUpcoming();
-      probeDurations();
+      completeTrackInfo();
     },
 
     addAllTracks() {
@@ -366,7 +425,7 @@ export function createMusicController({
 
     applyImport(names) {
       update(pl.ensureUpcoming(pl.replaceTracks(settings, names), isAvailable, random));
-      probeDurations();
+      completeTrackInfo();
     },
 
     // ------------------------------------------------------------- Rückmeldungen des Players
@@ -412,14 +471,16 @@ export function createMusicController({
       const inPlaylist = new Set(pl.trackNames(settings));
       const played = new Set(settings.round.played);
       const upcoming = pl.upcomingTrack(settings, isAvailable);
+      const tagsByName = new Map(settings.tracks.map((track) => [track.name, track.tags]));
+      const playlistLabel = (name) => trackLabel(name, tagsByName.get(name));
       cachedView = Object.freeze({
         version,
         folder,
         folderProblem,
         allowed,
         status,
-        current: current ? { name: current.name, label: trackLabel(current.name), preview: current.preview } : null,
-        upcoming: upcoming ? { name: upcoming, label: trackLabel(upcoming) } : null,
+        current: current ? { name: current.name, label: playlistLabel(current.name), preview: current.preview } : null,
+        upcoming: upcoming ? { name: upcoming, label: playlistLabel(upcoming) } : null,
         shuffle: settings.shuffle,
         repeat: settings.repeat,
         volume: settings.volume,
@@ -430,7 +491,7 @@ export function createMusicController({
         })),
         playlist: settings.tracks.map((track) => ({
           name: track.name,
-          label: trackLabel(track.name),
+          label: trackLabel(track.name, track.tags),
           durationMs: track.durationMs ?? null,
           missing: !byName.has(track.name),
           failed: failed.has(track.name),

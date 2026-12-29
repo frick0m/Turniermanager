@@ -33,14 +33,14 @@ function fakePlayer() {
   };
 }
 
-async function setup({ tracks = ['a.mp3', 'b.mp3', 'c.mp3'], playlist = tracks, settings = {} } = {}) {
+async function setup({ tracks = ['a.mp3', 'b.mp3', 'c.mp3'], playlist = tracks, settings = {}, readTags = null } = {}) {
   const platform = createMemoryPlatform();
   platform.simulate.pickMusicFolder('Musik', tracks);
   await platform.media.chooseMusicFolder();
   await platform.settings.set(MUSIC_SETTINGS_KEY, { tracks: playlist.map((name) => ({ name })), ...settings });
   const player = fakePlayer();
   const warnings = [];
-  const music = createMusicController({ platform, player, onWarning: (message) => warnings.push(message), random: () => 0 });
+  const music = createMusicController({ platform, player, onWarning: (message) => warnings.push(message), random: () => 0, readTags });
   await music.load();
   // Memory-URLs enthalten die Titel-ID; für die Prüfung auf Namen abbilden.
   const ids = new Map((await platform.media.listTracks()).map((t) => [t.id, t.name]));
@@ -201,5 +201,59 @@ describe('Musiksteuerung (7)', () => {
   it('Anzeigename ohne Dateiendung', () => {
     assert.equal(trackLabel('Pause/Hymne 1.mp3'), 'Pause/Hymne 1');
     assert.equal(trackLabel('ohne'), 'ohne');
+  });
+
+  it('Anzeigename aus den Tags: „Interpret – Titel“, nur Titel, sonst Dateiname', () => {
+    assert.equal(trackLabel('01.mp3', { artist: 'Band', title: 'Lied' }), 'Band – Lied');
+    assert.equal(trackLabel('01.mp3', { title: 'Lied' }), 'Lied');
+    assert.equal(trackLabel('01.mp3', { artist: 'Band' }), '01', 'Interpret allein sagt nicht, welcher Titel es ist');
+    assert.equal(trackLabel('01.mp3', {}), '01');
+  });
+
+  it('Tags werden im Hintergrund gelesen, gespeichert und in Playlist und Vorschau gezeigt', async () => {
+    let reads = 0;
+    const readTags = async () => { reads += 1; return { artist: 'Band', title: `Lied ${reads}` }; };
+    const { music, platform } = await setup({ tracks: ['a.mp3', 'b.wav'], readTags });
+    await settle();
+    const view = music.view();
+    assert.deepEqual(view.playlist.map((t) => t.label), ['Band – Lied 1', 'b'], 'nur MP3');
+    assert.equal(view.playlist[0].name, 'a.mp3', 'Kennung bleibt der Dateiname');
+    assert.equal(view.upcoming.label, 'Band – Lied 1');
+    assert.equal(view.folderTracks[0].label, 'a', 'Ordnerliste zeigt Dateinamen');
+    const saved = await platform.settings.get(MUSIC_SETTINGS_KEY);
+    assert.deepEqual(saved.tracks[0].tags, { artist: 'Band', title: 'Lied 1' });
+    assert.equal(reads, 1);
+  });
+
+  it('gespeicherte Tags und Dateien ohne Tag werden nicht erneut gelesen, „Neu einlesen“ schon', async () => {
+    let reads = 0;
+    const readTags = async () => { reads += 1; return { title: 'Neu' }; };
+    const { music } = await setup({
+      tracks: ['a.mp3', 'b.mp3'], readTags, settings: { tracks: [{ name: 'a.mp3', tags: { title: 'Alt' } }, { name: 'b.mp3', tags: {} }] },
+    });
+    await settle();
+    assert.equal(reads, 0);
+    assert.deepEqual(music.view().playlist.map((t) => t.label), ['Alt', 'b']);
+    await music.reloadFolder();
+    await settle();
+    assert.equal(reads, 2);
+    assert.deepEqual(music.view().playlist.map((t) => t.label), ['Neu', 'Neu']);
+  });
+
+  it('nicht lesbare Tags: Dateiname, keine Meldung, übrige Titel werden trotzdem gelesen', async () => {
+    let reads = 0;
+    const readTags = async () => { reads += 1; if (reads === 1) throw new Error('nicht lesbar'); return { title: 'Lied' }; };
+    const { music, warnings } = await setup({ tracks: ['a.mp3', 'b.mp3'], readTags });
+    await settle();
+    assert.deepEqual(music.view().playlist.map((t) => t.label), ['a', 'Lied']);
+    assert.deepEqual(warnings, []);
+    assert.equal(reads, 2);
+  });
+
+  it('während des Lesens hinzugefügte Titel kommen auch an die Reihe', async () => {
+    const { music } = await setup({ tracks: ['a.mp3', 'b.mp3'], playlist: ['a.mp3'], readTags: async () => ({ title: 'Lied' }) });
+    music.addTracks(['b.mp3']);
+    await settle();
+    assert.deepEqual(music.view().playlist.map((t) => t.label), ['Lied', 'Lied']);
   });
 });

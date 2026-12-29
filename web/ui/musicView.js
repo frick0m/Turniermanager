@@ -159,8 +159,11 @@ export function createMusicView({ music, actions, showHint, showBanner, onClose 
       dataset: { index: String(index), testid: `playlist-${index}` },
     }, [
       el('span', { class: 'music-row-handle', text: '⋮⋮', attrs: { 'aria-hidden': 'true' } }),
-      el('span', { class: 'music-row-label', text: track.label, attrs: { title: track.name } }),
-      el('span', { class: 'music-row-meta', text: [track.durationMs ? formatElapsed(track.durationMs) : '', ...states].filter(Boolean).join(' · ') }),
+      // Dauer und Status unter dem Titel: Daneben bliebe ihm neben den drei Tasten kaum Breite.
+      el('div', { class: 'music-row-text' }, [
+        el('span', { class: 'music-row-label', text: track.label, attrs: { title: track.name } }),
+        el('span', { class: 'music-row-meta', text: [track.durationMs ? formatElapsed(track.durationMs) : '', ...states].filter(Boolean).join(' · ') }),
+      ]),
       button('↑', () => music.moveTrack(index, index - 1), { class: 'music-row-button', title: 'Nach oben' }),
       button('↓', () => music.moveTrack(index, index + 1), { class: 'music-row-button', title: 'Nach unten' }),
       button('✕', () => music.removeTrack(index), { class: 'music-row-button', title: 'Entfernen' }),

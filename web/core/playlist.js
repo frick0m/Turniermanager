@@ -10,8 +10,11 @@
 //   gezogenen nächsten Titel, damit er angezeigt werden kann.
 // - Fortsetzen: Ein neuer Start beginnt mit dem Titel nach dem zuletzt gespielten.
 // - Zufall ohne Wiederholung: Jeder Titel läuft einmal, bevor sich einer wiederholt.
+// - Zu jedem Titel werden Dauer und Interpret/Titel aus der Datei gemerkt (`tags`:
+//   fehlt = noch nicht gelesen, leer = Datei ohne Angaben). Beides dient nur der Anzeige.
 // - Import: eigene Exportdatei (JSON) oder M3U eines anderen Programms (m3u.js).
 
+import { cleanTagText } from './id3.js';
 import { createTrackMatcher, m3uEntries } from './m3u.js';
 
 export const MUSIC_SETTINGS_KEY = 'music';
@@ -45,7 +48,15 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 function normalizeEntry(entry) {
   if (!isTrackName(entry?.name)) return null;
   const durationMs = Number.isFinite(entry.durationMs) && entry.durationMs > 0 ? Math.round(entry.durationMs) : null;
-  return durationMs === null ? { name: entry.name } : { name: entry.name, durationMs };
+  const tags = normalizeTags(entry.tags);
+  return { name: entry.name, ...(durationMs !== null && { durationMs }), ...(tags && { tags }) };
+}
+
+function normalizeTags(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = cleanTagText(raw.title);
+  const artist = cleanTagText(raw.artist);
+  return { ...(title && { title }), ...(artist && { artist }) };
 }
 
 /** Bringt gespeicherte bzw. unbekannte Daten in eine gültige Form; Unbekanntes entfällt. */
@@ -136,6 +147,21 @@ export function setTrackDuration(settings, name, durationMs) {
     if (track.name !== name || track.durationMs === rounded) return track;
     changed = true;
     return { ...track, durationMs: rounded };
+  });
+  return changed ? { ...settings, tracks } : settings;
+}
+
+/**
+ * Gelesene Angaben mehrerer Titel eintragen.
+ * @param {Map<string, { title?: string, artist?: string }>} tagsByName
+ */
+export function setTrackTags(settings, tagsByName) {
+  let changed = false;
+  const tracks = settings.tracks.map((track) => {
+    const tags = normalizeTags(tagsByName.get(track.name));
+    if (!tags || (track.tags && track.tags.title === tags.title && track.tags.artist === tags.artist)) return track;
+    changed = true;
+    return { ...track, tags };
   });
   return changed ? { ...settings, tracks } : settings;
 }

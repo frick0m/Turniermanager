@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
 
 ### Hinzugefügt
 - Android: Auf Smartphones erscheint die Oberfläche gleichmäßig verkleinert, damit alles auf den Bildschirm passt. Gedacht als Notbehelf, die Tasten sind dort klein.
+- Musik: Die Playlist zeigt bei MP3-Dateien „Interpret – Titel“ aus den ID3-Tags, ohne Tag wie bisher den Dateinamen. „Neu einlesen“ liest auch die Tags neu.
+
+### Behoben
+- Musik: In der Playlist blieb dem Titel bei 1280 Pixel Breite (z. B. auf dem Tablet) kaum Platz, er brach nach jedem Buchstaben um. Dauer und Status stehen jetzt unter dem Titel, und die Playlist ist breiter.
+- Ablauf: Bei unterbrochenen und überfälligen Blöcken überdeckten sich Dauer, Typ und Status. Der Status steht dort jetzt in einer eigenen Zeile.
+- Steuerleiste in Einstellungen, Musik und Editor: Lange Blocknamen drückten die große Taste zusammen.
+- Hochformat: Die Turnieransicht ist wieder einspaltig mit großer Hauptzeit, die Steuerleiste passt in die Breite, und „WECHSEL“ wird nicht mehr abgeschnitten.
 
 ## [0.4.1] – 2026-12-29
 
