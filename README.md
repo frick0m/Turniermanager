@@ -216,6 +216,8 @@ Ohne Skript: `npm run dist` (Ausgabe in `dist/`).
 
 Unter Windows lassen sich die Linux-Pakete nicht vollständig bauen.
 
+**Android** (in Arbeit, nur Testversion): `./build-android.sh` unter Linux. Das Skript richtet fehlende Werkzeuge nach Rückfrage ein (siehe [Doc/Android.md](Doc/Android.md)).
+
 Ausführlich: [Doc/Doku.md](Doc/Doku.md), Abschnitte „Windows-Build“ und „Linux-Build“.
 
 ## Entwicklung

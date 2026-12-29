@@ -167,6 +167,13 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Bau-Umgebung auf der Fedora-VM:** Node 24.24.0 in `~/Android/node-24` (Prüfsumme von nodejs.org geprüft, das System-Node 22 bleibt für den Linux-Build), `platforms;android-37.0` und `build-tools;37.0.0`.
 - **Projekt:** Capacitor 9.2.1 mit der App-ID `io.github.frick0m.turniermanager`, Version aus `package.json`, Querformat, dunkles Startbild, App-Symbol aus `scripts/make-icon.js`.
 - **Gegenüber der Vorlage entfernt:** Internet-Berechtigung, Google-Sicherung (`allowBackup`), Google-Dienste, `FileProvider`, Beispieltests, Capacitor-Logos. Der Gradle-Download ist mit Prüfsumme festgelegt.
+- **Einrichtung auf einem anderen Linux-Rechner (x64):** Repository holen und `./build-android.sh` starten. Das Skript fragt vor jedem Schritt und richtet Fehlendes ein:
+  - `curl`, `unzip`, `xz`, JDK 21 und (nur für `--install`) `adb` über `dnf` bzw. `apt`, mit Administrator-Passwort
+  - Node 24 nach `~/Android/node-24`, wenn das Node des Systems älter ist
+  - Android-Werkzeuge, Plattform 37 und Build-Tools nach `~/Android/Sdk` (anderer Ort über `ANDROID_HOME`). Die Google-Lizenz bestätigt man dabei im Skript, weil `sdkmanager` sie sonst ungefragt annimmt.
+  - Node und Android-Werkzeuge haben eine feste Version mit Prüfsumme im Skript; eine falsche Datei wird verworfen.
+  - Die npm-Pakete installiert es neu, wenn sie nicht mehr zu `package.json` passen.
+  - Erprobt auf der Fedora-VM mit leerem Benutzerordner. Nicht erprobt: die Installation der Systempakete selbst und Ubuntu/Kubuntu.
 - **`build-android.sh`:** baut die Testversion und bricht ab, wenn die APK eine unerwartete Berechtigung verlangt. Die Testversion hat eine eigene App-ID (`.debug`) und eigene Daten; sie steht später neben der signierten App.
 - **Gemessen auf dem Galaxy Tab A:** Kaltstart 1,5 und 1,6 s (erster Start nach der Installation 2,5–2,6 s). Fenster 1280 × 776, Ziffernhöhe 20,9 %, große Taste 27,7 % breit, kein Scrollen der Seite, keine Fehler in der Konsole.
 - **Noch offen:** Alles läuft auf der Speicher-Implementierung, nach dem Beenden ist nichts gespeichert. Pausieren im Hintergrund, Wachhalten, Musikordner und Dateien fehlen (A4–A6), ebenso der Hinweis bei zu alter WebView (Entscheidung 3) und die signierte APK (A7).
