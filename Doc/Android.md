@@ -196,7 +196,7 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Eingabe ohne Trennzeichen:** Die Zifferntastatur hat weder Punkt noch Doppelpunkt. Das Datum nimmt deshalb auch `29122026` und `291226` an; die Zeitfelder konnten das schon, ihre Hinweise nennen es jetzt.
 - **Auswahldialog im laufenden Spiel:** Er verdeckt die App und pausiert das Spiel wie die Home-Taste.
 - **Geprüft auf dem Galaxy Tab A:** Auslieferung und Teilbereiche bytegenau, Spulen, Dekodieren, Pfadangaben außerhalb der Ordner liefern 404, alle vier Dialoge öffnen sich und lassen sich abbrechen, Datums- und Zeiteingabe.
-- **Noch zu prüfen (Nutzer, Auswahl in den Dialogen):** AT6, AT7, AT8, eigener Ton und Logo, Protokoll exportieren.
+- **Vom Nutzer am Galaxy Tab A geprüft, alles in Ordnung (29.12.2026):** Musikordner, Playlist und Ducking, nach hartem Beenden per `adb` und Neustart alles erhalten (AT6); Plan exportieren und importieren (AT7, ohne Playlist-Import); Warnung beim Ein- und Ausstecken des Kopfhörers (AT8); eigener Signalton, Logo als SVG, Protokoll exportieren.
 - **Noch offen, Schritt 4:** Hinweis bei zu alter WebView (Entscheidung 3), signierte APK (A7), Doku (A8).
 
 ## Testpunkte (Entwurf)
