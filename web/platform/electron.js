@@ -87,6 +87,8 @@ export function createElectronPlatform(bridge, {
       getInfo: () => unwrap(bridge.system.getInfo()),
       logError: (entry) => unwrap(bridge.system.logError(entry)),
       openLogFolder: () => unwrap(bridge.system.openLogFolder()),
+      // Der Protokollordner lässt sich direkt öffnen.
+      exportLog: async () => ({ status: 'unavailable' }),
       setKeepAwake: (on) => unwrap(bridge.system.setKeepAwake(Boolean(on))),
       onLifecycle(callback) {
         return bridge.system.onLifecycle((event) => {

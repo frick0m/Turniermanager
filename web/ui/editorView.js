@@ -110,7 +110,8 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
       label: 'Datum', placeholder: 'TT.MM.JJJJ', allowed: /^[\d.]+$/, commitOnBlur: true, className: 'time-field date-field', testid: 'plan-date',
       onCommit: (value) => {
         const date = parsePlanDate(value);
-        if (!date) { showHint('Ungültiges Datum – bitte TT.MM.JJJJ eingeben'); dateField.value = formatPlanDate(planStartDate(draft)); return; }
+        if (!date) { showHint('Ungültiges Datum – bitte TTMMJJJJ eingeben, z. B. 29122026'); dateField.value = formatPlanDate(planStartDate(draft)); return; }
+        dateField.value = formatPlanDate(date);
         update(edit.updatePlanInfo(draft, { plannedStart: `${date}T${planStartTime(draft)}` }));
       },
     });
@@ -119,7 +120,7 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
       label: 'Startzeit', placeholder: 'HH:MM', commitOnBlur: true, testid: 'plan-time',
       onCommit: (value) => {
         const time = parseTimeInput(value);
-        if (!time) { showHint('Ungültige Uhrzeit – bitte HH:MM eingeben'); timeInput.value = planStartTime(draft); return; }
+        if (!time) { showHint('Ungültige Uhrzeit – bitte HHMM eingeben, z. B. 1730'); timeInput.value = planStartTime(draft); return; }
         timeInput.value = time;
         update(edit.updatePlanInfo(draft, { plannedStart: `${planStartDate(draft)}T${time}` }));
       },
@@ -269,7 +270,7 @@ export function createEditorView({ store, clock, actions, planFiles, showHint, o
       label: 'Feste Uhrzeit', placeholder: 'HH:MM', commitOnBlur: true, className: 'time-field row-fixed', testid: `row-fixed-${index}`,
       onCommit: (value) => {
         const time = parseTimeInput(value);
-        if (!time) { showHint('Ungültige Uhrzeit – bitte HH:MM eingeben'); fixedField.value = block.fixedStart ?? ''; return; }
+        if (!time) { showHint('Ungültige Uhrzeit – bitte HHMM eingeben, z. B. 1730'); fixedField.value = block.fixedStart ?? ''; return; }
         fixedField.value = time;
         update(edit.updateBlock(draft, index, { fixedStart: time }));
       },

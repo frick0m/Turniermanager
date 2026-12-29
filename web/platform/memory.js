@@ -170,6 +170,9 @@ export function createMemoryPlatform({ appVersion = '0.0.0-dev', platformName = 
         // Das Protokoll liegt nur im Speicher, einen Ordner gibt es nicht.
         return { status: 'unavailable' };
       },
+      async exportLog() {
+        return { status: 'unavailable' };
+      },
       async setKeepAwake(on) {
         keepAwake = Boolean(on);
       },

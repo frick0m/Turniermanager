@@ -6,13 +6,11 @@ import android.webkit.WebView;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Logger;
-import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.NoSuchFileException;
 
 /**
  * Dateien im privaten App-Speicher für web/platform/capacitor.js. Die Oberfläche
@@ -20,7 +18,7 @@ import java.nio.file.NoSuchFileException;
  * Capacitor ruft alle Methoden nacheinander in einem eigenen Thread auf.
  */
 @CapacitorPlugin(name = "LocalFiles")
-public class LocalFilesPlugin extends Plugin {
+public class LocalFilesPlugin extends FilePlugin {
 
     private PlanDirectory plans;
     private LogFile log;
@@ -74,20 +72,9 @@ public class LocalFilesPlugin extends Plugin {
         call.resolve();
     }
 
-    private interface FileAction {
-        JSObject execute() throws IOException;
-    }
-
-    private void run(PluginCall call, FileAction action) {
-        try {
-            call.resolve(action.execute());
-        } catch (IllegalArgumentException e) {
-            call.reject(e.getMessage(), "INVALID_ARGUMENT");
-        } catch (NoSuchFileException e) {
-            call.reject("Plan nicht gefunden", "NOT_FOUND");
-        } catch (IOException e) {
-            call.reject("Dateizugriff fehlgeschlagen: " + e.getMessage(), "STORAGE_FAILED");
-        }
+    @PluginMethod
+    public void readLog(PluginCall call) {
+        run(call, () -> new JSObject().put("content", log.read()));
     }
 
     /** Ein Fehler beim Protokollieren darf die App nie stören. */

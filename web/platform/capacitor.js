@@ -1,12 +1,13 @@
 // Capacitor-Implementierung der Plattformschnittstelle für Android
 // (Spezifikation 11.1, Doc/Android.md A4). Spricht das Betriebssystem nur über
 // `window.Capacitor.Plugins` an:
-// - LocalFiles (eigenes Plugin, android/…/LocalFilesPlugin.java): Pläne, Protokoll
+// - LocalFiles, LocalMedia, TextDocuments, AudioOutput (eigene Plugins, android/…/*.java):
+//   Pläne und Protokoll; Musikordner, eigene Töne und Logo; Textdateien über die
+//   Systemdialoge; Wechsel des Audio-Ausgabegeräts
 // - CapacitorSQLite: Laufzeitstand und Einstellungen
 // - App: Hintergrund/Vordergrund, Version; KeepAwake: Bildschirm wach halten
 //
-// Noch nicht umgesetzt (Doc/Android.md, Schritt 3): Musikordner, Dateidialoge
-// und die Meldung bei Wechsel des Audio-Ausgabegeräts.
+// Musik und eigene Dateien liefert LocalContentClient.java unter dem Ursprung der App aus.
 
 import { createCapacitorDatabase } from './capacitorDatabase.js';
 import { LifecycleEvent, PlatformError, PlatformErrorCode } from './contract.js';
@@ -17,7 +18,11 @@ const LIFECYCLE_LISTENERS = Object.freeze({
   resume: LifecycleEvent.FOREGROUND,
 });
 
-/** Fehler der Plugins tragen bei LocalFiles schon einen Code des Vertrags. */
+const MUSIC_PREFIX = '/_music/';
+const USER_FILES_PREFIX = '/_user-files/';
+const JSON_TYPE = 'application/json';
+
+/** Fehler der eigenen Plugins tragen schon einen Code des Vertrags. */
 async function translated(promise) {
   try {
     return await promise;
@@ -44,19 +49,25 @@ function planName(id, content) {
   }
 }
 
-const notYet = async () => {
-  throw new PlatformError(PlatformErrorCode.UNAVAILABLE, 'In dieser Testversion für Android noch nicht verfügbar.');
-};
-const notFound = async (id) => {
-  throw new PlatformError(PlatformErrorCode.NOT_FOUND, `„${id}“ nicht gefunden`);
-};
+const notFound = (what) => new PlatformError(PlatformErrorCode.NOT_FOUND, `${what} nicht gefunden`);
+
+/** Meldet einen Zuhörer an; die gelieferte Abmeldung wirkt sofort, auch wenn das Plugin noch antwortet. */
+function listen(plugin, eventName, callback) {
+  let active = true;
+  const handle = plugin.addListener(eventName, () => { if (active) callback(); });
+  return () => {
+    active = false;
+    Promise.resolve(handle).then((listener) => listener.remove());
+  };
+}
 
 /** @param {object} plugins `window.Capacitor.Plugins` */
 export function createCapacitorPlatform({
-  LocalFiles, CapacitorSQLite, App, KeepAwake,
+  LocalFiles, LocalMedia, TextDocuments, AudioOutput, CapacitorSQLite, App, KeepAwake,
 }) {
   const { runtime, settings } = createCapacitorDatabase(CapacitorSQLite);
 
+  const saveText = (fileName, mimeType, content) => translated(TextDocuments.saveText({ fileName, mimeType, content }));
   const readPlan = async (id) => parsePlan(id, (await translated(LocalFiles.readPlan({ id }))).content);
 
   return {
@@ -74,23 +85,41 @@ export function createCapacitorPlatform({
       async remove(id) {
         await translated(LocalFiles.removePlan({ id }));
       },
-      importFile: notYet,
+      importFile: () => translated(TextDocuments.openText()),
       async exportFile(id) {
-        await readPlan(id);
-        return notYet();
+        const { content } = await translated(LocalFiles.readPlan({ id }));
+        return saveText(`${id}.json`, JSON_TYPE, content);
       },
     },
     runtime,
     settings,
     media: {
-      chooseMusicFolder: notYet,
-      getMusicFolder: async () => null,
-      listTracks: async () => [],
-      getTrackUrl: notFound,
-      importUserFile: notYet,
-      getUserFileUrl: notFound,
-      exportPlaylist: notYet,
-      importPlaylist: notYet,
+      chooseMusicFolder: () => translated(LocalMedia.chooseMusicFolder()),
+      getMusicFolder: async () => (await translated(LocalMedia.getMusicFolder())).folder ?? null,
+      async listTracks() {
+        const { ids } = await translated(LocalMedia.listTracks());
+        const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+        return ids.sort(collator.compare).map((id) => ({ id, name: id }));
+      },
+      async getTrackUrl(trackId) {
+        if (!(await translated(LocalMedia.hasTrack({ id: trackId }))).found) throw notFound(`Titel „${trackId}“`);
+        return MUSIC_PREFIX + trackId.split('/').map(encodeURIComponent).join('/');
+      },
+      importUserFile: (kind) => translated(LocalMedia.importUserFile({ kind })),
+      async getUserFileUrl(fileId) {
+        if (!(await translated(LocalMedia.hasUserFile({ id: fileId }))).found) throw notFound(`Datei „${fileId}“`);
+        return USER_FILES_PREFIX + encodeURIComponent(fileId);
+      },
+      async exportPlaylist(content) {
+        if (typeof content !== 'string') {
+          throw new PlatformError(PlatformErrorCode.INVALID_ARGUMENT, 'Playlist muss ein String sein');
+        }
+        return saveText('playlist.json', JSON_TYPE, content);
+      },
+      async importPlaylist() {
+        const { status, content } = await translated(TextDocuments.openText());
+        return status === 'ok' ? { status, content } : { status };
+      },
     },
     system: {
       async getInfo() {
@@ -102,22 +131,20 @@ export function createCapacitorPlatform({
         const details = shownLevel === 'error' && stack ? ` | ${stack}` : '';
         await translated(LocalFiles.appendLog({ line: `[${shownLevel}] [${source}] ${message}${details}` }));
       },
-      // Der App-Speicher ist unter Android nicht einsehbar (Entscheidung 5: Export folgt).
+      // Der App-Speicher ist unter Android nicht einsehbar (Entscheidung 5), dafür der Export.
       openLogFolder: async () => ({ status: 'unavailable' }),
+      async exportLog() {
+        const { content } = await translated(LocalFiles.readLog());
+        return saveText('turniermanager-log.txt', 'text/plain', content);
+      },
       async setKeepAwake(on) {
         await translated(on ? KeepAwake.keepAwake() : KeepAwake.allowSleep());
       },
       onLifecycle(callback) {
-        let active = true;
-        const handles = Object.entries(LIFECYCLE_LISTENERS).map(([name, event]) => (
-          App.addListener(name, () => { if (active) callback(event); })
-        ));
-        return () => {
-          active = false;
-          for (const handle of handles) Promise.resolve(handle).then((listener) => listener.remove());
-        };
+        const unsubscribe = Object.entries(LIFECYCLE_LISTENERS).map(([name, event]) => listen(App, name, () => callback(event)));
+        return () => unsubscribe.forEach((stop) => stop());
       },
-      onAudioOutputChange: () => () => {},
+      onAudioOutputChange: (callback) => listen(AudioOutput, 'change', () => callback()),
     },
   };
 }

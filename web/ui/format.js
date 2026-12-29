@@ -115,15 +115,24 @@ export function formatPlanDate(isoDate) {
   return `${day}.${month}.${year}`;
 }
 
-/** `TT.MM.JJJJ` (auch `T.M.JJJJ`) oder `YYYY-MM-DD` → `YYYY-MM-DD`; null wenn ungültig. */
+/**
+ * `TT.MM.JJJJ` (auch `T.M.JJJJ`), nur Ziffern `TTMMJJJJ` bzw. `TTMMJJ` (20JJ) oder
+ * `YYYY-MM-DD` → `YYYY-MM-DD`; null wenn ungültig. Die Zifferntastatur unter Android
+ * hat weder Punkt noch Doppelpunkt.
+ */
 export function parsePlanDate(text) {
   const value = String(text ?? '').trim();
   let year;
   let month;
   let day;
   const german = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(value);
+  const digits = /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(value);
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (german) [, day, month, year] = german.map(Number);
+  else if (digits) {
+    [, day, month, year] = digits.map(Number);
+    if (year < 100) year += 2000;
+  }
   else if (iso) [, year, month, day] = iso.map(Number);
   else return null;
   const date = new Date(year, month - 1, day);

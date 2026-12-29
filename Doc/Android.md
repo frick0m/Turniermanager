@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 erledigt, A2 bis A4 und A6 teilweise umgesetzt (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1, A4 und A5 umgesetzt, A2, A3 und A6 teilweise (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
 
 ## Ist-Zustand
 
@@ -187,7 +187,16 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
   - Bildschirm bleibt nur mit geladenem Turnier an, geprüft ohne Entwicklerverbindung (AT4).
   - Zurück-Taste verlässt die App nicht.
   - Speichern dauert im Median 39 ms, höchstens 83 ms; WAL und `synchronous=NORMAL` aktiv. Plan-IDs mit Pfadangaben werden abgewiesen.
-- **Noch offen, Schritt 3:** Musikordner, Import und Export, eigene Signaltöne und Logo, „Protokoll exportieren“, Meldung bei Wechsel des Ausgabegeräts. Bis dahin meldet die App bei diesen Knöpfen „noch nicht verfügbar“; acht Vertragstests sind für `capacitor` übersprungen.
+
+**Schritt 3 – Musik, Dateien, Audio-Ausgang (A5, 29.12.2026):**
+- **Eigene Plugins (Java):** `LocalMedia` (Musikordner, eigene Töne, Logo), `TextDocuments` (Pläne, Playlists und Protokoll über die Systemdialoge), `AudioOutput` (Wechsel des Ausgabegeräts). Weiterhin keine Berechtigung nötig; Zugriff nur auf das, was der Nutzer im Systemdialog wählt.
+- **Auslieferung:** `LocalContentClient` liefert Musik unter `/_music/…` und eigene Dateien unter `/_user-files/…` aus, nur für bekannte IDs. Teilbereiche mit festem Ende werden begrenzt (Punkt aus A1).
+- **Grenzen:** Musikordner wie am Desktop (6 Ebenen, 5000 Titel). Pläne und Playlists höchstens 2 MB, Töne und Logo höchstens 20 MB. Der Musikordner wird in einem eigenen Thread gelesen, damit das Speichern des Turnierstands nicht wartet.
+- **Protokoll:** unter „Über“ steht unter Android „Protokoll exportieren …“ (Entscheidung 5), neue Vertragsmethode `system.exportLog()`.
+- **Eingabe ohne Trennzeichen:** Die Zifferntastatur hat weder Punkt noch Doppelpunkt. Das Datum nimmt deshalb auch `29122026` und `291226` an; die Zeitfelder konnten das schon, ihre Hinweise nennen es jetzt.
+- **Auswahldialog im laufenden Spiel:** Er verdeckt die App und pausiert das Spiel wie die Home-Taste.
+- **Geprüft auf dem Galaxy Tab A:** Auslieferung und Teilbereiche bytegenau, Spulen, Dekodieren, Pfadangaben außerhalb der Ordner liefern 404, alle vier Dialoge öffnen sich und lassen sich abbrechen, Datums- und Zeiteingabe.
+- **Noch zu prüfen (Nutzer, Auswahl in den Dialogen):** AT6, AT7, AT8, eigener Ton und Logo, Protokoll exportieren.
 - **Noch offen, Schritt 4:** Hinweis bei zu alter WebView (Entscheidung 3), signierte APK (A7), Doku (A8).
 
 ## Testpunkte (Entwurf)

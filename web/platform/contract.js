@@ -54,6 +54,8 @@
 //   openLogFolder()        → { status: 'ok' } (Ordner des Protokolls im Dateimanager geöffnet)
 //                            | { status: 'unavailable' } (Plattform ohne Protokollordner);
 //                            FOLDER_UNAVAILABLE, wenn er sich nicht öffnen lässt
+//   exportLog()            → { status: 'cancelled' } | { status: 'ok' } (Protokoll über den Speichern-Dialog
+//                            des Systems) | { status: 'unavailable' } (Plattform öffnet stattdessen den Ordner)
 //   setKeepAwake(on)      → System und Bildschirm wach halten ein/aus
 //   onLifecycle(cb)        → Abmeldefunktion; cb(event) mit event aus LifecycleEvent
 //   onAudioOutputChange(cb)→ Abmeldefunktion; cb() bei Wechsel/Wegfall des Ausgabegeräts
@@ -66,7 +68,7 @@ export const PLATFORM_CONTRACT = Object.freeze({
     'chooseMusicFolder', 'getMusicFolder', 'listTracks', 'getTrackUrl',
     'importUserFile', 'getUserFileUrl', 'exportPlaylist', 'importPlaylist',
   ]),
-  system: Object.freeze(['getInfo', 'logError', 'openLogFolder', 'setKeepAwake', 'onLifecycle', 'onAudioOutputChange']),
+  system: Object.freeze(['getInfo', 'logError', 'openLogFolder', 'exportLog', 'setKeepAwake', 'onLifecycle', 'onAudioOutputChange']),
 });
 
 export const LifecycleEvent = Object.freeze({

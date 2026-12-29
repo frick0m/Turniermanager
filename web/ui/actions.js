@@ -102,7 +102,7 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
       }
       const value = parseClockInput(text);
       if (value === null || value > REMAINING_MAX_MS) {
-        showHint('Ungültige Restzeit – bitte MM:SS von 00:00 bis 180:00 eingeben');
+        showHint('Ungültige Restzeit – bitte MMSS eingeben, z. B. 1730 für 17:30 (höchstens 180:00)');
         return false;
       }
       store.dispatch(E.REMAINING_SET, { remainingMs: value });
@@ -214,7 +214,7 @@ export function createActions({ store, platform, clock, showHint, showBanner }) 
       const time = parseTimeInput(text);
       const plan = q.tournamentPlan(state());
       if (!time || !plan) {
-        showHint('Ungültige Uhrzeit – bitte HH:MM eingeben');
+        showHint('Ungültige Uhrzeit – bitte HHMM eingeben, z. B. 1730');
         return false;
       }
       return actions.moveClockBlockEnd(timeOnTournamentDay(plan, time));

@@ -23,33 +23,39 @@ function createSubject() {
   return {
     plugins,
     platform: createCapacitorPlatform(plugins),
-    controls: { emitLifecycle: (event) => plugins.emit(pluginEvents[event]) },
+    controls: {
+      pickFile: plugins.pickFile,
+      pickMusicFolder: plugins.pickMusicFolder,
+      makeMusicFolderUnavailable: plugins.makeMusicFolderUnavailable,
+      emitLifecycle: (event) => plugins.App.emit(pluginEvents[event]),
+      emitAudioOutputChange: () => plugins.AudioOutput.emit('change'),
+    },
   };
 }
 
 defineContractTests('capacitor', createSubject, {
   lifecycle: [LifecycleEvent.BACKGROUND, LifecycleEvent.FOREGROUND],
-  // Folgt mit Schritt 3 (Doc/Android.md): Dateidialoge, Musikordner, Audio-Ausgabegerät.
-  skip: [
-    'liefert beim Import den rohen Dateiinhalt oder cancelled',
-    'exportiert vorhandene Pläne',
-    'hat anfangs keinen Musikordner und keine Titel',
-    'listet die Titel des gewählten Ordners und liefert abspielbare URLs',
-    'meldet FOLDER_UNAVAILABLE, wenn der Ordner nicht mehr lesbar ist',
-    'übernimmt eigene Dateien für Signal und Logo',
-    'exportiert und importiert Playlists als Text',
-    'meldet Wechsel des Audio-Ausgabegeräts bis zur Abmeldung',
-  ],
 });
 
 const withCode = (code) => (error) => error.name === 'PlatformError' && error.code === code;
 
-it('capacitor: Dateidialoge melden, dass sie noch fehlen, Musik ist leer', async () => {
-  const { platform } = createSubject();
-  await assert.rejects(platform.plans.importFile(), withCode(PlatformErrorCode.UNAVAILABLE));
-  await assert.rejects(platform.media.chooseMusicFolder(), withCode(PlatformErrorCode.UNAVAILABLE));
-  assert.equal(await platform.media.getMusicFolder(), null);
-  assert.deepEqual(await platform.media.listTracks(), []);
+it('capacitor: Titel sind natürlich sortiert, Adressen kodiert und unter dem eigenen Ursprung', async () => {
+  const { platform, plugins } = createSubject();
+  plugins.pickMusicFolder('Musik', ['Titel 10.mp3', 'Pause/Ä #1?.ogg', 'titel 2.mp3']);
+  await platform.media.chooseMusicFolder();
+  const ids = (await platform.media.listTracks()).map((track) => track.id);
+  assert.deepEqual(ids, ['Pause/Ä #1?.ogg', 'titel 2.mp3', 'Titel 10.mp3']);
+  assert.equal(await platform.media.getTrackUrl(ids[0]), '/_music/Pause/%C3%84%20%231%3F.ogg');
+});
+
+it('capacitor: Exporte schlagen passende Dateinamen vor', async () => {
+  const { platform, plugins } = createSubject();
+  await platform.plans.write('Herbst', { name: 'Herbst' });
+  await platform.plans.exportFile('Herbst');
+  await platform.media.exportPlaylist('[]');
+  await platform.system.exportLog();
+  assert.deepEqual(plugins.calls.map(([, options]) => options.fileName), ['Herbst.json', 'playlist.json', 'turniermanager-log.txt']);
+  assert.deepEqual(JSON.parse(plugins.calls[0][1].content), { name: 'Herbst' });
 });
 
 it('capacitor: kaputte Plandatei steht mit ihrer ID in der Liste und ist UNREADABLE', async () => {

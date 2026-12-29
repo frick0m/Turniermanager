@@ -34,9 +34,10 @@ function fadeOption(ms) {
  * @param {ReturnType<import('./actions.js').createActions>} deps.actions
  * @param {() => void} deps.onClose
  * @param {() => Promise<{ status: string }>} deps.openLogFolder Protokollordner im Dateimanager öffnen
+ * @param {() => Promise<{ status: string }>} deps.exportLog Protokoll über den Speichern-Dialog sichern (Android)
  */
 export function createSettingsView({
-  signals, music, logo, actions, showHint, onClose, openLogFolder,
+  signals, music, logo, actions, showHint, onClose, openLogFolder, exportLog,
 }) {
   // Feste Steuerleiste: Hauptzeit, Start/Pause/Weiter und Sync bleiben auch hier bedienbar.
   const controlBar = createControlBar(actions);
@@ -223,6 +224,15 @@ export function createSettingsView({
       showHint(`Protokollordner konnte nicht geöffnet werden: ${error.message}`);
     }
   }, { class: 'small-button', testid: 'open-log-folder' });
+  // Unter Android ist der App-Speicher nicht einsehbar (Doc/Android.md, Entscheidung 5).
+  const saveLog = button('Protokoll exportieren …', async () => {
+    try {
+      if ((await exportLog()).status === 'ok') showHint('Protokoll gespeichert');
+    } catch (error) {
+      showHint(`Protokoll konnte nicht gespeichert werden: ${error.message}`);
+    }
+  }, { class: 'small-button', testid: 'export-log' });
+  setHidden(saveLog, true);
 
   const root = el('section', { class: 'settings-view', dataset: { testid: 'settings-view' } }, [
     el('div', { class: 'editor-head' }, [
@@ -258,7 +268,7 @@ export function createSettingsView({
       el('h3', { class: 'panel-title', text: 'Über' }),
       el('p', { class: 'about-line' }, [el('strong', { text: 'Turniermanager' }), ' ', aboutVersion]),
       el('p', { class: 'field-help', text: 'Zeitliche Steuerung von Eishockey-Turnieren – offline, ohne Konto und ohne Cloud. Open Source unter der MIT-Lizenz, vereinsneutral.' }),
-      el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Protokoll' }), openLog]),
+      el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Protokoll' }), openLog, saveLog]),
       el('p', { class: 'field-help', text: 'Technisches Protokoll mit Signalen, Bedienschritten und Fehlern, ohne Turnierinhalte. Bei Problemen mit Signalen zuerst dort nachsehen.' }),
     ]),
   ]);
@@ -286,6 +296,8 @@ export function createSettingsView({
     /** Steuerleiste nur bei laufendem Turnier. */
     /** Versionsanzeige unter „Über“ (11.3). */
     setInfo({ appVersion, platform }) {
+      setHidden(openLog, platform === 'capacitor');
+      setHidden(saveLog, platform !== 'capacitor');
       setText(aboutVersion, `Version ${appVersion} · Plattform ${platform}`);
     },
     /** Ansicht verlassen: ein laufender Latenztest endet ohne Übernahme. */

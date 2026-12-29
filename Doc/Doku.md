@@ -29,7 +29,7 @@ Noch nicht enthalten:
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | erledigt |
 | 5 – Musik, Oberfläche, Windows- und Linux-Build | Musik/Playlist, Logo, Touch-Oberfläche, Windows-Build, Linux-Build (vorgezogen), Signal-Vorlauf mit Latenztest, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt, aus Teil 5 Windows-Build und Signal-Vorlauf, Linux-Build (0.3.0); offen: Startzeit auf dem Einsatzgerät, Abnahmetest |
-| 6 – Android-Build | Android-Erkundung, Capacitor-Hülle, signierte APK | in Arbeit, vor den Abnahmetest gezogen, weil das Tablet in der Halle laufen soll (`Doc/Android.md`, Entscheidung 10); Android-Projekt, Bauskript, dauerhaftes Speichern, Pause im Hintergrund und Wachhalten vorhanden; Musikordner, Dateidialoge und signierte APK fehlen |
+| 6 – Android-Build | Android-Erkundung, Capacitor-Hülle, signierte APK | in Arbeit, vor den Abnahmetest gezogen, weil das Tablet in der Halle laufen soll (`Doc/Android.md`, Entscheidung 10); Android-Projekt, Bauskript, dauerhaftes Speichern, Pause im Hintergrund, Wachhalten, Musikordner und Dateidialoge vorhanden; Hinweis bei alter WebView und signierte APK fehlen |
 
 ---
 
@@ -176,7 +176,7 @@ Bei jedem Start stehen darin:
 
 Jede Änderung des Signal-Vorlaufs („Signal-Vorlauf 0 → 60 ms“) und Start und Ende des Latenztests stehen unter der Quelle `signal`; jede Einplanung nennt den verwendeten Vorlauf (`vorlauf=…ms`).
 
-Abgelehnte Berechtigungsanfragen stehen unter der Quelle `security`. Der Ordner lässt sich unter **Einstellungen → Über → Protokollordner öffnen** im Explorer öffnen.
+Abgelehnte Berechtigungsanfragen stehen unter der Quelle `security`. Der Ordner lässt sich unter **Einstellungen → Über → Protokollordner öffnen** im Explorer öffnen. Unter Android steht dort **Protokoll exportieren …** (Speichern-Dialog des Systems).
 
 ## Hinweise
 

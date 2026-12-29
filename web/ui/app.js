@@ -67,6 +67,7 @@ export function mountApp(root, {
   const settingsView = createSettingsView({
     signals, music, logo, actions, showHint, onClose: closeView,
     openLogFolder: () => platform.system.openLogFolder(),
+    exportLog: () => platform.system.exportLog(),
   });
   let pickerRequested = false;
 
