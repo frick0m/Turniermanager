@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Behoben
+- Hauptzeit unter Linux mit GNOME im 16:10-Format etwas zu klein (18,9 % statt mindestens 20 % der Fensterhöhe bei 1280 × 800), weil die Systemschrift Adwaita Sans breite Ziffern hat. Die Hauptzeit nutzt jetzt bevorzugt Segoe UI, Roboto oder Noto Sans; unter Windows ändert sich nichts.
+
 ## [0.3.0] – 2026-12-17
 
 Testbuild für Windows und erstmals für Linux, noch nicht in der Halle abgenommen.
@@ -12,7 +17,7 @@ Testbuild für Windows und erstmals für Linux, noch nicht in der Halle abgenomm
 - **Latenztest** in den Einstellungen: hartes Aufblinken im Takt mit einem kurzen Ton (alle 2 s) oder dem Reihenwechsel-Ton (alle 3 s); Vorlauf mit ±10/±50 ms verstellen, bis Ton und Blinken zusammenfallen, dann „Übernehmen“ oder „Abbrechen“. Nur ohne laufendes Spiel, die Musik wird dabei gestoppt. Ersetzt die geplante Latenzmessung per Mikrofon.
 
 ### Behoben
-- Hauptzeit überlagerte unter Linux (Systemschrift Noto Sans mit breiteren Ziffern) die große Taste. Die Zeit wird jetzt an ihre gemessene Breite angepasst; unter Windows ändert sich nichts.
+- Hauptzeit überlagerte unter Linux (Systemschrift mit breiteren Ziffern) die große Taste. Die Zeit wird jetzt an ihre gemessene Breite angepasst; unter Windows ändert sich nichts.
 
 ### Geändert
 - Sync in zwei Richtungen mit 1 s Reaktionstoleranz: **Sync ▼** (`S`, Normalfall) rundet ab und gleicht eine App aus, die bis knapp 9 s hinter der Tafel liegt (bisher ±5 s um den nächstgelegenen Wert, was bei verspätetem Start oft auf den falschen Wert sprang). **Sync ▲** (`Shift`+`S`, neuer schmaler Knopf daneben) rundet auf, wenn die App vorgeht.

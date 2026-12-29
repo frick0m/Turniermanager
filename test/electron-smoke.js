@@ -352,20 +352,21 @@ async function runUiFlow(contents) {
   check(portrait.portrait && primaryPortrait.share >= 0.25 && primaryPortrait.height >= 120 && primaryPortrait.overflow <= 0 && smallPortrait.length === 0,
     'Tablet im Hochformat: Mindestgrößen erfüllt, kein waagrechtes Scrollen (10)', JSON.stringify({ portrait, primaryPortrait, smallPortrait }));
   // Hauptzeit und große Taste überschneiden sich nie, auch mit einer Schrift mit breiten
-  // Ziffern (unter Linux Noto Sans; hier Verdana, die unter Windows vorhanden ist).
+  // Ziffern (hier Verdana, die unter Windows vorhanden ist).
   const overlapRuns = [];
   for (const font of [null, 'Verdana']) {
     await u.js(`document.querySelector('[data-testid="main-time"]').style.fontFamily = ${JSON.stringify(font ?? '')}`);
-    for (const size of [[1920, 1080], [1280, 720], [800, 1280]]) {
+    // 16:10 ist im Querformat der ungünstigste Fall für die Ziffernhöhe.
+    for (const size of [[1920, 1080], [1280, 720], [1280, 800], [1440, 900], [800, 1280]]) {
       await emulate(contents, size);
       overlapRuns.push({ size: size.join('×'), ...(await timeOverlap(u)), digits: Number((await digitShare(u)).toFixed(3)) });
     }
   }
   await u.js(`document.querySelector('[data-testid="main-time"]').style.fontFamily = ''`);
-  // 20 % Höhe gelten für die Systemschrift; Verdana ist bewusst extrem breit und prüft nur die Überschneidung.
+  // 20 % Höhe gelten für die Schrift der App; Verdana ist bewusst extrem breit und prüft nur die Überschneidung.
   check(overlapRuns.every((run) => run.overlap === 0)
     && overlapRuns.filter((run) => run.font !== 'Verdana' && !run.size.startsWith('800')).every((run) => run.digits >= 0.2),
-  'Hauptzeit überschneidet die große Taste nie, auch mit breiter Schrift; mit Systemschrift im Querformat ≥ 20 % hoch', JSON.stringify(overlapRuns));
+  'Hauptzeit überschneidet die große Taste nie, auch mit breiter Schrift; mit der Schrift der App im Querformat ≥ 20 % hoch', JSON.stringify(overlapRuns));
   await emulate(contents, null);
 
   check(await u.visible('undo'), 'Rückgängig nach Blockwechsel angeboten');

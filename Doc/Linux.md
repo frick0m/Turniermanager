@@ -65,7 +65,7 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - Sandbox aktiv; abgelehnte Prüfungen `media (audio)`, `media (video)`, `background-sync` unter `security`, wie vorgesehen.
 - Audio 48000 Hz, Ausgabelatenz beim Start 56 ms, während der Wiedergabe 224–232 ms (Audioweg der VM). Ist bereits eingerechnet: Buzzer bei 23:00 und 22:00 eingeplant, Aufblinken „0ms nach Soll“, Kern-Signal „läuft bereits“, kein Doppel. Korrekturen (−10 s) planen korrekt neu.
 - Menüeintrag erscheint nach Ab- und Anmelden (Benutzer-Flatpak, `XDG_DATA_DIRS`).
-- Befund: Die Hauptzeit überlagerte die Taste „Weiter“, weil Noto Sans breitere fette Ziffern hat als Segoe UI. Behoben: `mainView.js` misst die Textbreite und verkleinert über `--fit`; Smoke-Test prüft die Überschneidung (auch mit Verdana).
+- Befund: Die Hauptzeit überlagerte die Taste „Weiter“, weil die Systemschrift breitere fette Ziffern hat als Segoe UI (damals Noto Sans zugeschrieben; laut Messung vom 29.12.2026 ist es Adwaita Sans, die Systemschrift von GNOME). Behoben: `mainView.js` misst die Textbreite und verkleinert über `--fit`; Smoke-Test prüft die Überschneidung (auch mit Verdana).
 - Nachprüfung mit Commit `e084ff2` (Flatpak neu installiert): Hauptzeit endet vor der großen Taste, keine Überschneidung, Ziffern weiterhin über 20 % der Fensterhöhe (Screenshot des Nutzers, Fenster etwa 1560 × 950). Der zunächst gescheiterte `--reinstall` lag an einem falschen Pfad (Datei im Repository- statt im Build-Ordner gesucht), der Befehl im README stimmt.
 - Noch offen auf dem Inspiron: hörbare Pünktlichkeit (Latenztest), `.deb` und `.tar.gz` unter Kubuntu 26.04 (Sandbox), Standby, Fenster unter KDE/Wayland, Startzeit und Last auf alter Hardware (LT8).
 
@@ -84,7 +84,7 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 **Pakete 0.3.0 und Smoke-Test auf der Fedora-VM (Commit `4d64909`, 29.12.2026):**
 - Build: `npm test` 486/486 bestanden, alle vier Pakete liegen in `Turniermanager-Builds/0.3.0 (4d64909)/` neben den Windows-Paketen. Die Pakete selbst sind noch nicht installiert oder gestartet.
 - LT3: Smoke-Test im Repository unter GNOME/Wayland ausgeführt, eine Prüfung nicht bestanden, alle anderen bestanden.
-- **Bekannte Abweichung:** Im Standardfenster (1280 × 800) sind die Ziffern der Hauptzeit 18,9 % statt mindestens 20 % der Fensterhöhe hoch (Spezifikation 10). Bei 1280 × 720 und 1920 × 1080 ist die Vorgabe erfüllt. Ursache: Noto Sans hat breitere Ziffern als Segoe UI; `--fit` verkleinert die Zeit, damit sie nicht in die große Taste ragt, und bei 16:10 reicht die Breite dann nicht für 20 % der Höhe. Die Bedienung ist nicht betroffen. Für 0.3.0 nicht behoben, weil eine Änderung am Layout auch Windows beträfe; Vorschlag für die nächste Version.
+- **Abweichung in 0.3.0:** Im Standardfenster (1280 × 800) sind die Ziffern der Hauptzeit 18,9 % statt mindestens 20 % der Fensterhöhe hoch (Spezifikation 10). Bei 1280 × 720 und 1920 × 1080 ist die Vorgabe erfüllt. Ursache: Adwaita Sans, die Systemschrift von GNOME, hat rund 15 % breitere Ziffern als Segoe UI (Noto Sans ist gleich breit); `--fit` verkleinert die Zeit, damit sie nicht in die große Taste ragt, und bei 16:10 reicht die Breite dann nicht für 20 % der Höhe. Die Bedienung ist nicht betroffen. Nach 0.3.0 behoben (29.12.2026): Die Hauptzeit nimmt Segoe UI, Roboto oder Noto Sans vor der Systemschrift. Gemessen auf der Fedora-VM: 20,4 % bei 1280 × 800 und 20,7 % bei 1440 × 900 (vorher 19,1 %); unter Windows unverändert. Der Smoke-Test prüft beide Größen.
 
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
 
@@ -185,7 +185,7 @@ Vom Nutzer am 10.12.2026 getroffen:
 | LT1 | bestanden (Build auf der Fedora-VM, vier Pakete) |
 | LT2 | Flatpak (Fedora 43) und `.deb` (Kubuntu 26.04) bestanden; AppImage und `.tar.gz` nicht erprobt |
 | LT2a | `~/Musik` bestanden; Ordner außerhalb nicht erprobt |
-| LT3 | `npm test` auf Fedora und Kubuntu bestanden; Smoke-Test auf der Fedora-VM (29.12.2026) mit einer bekannten Abweichung: Ziffernhöhe 18,9 % statt 20 % bei 1280 × 800 |
+| LT3 | `npm test` auf Fedora und Kubuntu bestanden; Smoke-Test auf der Fedora-VM (29.12.2026) mit einer bekannten Abweichung: Ziffernhöhe 18,9 % statt 20 % bei 1280 × 800 (nach 0.3.0 behoben, danach Smoke-Test vollständig bestanden) |
 | LT4 | bestanden (Fedora-VM, KDE unter Wayland auf Kubuntu) |
 | LT5 | bestanden (Testton, Latenztest, Signale 0 ms nach Soll, Musikordner wählbar); Gerätewechsel nicht gesondert geprüft |
 | LT6 | bestanden (Standby mit laufendem Spiel, Wiederherstellung nach Neustart) |

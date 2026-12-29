@@ -125,7 +125,7 @@ Arbeitsdokument `Doc/Linux.md`. Gebaut wird **unter Linux** (x64), z. B. auf Fed
 
 **Daten:** `~/.config/Turniermanager/` (Flatpak: `~/.var/app/io.github.frick0m.turniermanager/config/Turniermanager/`), Protokoll im Unterordner `logs/`.
 
-**Stand (0.3.0):** Gebaut auf Fedora 43. Erprobt als Flatpak unter Fedora 43 und als `.deb` unter Kubuntu 26.04 auf einem Dell Inspiron 7520 von 2012: Start unter 1,2 s bis zur bereiten Oberfläche, Signale ohne hörbaren Versatz zum Aufblinken, etwa 7,5 % eines Kerns bei laufendem Spiel, Standby und Wiederherstellung wie vorgesehen (`Doc/Linux.md`, L3). Noch nicht erprobt: AppImage, `.tar.gz` mit SUID-Schritt, Flatpak-Musikordner außerhalb von `~/Musik`. Smoke-Test auf der Fedora-VM am 29.12.2026 mit einer bekannten Abweichung: Ziffernhöhe der Hauptzeit 18,9 % statt 20 % bei 1280 × 800.
+**Stand (0.3.0):** Gebaut auf Fedora 43. Erprobt als Flatpak unter Fedora 43 und als `.deb` unter Kubuntu 26.04 auf einem Dell Inspiron 7520 von 2012: Start unter 1,2 s bis zur bereiten Oberfläche, Signale ohne hörbaren Versatz zum Aufblinken, etwa 7,5 % eines Kerns bei laufendem Spiel, Standby und Wiederherstellung wie vorgesehen (`Doc/Linux.md`, L3). Noch nicht erprobt: AppImage, `.tar.gz` mit SUID-Schritt, Flatpak-Musikordner außerhalb von `~/Musik`. Smoke-Test auf der Fedora-VM am 29.12.2026 mit einer bekannten Abweichung: Ziffernhöhe der Hauptzeit 18,9 % statt 20 % bei 1280 × 800 (nach 0.3.0 behoben).
 
 ---
 
