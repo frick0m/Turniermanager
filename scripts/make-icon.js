@@ -1,7 +1,8 @@
 // Erzeugt das neutrale App-Symbol (Spezifikation 10.2): eine Stoppuhr mit
-// ablaufender Restzeit, ohne Vereinsbezug. Eine Geometrie, zwei Ausgaben:
+// ablaufender Restzeit, ohne Vereinsbezug. Eine Geometrie, drei Ausgaben:
 //   web/assets/icon.svg  (Fenster, Oberfläche)
-//   web/assets/icon.png  (512 × 512 px: Windows-Build ≥ 256, später Android 512)
+//   web/assets/icon.png  (512 × 512 px: Windows-Build ≥ 256)
+//   android/…/drawable/ic_launcher_foreground.xml  (Android-Symbol und Startbild, ohne Hintergrund)
 // Ohne Fremdpakete: PNG über node:zlib, Kantenglättung per Überabtastung.
 // Aufruf: node scripts/make-icon.js
 
@@ -175,7 +176,50 @@ function svgSource() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">\n  ${body.join('\n  ')}\n</svg>\n`;
 }
 
+/** Android-Symbol: 108 × 108 dp, sichtbar ist sicher nur ein Kreis von 66 dp in der Mitte. */
+const ANDROID_SIZE = 108;
+const ANDROID_SCALE = 0.15;
+/** Mitte der Stoppuhr samt Knopf in den Koordinaten der Geometrie. */
+const ANDROID_CENTER = { x: 256, y: 262 };
+
+/** SVG-Form als Pfad: Android-Vektorgrafiken kennen nur Pfade. */
+function pathOf(svg) {
+  const attr = (name) => Number(svg.match(new RegExp(`\\b${name}="([\\d.]+)"`))?.[1] ?? 0);
+  if (svg.startsWith('<path')) return svg.match(/ d="([^"]+)"/)[1];
+  if (svg.startsWith('<line')) return `M${attr('x1')},${attr('y1')}L${attr('x2')},${attr('y2')}`;
+  if (svg.startsWith('<circle')) {
+    const [cx, cy, r] = ['cx', 'cy', 'r'].map(attr);
+    return `M${cx - r},${cy}a${r},${r} 0 1,1 ${2 * r},0a${r},${r} 0 1,1 ${-2 * r},0z`;
+  }
+  const [x, y, width, height, rx] = ['x', 'y', 'width', 'height', 'rx'].map(attr);
+  const corner = (dx, dy) => (rx ? `a${rx},${rx} 0 0,1 ${dx},${dy}` : '');
+  return `M${x + rx},${y}h${width - 2 * rx}${corner(rx, rx)}v${height - 2 * rx}${corner(-rx, rx)}h${2 * rx - width}${corner(-rx, -rx)}v${2 * rx - height}${corner(rx, -rx)}z`;
+}
+
+function androidVectorSource() {
+  // Der Hintergrund (erste Form) ist in Android eine eigene Ebene.
+  const paths = SHAPES.slice(1).map(({ color, svg }) => {
+    const paint = svg.startsWith('<line')
+      ? `android:strokeColor="${color}" android:strokeWidth="${HAND_WIDTH}" android:strokeLineCap="round"`
+      : `android:fillColor="${color}"`;
+    return `        <path ${paint} android:pathData="${pathOf(svg)}"/>`;
+  });
+  const shift = (center) => (ANDROID_SIZE / 2 - center * ANDROID_SCALE).toFixed(2);
+  return `<?xml version="1.0" encoding="utf-8"?>
+<!-- Erzeugt von scripts/make-icon.js, nicht von Hand ändern. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="${ANDROID_SIZE}dp" android:height="${ANDROID_SIZE}dp"
+    android:viewportWidth="${ANDROID_SIZE}" android:viewportHeight="${ANDROID_SIZE}">
+    <group android:scaleX="${ANDROID_SCALE}" android:scaleY="${ANDROID_SCALE}"
+        android:translateX="${shift(ANDROID_CENTER.x)}" android:translateY="${shift(ANDROID_CENTER.y)}">
+${paths.join('\n')}
+    </group>
+</vector>
+`;
+}
+
 const target = new URL('../web/assets/', import.meta.url);
 writeFileSync(new URL('icon.svg', target), svgSource());
 writeFileSync(new URL('icon.png', target), encodePng(renderPixels()));
-console.log('web/assets/icon.svg und web/assets/icon.png geschrieben.');
+writeFileSync(new URL('../android/app/src/main/res/drawable/ic_launcher_foreground.xml', import.meta.url), androidVectorSource());
+console.log('web/assets/icon.svg, web/assets/icon.png und das Android-Symbol geschrieben.');

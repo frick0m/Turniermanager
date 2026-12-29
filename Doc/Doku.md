@@ -29,7 +29,7 @@ Noch nicht enthalten:
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | erledigt |
 | 5 – Musik, Oberfläche, Windows- und Linux-Build | Musik/Playlist, Logo, Touch-Oberfläche, Windows-Build, Linux-Build (vorgezogen), Signal-Vorlauf mit Latenztest, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt, aus Teil 5 Windows-Build und Signal-Vorlauf, Linux-Build (0.3.0); offen: Startzeit auf dem Einsatzgerät, Abnahmetest |
-| 6 – Android-Build | Android-Erkundung, Capacitor-Hülle, signierte APK | Erkundung vorgezogen und erledigt, Definition fertig (`Doc/Android.md`); Umsetzung erst nach 1.0.0 |
+| 6 – Android-Build | Android-Erkundung, Capacitor-Hülle, signierte APK | in Arbeit, vor den Abnahmetest gezogen, weil das Tablet in der Halle laufen soll (`Doc/Android.md`, Entscheidung 10); Android-Projekt und Bauskript vorhanden, gespeichert wird dort noch nichts |
 
 ---
 

@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.frick0m.turniermanager",
+  "appName": "Turniermanager",
+  "webDir": "web",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

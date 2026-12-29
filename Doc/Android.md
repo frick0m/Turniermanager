@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–9), A1 erledigt. Die Umsetzung (A2–A8) folgt nach Version 1.0.0.** Nach Spezifikation 13 ist Android Phase 6 und folgt erst nach dem Abnahmetest (Teil 5, Paket 6). Vorgezogen wird nur die Erkundung A1 (Entscheidung 1).
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 erledigt, A2 und A3 begonnen (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
 
 ## Ist-Zustand
 
@@ -142,7 +142,7 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 
 ## Entscheidungen
 
-1. **(A-O1) Reihenfolge (29.12.2026):** Nur die Erkundung A1 wird vorgezogen (Probe-App außerhalb des Repositorys, Galaxy Tab A). A2 bis A8 folgen erst nach dem Abnahmetest und Version 1.0.0. Grund: Der Abnahmetest hat noch keinen Termin, und A1 zeigt mit wenig Aufwand früh, ob das Tablet bei Ton, Musik und Leistung taugt.
+1. **(A-O1) Reihenfolge (29.12.2026, ersetzt durch Entscheidung 10):** Nur die Erkundung A1 wird vorgezogen (Probe-App außerhalb des Repositorys, Galaxy Tab A). A2 bis A8 folgen erst nach dem Abnahmetest und Version 1.0.0. Grund: Der Abnahmetest hat noch keinen Termin, und A1 zeigt mit wenig Aufwand früh, ob das Tablet bei Ton, Musik und Leistung taugt.
 2. **(A-O2) Bau-Umgebung (29.12.2026):** Gebaut wird auf der Fedora-VM mit JDK und den Android-Kommandozeilenwerkzeugen, ohne Android Studio. Das Galaxy Tab A ist laut Nutzer per USB mit der VM verbunden, USB-Debugging ist aktiviert. Installation der APK und Fehlersuche laufen deshalb mit `adb` von der VM aus; `adb` unter Windows ist nicht nötig. JDK und SDK werden erst vor A1 und nach gesonderter Freigabe installiert.
 3. **(A-O3) Mindestversion (29.12.2026):** Android 8.0 (API 26) und WebView ab Version 120. Ist die WebView älter, zeigt die App beim Start statt der Oberfläche einen Hinweis („Chrome bzw. Android System WebView aktualisieren oder aktivieren“) und protokolliert die Version. Umsetzung über Capacitors Einstellung `android.minWebViewVersion` mit eigener Hinweisseite; ob das auf dem Galaxy Tab A bei deaktiviertem Chrome (WebView 69) greift, wird bei der Umsetzung geprüft.
 4. **(A-O4) Capacitor-Version (29.12.2026):** Die bei Beginn der Umsetzung aktuelle Hauptversion (derzeit 9), exakt festgelegt, Anheben höchstens einmal pro Saison (wie Electron). Capacitor 9 braucht auf der Fedora-VM Node 24 und die Android-Plattform 37; Node 24 wird nur für den Android-Bau eingerichtet, der Linux-Build bleibt unverändert. Musik-Plugin und SQLite aus der Probe (Capacitor 8.7.2) werden damit kurz nachgeprüft.
@@ -155,8 +155,21 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
    - Zwei Sicherungen der Schlüsseldatei: im Passwortmanager und auf einem USB-Stick, der nicht am PC steckt.
    - Erzeugt wird der Schlüssel erst bei der Umsetzung (A2). Vor der ersten Auslieferung wird geprüft, dass sich eine Sicherung wirklich öffnen lässt.
 9. **(A-O9) Testgerät (29.12.2026):** Testgerät ist nur das Galaxy Tab A, dort läuft die vollständige Prüfliste. Der Nutzer probiert die fertige APK zusätzlich selbst auf seinem Handy (Galaxy A54) aus. Das prüft Installation und Funktion unter neuerem Android, nicht die Darstellung: Für Handy-Bildschirme ist die Oberfläche nicht ausgelegt (Spezifikation 10: ab 1280 × 720). Tablets mit neuerem Android gelten als nicht erprobt.
+10. **Android vor dem Abnahmetest (29.12.2026, ersetzt Entscheidung 1):** Der Nutzer möchte das Galaxy Tab A in der Halle einsetzen. Getestet werden soll das Gerät, das später läuft. Neue Reihenfolge: A2 bis A8 umsetzen und als `0.4.0` ausgeben, dann Abnahmetest mit dem Tablet (Windows-Laptop als Reserve), dann `1.0.0`. Vor dem Abnahmetest zu klären:
+    - Sofort ausgelöste Töne (Testton, Nachhol-Buzzer) kommen auf dem Tablet rund 170 ms später (A1), die Spezifikation erlaubt 100 ms. Vorausgeplante Signale sind nicht betroffen. Abweichung in der Halle beurteilen.
+    - Laden und Ton per Kabel gleichzeitig, über die Dauer eines ganzen Turniers erproben.
 
-**Definition am 29.12.2026 vom Nutzer für fertig erklärt.**
+**Definition am 29.12.2026 vom Nutzer für fertig erklärt, Entscheidung 10 am selben Tag ergänzt.**
+
+## Umsetzung
+
+**Schritt 1 – Grundgerüst (A2 und A3 teilweise, 29.12.2026):**
+- **Bau-Umgebung auf der Fedora-VM:** Node 24.24.0 in `~/Android/node-24` (Prüfsumme von nodejs.org geprüft, das System-Node 22 bleibt für den Linux-Build), `platforms;android-37.0` und `build-tools;37.0.0`.
+- **Projekt:** Capacitor 9.2.1 mit der App-ID `io.github.frick0m.turniermanager`, Version aus `package.json`, Querformat, dunkles Startbild, App-Symbol aus `scripts/make-icon.js`.
+- **Gegenüber der Vorlage entfernt:** Internet-Berechtigung, Google-Sicherung (`allowBackup`), Google-Dienste, `FileProvider`, Beispieltests, Capacitor-Logos. Der Gradle-Download ist mit Prüfsumme festgelegt.
+- **`build-android.sh`:** baut die Testversion und bricht ab, wenn die APK eine unerwartete Berechtigung verlangt. Die Testversion hat eine eigene App-ID (`.debug`) und eigene Daten; sie steht später neben der signierten App.
+- **Gemessen auf dem Galaxy Tab A:** Kaltstart 1,5 und 1,6 s (erster Start nach der Installation 2,5–2,6 s). Fenster 1280 × 776, Ziffernhöhe 20,9 %, große Taste 27,7 % breit, kein Scrollen der Seite, keine Fehler in der Konsole.
+- **Noch offen:** Alles läuft auf der Speicher-Implementierung, nach dem Beenden ist nichts gespeichert. Pausieren im Hintergrund, Wachhalten, Musikordner und Dateien fehlen (A4–A6), ebenso der Hinweis bei zu alter WebView (Entscheidung 3) und die signierte APK (A7).
 
 ## Testpunkte (Entwurf)
 

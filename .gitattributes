@@ -2,6 +2,7 @@
 * text=auto eol=lf
 # Windows-Batchdateien brauchen CRLF (cmd.exe verarbeitet LF nicht zuverlässig).
 *.cmd text eol=crlf
+*.bat text eol=crlf
 
 # Binärdateien
 *.png binary
@@ -11,5 +12,6 @@
 *.mp3 binary
 *.wav binary
 *.ogg binary
+*.jar binary
 *.jks binary
 *.keystore binary

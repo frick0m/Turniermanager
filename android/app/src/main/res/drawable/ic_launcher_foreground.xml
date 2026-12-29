@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Erzeugt von scripts/make-icon.js, nicht von Hand ändern. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.15" android:scaleY="0.15"
+        android:translateX="15.60" android:translateY="14.70">
+        <path android:fillColor="#f2f4f7" android:pathData="M224,56h64a12,12 0 0,1 12,12v16a12,12 0 0,1 -12,12h-64a12,12 0 0,1 -12,-12v-16a12,12 0 0,1 12,-12z"/>
+        <path android:fillColor="#f2f4f7" android:pathData="M242,86h28v44h-28v-44z"/>
+        <path android:fillColor="#f2f4f7" android:pathData="M80,292a176,176 0 1,1 352,0a176,176 0 1,1 -352,0z"/>
+        <path android:fillColor="#111418" android:pathData="M110,292a146,146 0 1,1 292,0a146,146 0 1,1 -292,0z"/>
+        <path android:fillColor="#1f9d55" android:pathData="M256 292V164A128 128 0 0 1 366.85 356.00Z"/>
+        <path android:strokeColor="#f2f4f7" android:strokeWidth="20" android:strokeLineCap="round" android:pathData="M256,292L356.46,350"/>
+        <path android:fillColor="#f2f4f7" android:pathData="M236,292a20,20 0 1,1 40,0a20,20 0 1,1 -40,0z"/>
+    </group>
+</vector>

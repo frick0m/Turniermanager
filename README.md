@@ -4,7 +4,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** im Nachwu
 
 Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltyschießen. Er zeigt die Spielzeit groß an und gibt den Reihenwechsel-Buzzer und das Endsignal über die Hallenanlage aus. In den Pausen kann er Musik spielen. Mannschaften, Ergebnisse und Tabellen gibt es bewusst nicht, ebenso keine Cloud und kein Konto: Alles läuft lokal auf dem Gerät des Zeitnehmers.
 
-> **Stand:** Testversion `0.3.1` für Windows und Linux, noch nicht in der Halle abgenommen. Android folgt später. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
+> **Stand:** Testversion `0.3.1` für Windows und Linux, noch nicht in der Halle abgenommen. Die Android-App ist in Arbeit. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
 
 ---
 
@@ -86,7 +86,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 |---|---|---|
 | Windows 10/11 (x64) | Testversion verfügbar | ZIP (empfohlen) oder portable EXE, keine Installation |
 | Linux (x64) | Testversion, erprobt auf Fedora 43 (Flatpak) und Kubuntu 26.04 (`.deb`) | Flatpak (empfohlen), `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
-| Android | geplant | als APK, später |
+| Android | in Arbeit | als APK, noch nicht nutzbar |
 
 Für den Einsatz in der Halle:
 - Audio **per Kabel** zur Lautsprecheranlage. Bei Bluetooth gibt es keine Zusage zur Genauigkeit.

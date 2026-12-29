@@ -196,6 +196,8 @@ Statt die Verzögerung nur festzustellen, wird sie ausgeglichen: Signale starten
 
 ### 6. Abnahmetest mit Stadionuhr
 
+**Reihenfolge geändert (29.12.2026):** Einsatzgerät ist das Galaxy Tab A. Zuerst kommt die Android-App als `0.4.0` (`Doc/Android.md`, Entscheidung 10), danach der Abnahmetest mit dem Tablet; ein Windows-Laptop ist die Reserve.
+
 `Doc/Abnahmetest.md` wird ein Protokoll zum Ausdrucken und Ausfüllen in der Halle.
 
 - **Vorbereitung:**

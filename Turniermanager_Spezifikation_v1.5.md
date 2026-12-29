@@ -18,7 +18,7 @@
 
 | Bereich | Änderung | Abschnitt |
 |---|---|---|
-| Umsetzungsreihenfolge | Plattformen werden strikt nacheinander umgesetzt: Windows, dann Linux, dann Android | 11.5, 13 |
+| Umsetzungsreihenfolge | Plattformen werden strikt nacheinander umgesetzt: Windows, dann Linux, dann Android (Nachtrag 29.12.2026: Android noch vor dem Abnahmetest, weil das Tablet in der Halle eingesetzt werden soll) | 11.5, 13 |
 | Android-Erkundung | Aus Phase 0 an den Anfang von Phase 6 verschoben; bis dahin sichert die plattformneutrale Gestaltung von `web/` die Android-Tauglichkeit ab | 11.5 Nr. 12, 13 |
 | Buzzer-Beispiel | Rechenfehler im Beispiel korrigiert: Bei 20:00 und 90 s ist die letzte Marke 00:30, nicht 01:00 | 5.4 |
 | Genau getroffene Marke | Klarstellung: Wird die Restzeit in `stopped`/`paused`/`finished` genau auf eine Marke korrigiert, bleibt sie offen und ertönt bei Start bzw. Weiter. Eine Korrektur nach oben genau auf eine still übersprungene Marke öffnet diese wieder | 5.5 |

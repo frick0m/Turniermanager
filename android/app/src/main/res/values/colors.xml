@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wie die Variable „bg“ in web/ui/styles.css: kein heller Blitz beim Start. -->
+    <color name="app_background">#111418</color>
+    <!-- Wie der Hintergrund in scripts/make-icon.js. -->
+    <color name="icon_background">#1d3557</color>
+</resources>
