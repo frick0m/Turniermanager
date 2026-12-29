@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 erledigt, A2 und A3 begonnen (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 erledigt, A2 bis A4 und A6 teilweise umgesetzt (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
 
 ## Ist-Zustand
 
@@ -176,7 +176,19 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
   - Erprobt auf der Fedora-VM mit leerem Benutzerordner. Nicht erprobt: die Installation der Systempakete selbst und Ubuntu/Kubuntu.
 - **`build-android.sh`:** baut die Testversion und bricht ab, wenn die APK eine unerwartete Berechtigung verlangt. Die Testversion hat eine eigene App-ID (`.debug`) und eigene Daten; sie steht später neben der signierten App.
 - **Gemessen auf dem Galaxy Tab A:** Kaltstart 1,5 und 1,6 s (erster Start nach der Installation 2,5–2,6 s). Fenster 1280 × 776, Ziffernhöhe 20,9 %, große Taste 27,7 % breit, kein Scrollen der Seite, keine Fehler in der Konsole.
-- **Noch offen:** Alles läuft auf der Speicher-Implementierung, nach dem Beenden ist nichts gespeichert. Pausieren im Hintergrund, Wachhalten, Musikordner und Dateien fehlen (A4–A6), ebenso der Hinweis bei zu alter WebView (Entscheidung 3) und die signierte APK (A7).
+
+**Schritt 2 – Speichern, Hintergrund, Wachhalten (A4 und A6 teilweise, 29.12.2026):**
+- **Adapter:** `web/platform/capacitor.js`, Datenbank in `capacitorDatabase.js`. Gleiches Schema und gleiche Schutzregeln wie am Desktop (neuere Daten werden nicht angefasst, Datenbankfehler wird gemeldet). Plugins: `@capacitor-community/sqlite` 9.0.0, `@capacitor/app` 9.0.3, `@capacitor-community/keep-awake` 9.0.0.
+- **Eigenes Plugin `LocalFiles`** (Java statt Kotlin, wie in der Probe): Pläne als JSON-Dateien und technisches Protokoll (2 × 512 KB) im privaten App-Speicher. Die Oberfläche nennt nur Plan-IDs, nie Pfade.
+- **SQLite-Plugin eingeschränkt:** Verschlüsselung in `capacitor.config.json` abgeschaltet (sonst legt es ungefragt einen Hauptschlüssel an), Biometrie-Berechtigungen im Manifest entfernt. Die Test-APK wächst dadurch von 4,5 auf 14 MB.
+- **Geprüft auf dem Galaxy Tab A:**
+  - Home-Taste: Spiel pausiert, nach der Rückkehr Hinweis und „Weiter“ (AT3, ohne Musik und Anruf).
+  - App hart beendet und neu gestartet: Spiel pausiert, 1 s weniger als zuletzt abgelesen; Einstellungen erhalten (AT5, Abschuss per `adb` statt Wegwischen).
+  - Bildschirm bleibt nur mit geladenem Turnier an, geprüft ohne Entwicklerverbindung (AT4).
+  - Zurück-Taste verlässt die App nicht.
+  - Speichern dauert im Median 39 ms, höchstens 83 ms; WAL und `synchronous=NORMAL` aktiv. Plan-IDs mit Pfadangaben werden abgewiesen.
+- **Noch offen, Schritt 3:** Musikordner, Import und Export, eigene Signaltöne und Logo, „Protokoll exportieren“, Meldung bei Wechsel des Ausgabegeräts. Bis dahin meldet die App bei diesen Knöpfen „noch nicht verfügbar“; acht Vertragstests sind für `capacitor` übersprungen.
+- **Noch offen, Schritt 4:** Hinweis bei zu alter WebView (Entscheidung 3), signierte APK (A7), Doku (A8).
 
 ## Testpunkte (Entwurf)
 

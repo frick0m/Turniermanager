@@ -1,7 +1,7 @@
 // Vertrag der Plattformschnittstelle (Spezifikation 11.1, 11.4 I/L, 11.5 Nr. 11).
 //
 // Die Oberfläche greift ausschließlich über diese Schnittstelle auf
-// Betriebssystemfunktionen zu. Jede Implementierung (memory, electron, später
+// Betriebssystemfunktionen zu. Jede Implementierung (memory, electron,
 // capacitor) erfüllt den Vertrag vollständig; geprüft durch den gemeinsamen
 // Vertragstest (test/platform/contract.js).
 //

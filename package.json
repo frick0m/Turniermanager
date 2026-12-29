@@ -74,7 +74,10 @@
     }
   },
   "devDependencies": {
+    "@capacitor-community/keep-awake": "9.0.0",
+    "@capacitor-community/sqlite": "9.0.0",
     "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
     "@capacitor/cli": "9.2.1",
     "@capacitor/core": "9.2.1",
     "electron": "45.5.0",

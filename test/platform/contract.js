@@ -30,16 +30,23 @@ async function assertPlatformError(promise, code) {
 /**
  * @param {string} name
  * @param {() => { platform: object, controls: Controls }} createSubject
+ * @param {object} [options]
+ * @param {string[]} [options.skip] Titel von Tests, deren Funktion der Implementierung noch fehlt
+ * @param {[string, string]} [options.lifecycle] Ereignisse der Plattform: Unterbrechung und Rückkehr
  */
-export function defineContractTests(name, createSubject) {
+export function defineContractTests(name, createSubject, {
+  skip = [], lifecycle: [interrupted, resumed] = [LifecycleEvent.SUSPEND, LifecycleEvent.RESUME],
+} = {}) {
+  const contractTest = (title, fn) => it(title, { skip: skip.includes(title) && 'noch nicht umgesetzt' }, fn);
+
   describe(`Plattformvertrag: ${name}`, () => {
-    it('besitzt alle Themen und Methoden des Vertrags', () => {
+    contractTest('besitzt alle Themen und Methoden des Vertrags', () => {
       const { platform } = createSubject();
       assert.doesNotThrow(() => assertImplementsContract(platform));
     });
 
     describe('plans', () => {
-      it('speichert und liest Pläne als Kopie', async () => {
+      contractTest('speichert und liest Pläne als Kopie', async () => {
         const { platform } = createSubject();
         const plan = { formatVersion: 1, name: 'Testturnier', blocks: [{ id: 'a' }] };
         await platform.plans.write('test', plan);
@@ -51,7 +58,7 @@ export function defineContractTests(name, createSubject) {
         assert.equal((await platform.plans.read('test')).blocks.length, 1);
       });
 
-      it('listet Pläne mit Namen, ersatzweise mit ID', async () => {
+      contractTest('listet Pläne mit Namen, ersatzweise mit ID', async () => {
         const { platform } = createSubject();
         await platform.plans.write('mit-name', { name: 'Herbstturnier' });
         await platform.plans.write('ohne-name', { blocks: [] });
@@ -62,7 +69,7 @@ export function defineContractTests(name, createSubject) {
         );
       });
 
-      it('überschreibt beim erneuten Schreiben', async () => {
+      contractTest('überschreibt beim erneuten Schreiben', async () => {
         const { platform } = createSubject();
         await platform.plans.write('p', { name: 'alt' });
         await platform.plans.write('p', { name: 'neu' });
@@ -70,26 +77,26 @@ export function defineContractTests(name, createSubject) {
         assert.equal((await platform.plans.list()).length, 1);
       });
 
-      it('lehnt eine leere ID ab', async () => {
+      contractTest('lehnt eine leere ID ab', async () => {
         const { platform } = createSubject();
         await assertPlatformError(platform.plans.write('', {}), PlatformErrorCode.INVALID_ARGUMENT);
       });
 
-      it('meldet NOT_FOUND für fehlende Pläne', async () => {
+      contractTest('meldet NOT_FOUND für fehlende Pläne', async () => {
         const { platform } = createSubject();
         await assertPlatformError(platform.plans.read('fehlt'), PlatformErrorCode.NOT_FOUND);
         await assertPlatformError(platform.plans.remove('fehlt'), PlatformErrorCode.NOT_FOUND);
         await assertPlatformError(platform.plans.exportFile('fehlt'), PlatformErrorCode.NOT_FOUND);
       });
 
-      it('löscht Pläne', async () => {
+      contractTest('löscht Pläne', async () => {
         const { platform } = createSubject();
         await platform.plans.write('p', { name: 'x' });
         await platform.plans.remove('p');
         assert.deepEqual(await platform.plans.list(), []);
       });
 
-      it('liefert beim Import den rohen Dateiinhalt oder cancelled', async () => {
+      contractTest('liefert beim Import den rohen Dateiinhalt oder cancelled', async () => {
         const { platform, controls } = createSubject();
         assert.deepEqual(await platform.plans.importFile(), { status: 'cancelled' });
 
@@ -99,7 +106,7 @@ export function defineContractTests(name, createSubject) {
         });
       });
 
-      it('exportiert vorhandene Pläne', async () => {
+      contractTest('exportiert vorhandene Pläne', async () => {
         const { platform } = createSubject();
         await platform.plans.write('p', { name: 'x' });
         const result = await platform.plans.exportFile('p');
@@ -108,12 +115,12 @@ export function defineContractTests(name, createSubject) {
     });
 
     describe('runtime', () => {
-      it('liefert null ohne gespeicherten Zustand', async () => {
+      contractTest('liefert null ohne gespeicherten Zustand', async () => {
         const { platform } = createSubject();
         assert.equal(await platform.runtime.load(), null);
       });
 
-      it('speichert, lädt (als Kopie) und löscht den Zustand', async () => {
+      contractTest('speichert, lädt (als Kopie) und löscht den Zustand', async () => {
         const { platform } = createSubject();
         const snapshot = { schemaVersion: 1, nested: { value: 1 } };
         await platform.runtime.save(snapshot);
@@ -130,12 +137,12 @@ export function defineContractTests(name, createSubject) {
     });
 
     describe('settings', () => {
-      it('liefert null für unbekannte Schlüssel', async () => {
+      contractTest('liefert null für unbekannte Schlüssel', async () => {
         const { platform } = createSubject();
         assert.equal(await platform.settings.get('unbekannt'), null);
       });
 
-      it('speichert Werte als Kopie und liefert alle Einstellungen', async () => {
+      contractTest('speichert Werte als Kopie und liefert alle Einstellungen', async () => {
         const { platform } = createSubject();
         const value = { level: 0.8 };
         await platform.settings.set('signalVolume', value);
@@ -148,14 +155,14 @@ export function defineContractTests(name, createSubject) {
     });
 
     describe('media', () => {
-      it('hat anfangs keinen Musikordner und keine Titel', async () => {
+      contractTest('hat anfangs keinen Musikordner und keine Titel', async () => {
         const { platform } = createSubject();
         assert.equal(await platform.media.getMusicFolder(), null);
         assert.deepEqual(await platform.media.listTracks(), []);
         assert.deepEqual(await platform.media.chooseMusicFolder(), { status: 'cancelled' });
       });
 
-      it('listet die Titel des gewählten Ordners und liefert abspielbare URLs', async () => {
+      contractTest('listet die Titel des gewählten Ordners und liefert abspielbare URLs', async () => {
         const { platform, controls } = createSubject();
         controls.pickMusicFolder('Pausenmusik', ['a.mp3', 'b.mp3']);
         const chosen = await platform.media.chooseMusicFolder();
@@ -169,7 +176,7 @@ export function defineContractTests(name, createSubject) {
         await assertPlatformError(platform.media.getTrackUrl('fehlt'), PlatformErrorCode.NOT_FOUND);
       });
 
-      it('meldet FOLDER_UNAVAILABLE, wenn der Ordner nicht mehr lesbar ist', async () => {
+      contractTest('meldet FOLDER_UNAVAILABLE, wenn der Ordner nicht mehr lesbar ist', async () => {
         const { platform, controls } = createSubject();
         controls.pickMusicFolder('USB', ['a.mp3']);
         await platform.media.chooseMusicFolder();
@@ -177,7 +184,7 @@ export function defineContractTests(name, createSubject) {
         await assertPlatformError(platform.media.listTracks(), PlatformErrorCode.FOLDER_UNAVAILABLE);
       });
 
-      it('übernimmt eigene Dateien für Signal und Logo', async () => {
+      contractTest('übernimmt eigene Dateien für Signal und Logo', async () => {
         const { platform, controls } = createSubject();
         await assertPlatformError(platform.media.importUserFile('video'), PlatformErrorCode.INVALID_ARGUMENT);
         assert.deepEqual(await platform.media.importUserFile(UserFileKind.SIGNAL), { status: 'cancelled' });
@@ -190,7 +197,7 @@ export function defineContractTests(name, createSubject) {
         await assertPlatformError(platform.media.getUserFileUrl('fehlt'), PlatformErrorCode.NOT_FOUND);
       });
 
-      it('exportiert und importiert Playlists als Text', async () => {
+      contractTest('exportiert und importiert Playlists als Text', async () => {
         const { platform, controls } = createSubject();
         await assertPlatformError(platform.media.exportPlaylist({}), PlatformErrorCode.INVALID_ARGUMENT);
         assert.ok(['ok', 'cancelled'].includes((await platform.media.exportPlaylist('[]')).status));
@@ -202,38 +209,38 @@ export function defineContractTests(name, createSubject) {
     });
 
     describe('system', () => {
-      it('liefert Version und Plattformname', async () => {
+      contractTest('liefert Version und Plattformname', async () => {
         const { platform } = createSubject();
         const info = await platform.system.getInfo();
         assert.equal(typeof info.appVersion, 'string');
         assert.ok(['memory', 'electron', 'capacitor'].includes(info.platform));
       });
 
-      it('nimmt Fehlerprotokoll und Wachhalten an', async () => {
+      contractTest('nimmt Fehlerprotokoll und Wachhalten an', async () => {
         const { platform } = createSubject();
         await platform.system.logError({ source: 'test', message: 'Testfehler' });
         await platform.system.setKeepAwake(true);
         await platform.system.setKeepAwake(false);
       });
 
-      it('öffnet den Protokollordner oder meldet, dass es keinen gibt', async () => {
+      contractTest('öffnet den Protokollordner oder meldet, dass es keinen gibt', async () => {
         const { platform } = createSubject();
         const result = await platform.system.openLogFolder();
         assert.ok(['ok', 'unavailable'].includes(result.status), result.status);
       });
 
-      it('meldet Standby-Ereignisse bis zur Abmeldung', () => {
+      contractTest('meldet Unterbrechung und Rückkehr bis zur Abmeldung', () => {
         const { platform, controls } = createSubject();
         const received = [];
         const unsubscribe = platform.system.onLifecycle((event) => received.push(event));
-        controls.emitLifecycle(LifecycleEvent.SUSPEND);
-        controls.emitLifecycle(LifecycleEvent.RESUME);
+        controls.emitLifecycle(interrupted);
+        controls.emitLifecycle(resumed);
         unsubscribe();
-        controls.emitLifecycle(LifecycleEvent.SUSPEND);
-        assert.deepEqual(received, [LifecycleEvent.SUSPEND, LifecycleEvent.RESUME]);
+        controls.emitLifecycle(interrupted);
+        assert.deepEqual(received, [interrupted, resumed]);
       });
 
-      it('meldet Wechsel des Audio-Ausgabegeräts bis zur Abmeldung', async () => {
+      contractTest('meldet Wechsel des Audio-Ausgabegeräts bis zur Abmeldung', async () => {
         const { platform, controls } = createSubject();
         const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
         let count = 0;

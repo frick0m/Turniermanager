@@ -3,6 +3,9 @@
   "appName": "Turniermanager",
   "webDir": "web",
   "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": false
+    },
     "SystemBars": {
       "style": "DARK"
     }

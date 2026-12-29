@@ -1,6 +1,6 @@
 // Datenbankschema für Laufzeitdaten und Geräteeinstellungen (Spezifikation 9,
 // 11.5 Nr. 1, Nr. 10). Für alle Plattformen identisch: Electron (node:sqlite)
-// und später Android (Capacitor-SQLite) verwenden genau diese Anweisungen.
+// und Android (Capacitor-SQLite) verwenden genau diese Anweisungen.
 //
 // SQLite dient als Dokumentspeicher: eine Zeile mit dem gesamten Laufzeit-
 // zustand als JSON und eine Schlüssel/Wert-Tabelle für Geräteeinstellungen.

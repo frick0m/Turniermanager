@@ -6,6 +6,7 @@ import {
 } from './platform/contract.js';
 import { createMemoryPlatform } from './platform/memory.js';
 import { createElectronPlatform } from './platform/electron.js';
+import { createCapacitorPlatform } from './platform/capacitor.js';
 import { EffectType, reduce } from './core/machine.js';
 import { createInitialState } from './core/state.js';
 import { SnapshotProblem, checkSnapshot } from './core/persistence.js';
@@ -29,8 +30,8 @@ import { createTicker } from './runtime/ticker.js';
 import { mountApp } from './ui/app.js';
 
 function selectPlatform() {
-  // Phase 6: Capacitor-Implementierung, erkennbar an window.Capacitor.
   if (window.tmBridge) return createElectronPlatform(window.tmBridge);
+  if (window.Capacitor?.isNativePlatform?.()) return createCapacitorPlatform(window.Capacitor.Plugins);
   return createMemoryPlatform();
 }
 
