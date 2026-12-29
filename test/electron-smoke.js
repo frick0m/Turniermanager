@@ -290,6 +290,11 @@ async function runUiFlow(contents) {
   const musicTime = await poll(() => u.js("document.querySelector('.music-time')?.textContent ?? ''"), (t) => /^0:0[1-9] \/ 0:30$/.test(t), { attempts: 40 });
   check(/^0:0[1-9] \/ 0:30$/.test(musicTime), 'Musik spielt über app://local/music/ und den Audio-Kontext', musicTime);
   check(await u.text('music-status') === 'läuft', 'Musikstatus „läuft“', await u.text('music-status'));
+  const icons = await u.js(`[...document.querySelectorAll('.music-button')].map((b) => {
+    const shape = getComputedStyle(b, '::before');
+    return b.textContent === '' && b.title && parseFloat(shape.width) >= 16 && shape.clipPath !== 'none' ? b.dataset.icon : 'fehlt';
+  }).join(' ')`);
+  check(icons === 'previous pause stop next', 'Musiktasten zeigen gezeichnete Symbole, „Pause“ während der Wiedergabe', icons);
   const trackUrl = await u.js("window.tmBridge.media.getTrackUrl('Pausenmusik.wav')");
   const outside = await u.js("fetch('app://local/music/..%2Fturniermanager.sqlite').then((r) => r.status, () => 'blockiert')");
   check(trackUrl.ok && outside !== 200, 'Musik nur aus dem gewählten Ordner', `${JSON.stringify(trackUrl)} / ${outside}`);

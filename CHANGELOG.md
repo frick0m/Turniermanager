@@ -14,6 +14,7 @@ Erste Version für Android, erprobt auf einem Samsung Galaxy Tab A mit Android 8
 
 ### Geändert
 - Das Datum im Planeditor lässt sich ohne Punkte eingeben (`29122026` oder `291226`). Die Hinweise bei falschen Zeiten und Daten nennen ein Beispiel ohne Trennzeichen.
+- Die Symbole der Musiktasten sind gezeichnet und sehen auf allen Systemen gleich aus; Android zeigte sie als farbige Emojis.
 
 ## [0.3.1] – 2026-12-29
 

@@ -31,6 +31,22 @@ export function button(label, onClick, { class: className = '', testid, title } 
   return node;
 }
 
+/**
+ * Schaltfläche mit gezeichnetem Symbol (`data-icon`, Formen in styles.css) statt
+ * Schriftzeichen: Android stellt ▶ ⏸ ⏹ sonst als farbige Emojis dar. Der `title`
+ * ist zugleich der Name für Bedienhilfen und deshalb Pflicht.
+ * @param {'play'|'pause'|'stop'|'previous'|'next'} icon
+ */
+export function iconButton(icon, onClick, options) {
+  const node = button('', onClick, options);
+  setIcon(node, icon);
+  return node;
+}
+
+export function setIcon(node, icon) {
+  if (node.dataset.icon !== icon) node.dataset.icon = icon;
+}
+
 export function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }

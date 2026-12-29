@@ -4,7 +4,7 @@
 // sonst ein optischer Hinweis (10.1). Liest nur die Sicht des Controllers.
 
 import { MusicStatus } from '../runtime/musicController.js';
-import { button, el, setHidden, setText } from './dom.js';
+import { button, el, iconButton, setHidden, setIcon, setText } from './dom.js';
 import { formatElapsed } from './format.js';
 
 const STATUS_LABELS = Object.freeze({
@@ -33,12 +33,12 @@ export function createMusicPanel({ music, showHint, onOpenMusicView }) {
   const upcoming = el('div', { class: 'music-next', dataset: { testid: 'music-next' } });
   const notAllowed = el('div', { class: 'music-note', text: 'Musik nur in Pausenblöcken' });
 
-  const previous = button('⏮', run(() => music.previous()), { class: 'music-button', title: 'Vorheriger Titel', testid: 'music-previous' });
-  const playPause = button('▶', run(() => (music.view().status === MusicStatus.PLAYING ? music.pause() : music.play())), {
+  const previous = iconButton('previous', run(() => music.previous()), { class: 'music-button', title: 'Vorheriger Titel', testid: 'music-previous' });
+  const playPause = iconButton('play', run(() => (music.view().status === MusicStatus.PLAYING ? music.pause() : music.play())), {
     class: 'music-button music-play', title: 'Start / Pause', testid: 'music-play',
   });
-  const stop = button('⏹', run(() => music.stop()), { class: 'music-button', title: 'Stopp (blendet aus)', testid: 'music-stop' });
-  const next = button('⏭', run(() => music.next()), { class: 'music-button', title: 'Nächster Titel', testid: 'music-next-track' });
+  const stop = iconButton('stop', run(() => music.stop()), { class: 'music-button', title: 'Stopp (blendet aus)', testid: 'music-stop' });
+  const next = iconButton('next', run(() => music.next()), { class: 'music-button', title: 'Nächster Titel', testid: 'music-next-track' });
 
   const shuffle = button('Zufall', () => music.toggleShuffle(), { class: 'music-toggle', testid: 'music-shuffle' });
   const repeat = button('Wiederholen', () => music.toggleRepeat(), { class: 'music-toggle', testid: 'music-repeat' });
@@ -105,7 +105,7 @@ export function createMusicPanel({ music, showHint, onOpenMusicView }) {
       ? `${view.current.preview ? 'Vorhören: ' : ''}${view.current.label}`
       : (view.summary.count === 0 ? 'Playlist leer' : '–'));
     setText(upcoming, view.upcoming ? `Danach: ${view.upcoming.label}` : (view.summary.count > 0 ? 'Danach: Ende der Playlist' : ''));
-    setText(playPause, view.status === MusicStatus.PLAYING ? '⏸' : '▶');
+    setIcon(playPause, view.status === MusicStatus.PLAYING ? 'pause' : 'play');
     shuffle.setAttribute('aria-pressed', String(view.shuffle));
     repeat.setAttribute('aria-pressed', String(view.repeat));
     if (document.activeElement !== volume) {

@@ -4,7 +4,7 @@
 // Steuerleiste und die Musiksteuerung bleiben dabei sichtbar.
 
 import * as q from '../core/queries.js';
-import { button, el, setHidden, setText } from './dom.js';
+import { button, el, iconButton, setHidden, setText } from './dom.js';
 import { confirmDialog, messageDialog } from './dialog.js';
 import { createControlBar } from './controlBar.js';
 import { formatElapsed } from './format.js';
@@ -70,7 +70,7 @@ export function createMusicView({ music, actions, showHint, showBanner, onClose 
   function folderRow(track) {
     return el('li', { class: 'music-row' }, [
       el('span', { class: 'music-row-label', text: track.label, attrs: { title: track.name } }),
-      button('▶', async () => showResult(await music.preview(track.name)), { class: 'music-row-button', title: 'Vorhören' }),
+      iconButton('play', async () => showResult(await music.preview(track.name)), { class: 'music-row-button', title: 'Vorhören' }),
       track.inPlaylist
         ? el('span', { class: 'music-row-mark', text: '✓ in Playlist' })
         : button('+', () => music.addTracks([track.name]), { class: 'music-row-button', title: 'Zur Playlist hinzufügen' }),
