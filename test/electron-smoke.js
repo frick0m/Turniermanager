@@ -305,6 +305,13 @@ async function runUiFlow(contents) {
   const checklistItems = await poll(() => u.js("document.querySelectorAll('[data-testid=\"checklist-items\"] input').length"), (n) => n > 0, { attempts: 30 });
   check(checklistItems === 7 && await u.visible('checklist-desktop') && !(await u.visible('checklist-android')) && !(await u.dialogOpen()),
     'Checkliste beim Laden angeboten (nicht modal, Windows-Punkt statt Android)', String(checklistItems));
+  const sideWidth = await u.js(`(() => {
+    const side = document.querySelector('.side-column');
+    const tops = [...side.querySelectorAll('.music-buttons button')].filter((node) => node.checkVisibility()).map((node) => Math.round(node.getBoundingClientRect().top));
+    return { size: innerWidth + '×' + innerHeight, overflow: side.scrollWidth - side.clientWidth, scrolls: side.scrollHeight > side.clientHeight, buttonRows: new Set(tops).size };
+  })()`);
+  check(sideWidth.overflow <= 0 && sideWidth.scrolls && sideWidth.buttonRows === 1,
+    'Rechte Spalte mit offener Checkliste und Musiksteuerung: kein waagrechtes Scrollen, Musikknöpfe in einer Zeile', JSON.stringify(sideWidth));
   await u.click('checklist-power');
   await wait(100);
   await u.click('checklist-toggle');

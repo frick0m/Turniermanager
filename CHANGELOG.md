@@ -7,6 +7,7 @@ Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioni
 ### Behoben
 - Hauptzeit unter Linux mit GNOME im 16:10-Format etwas zu klein (18,9 % statt mindestens 20 % der Fensterhöhe bei 1280 × 800), weil die Systemschrift Adwaita Sans breite Ziffern hat. Die Hauptzeit nutzt jetzt bevorzugt Segoe UI, Roboto oder Noto Sans; unter Windows ändert sich nichts.
 - Kopfzeile brach im Standardfenster (1280 px) in eine zweite Zeile um und kostete rund 75 px Höhe. Die Knöpfe zeigen ihren Text jetzt bei Bedarf zweizeilig, lange Turniernamen werden mit „…“ gekürzt.
+- Rechte Spalte zeigte bei 1280 px Breite einen waagrechten Rollbalken, weil die Musiksteuerung etwas zu breit war.
 
 ## [0.3.0] – 2026-12-17
 
