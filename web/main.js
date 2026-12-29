@@ -7,6 +7,7 @@ import {
 import { createMemoryPlatform } from './platform/memory.js';
 import { createElectronPlatform } from './platform/electron.js';
 import { createCapacitorPlatform } from './platform/capacitor.js';
+import { applySmallScreenViewport } from './platform/capacitorViewport.js';
 import { EffectType, reduce } from './core/machine.js';
 import { createInitialState } from './core/state.js';
 import { SnapshotProblem, checkSnapshot } from './core/persistence.js';
@@ -42,6 +43,9 @@ function logError(source, error) {
 }
 
 const platform = assertImplementsContract(selectPlatform());
+
+// Smartphones: vor dem Aufbau der Oberfläche auf die verkleinerte Darstellung umstellen (10).
+if (window.Capacitor?.isNativePlatform?.()) applySmallScreenViewport(document, window.screen);
 
 // Die Oberfläche entsteht nach dem Store; bis dahin landen Meldungen in der Konsole.
 let showBanner = (message) => console.error(message);

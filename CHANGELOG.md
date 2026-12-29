@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+- Android: Auf Smartphones erscheint die Oberfläche gleichmäßig verkleinert, damit alles auf den Bildschirm passt. Gedacht als Notbehelf, die Tasten sind dort klein.
+
 ## [0.4.1] – 2026-12-29
 
 Korrekturen nach einer Gesamtprüfung von 0.4.0. Noch nicht in der Halle abgenommen.

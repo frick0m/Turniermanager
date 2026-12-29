@@ -375,6 +375,12 @@ async function runUiFlow(contents) {
   check(small.fit.page <= 0 && small.fit.listScrolls && small.fit.activeVisible && small.digits >= 0.2
     && small.primary.share >= 0.25 && small.primary.height >= 120 && small.primary.overflow <= 0 && small.controls.length === 0,
   '1280 × 720: Seite scrollt nicht, Ablauf scrollt für sich mit sichtbarem aktivem Block, Mindestgrößen erfüllt', JSON.stringify(small));
+  // Smartphone unter Android (10): verkleinerte Darstellung, logisch z. B. 1560 × 720 (capacitorViewport.js).
+  await emulate(contents, [1560, 720]);
+  const phone = { fit: await layoutFit(u), digits: await digitShare(u), primary: await primarySize(u), controls: await smallControls(u) };
+  check(phone.fit.page <= 0 && phone.fit.activeVisible && phone.digits >= 0.2
+    && phone.primary.share >= 0.25 && phone.primary.height >= 120 && phone.primary.overflow <= 0 && phone.controls.length === 0,
+  '1560 × 720 (Smartphone, verkleinert): Seite scrollt nicht, Mindestgrößen in logischen Pixeln erfüllt', JSON.stringify(phone));
   // Tablet im Hochformat (10): 10 Zoll, 800 × 1280.
   await emulate(contents, [800, 1280]);
   const portrait = await u.js("({ portrait: matchMedia('(orientation: portrait)').matches, width: innerWidth })");
@@ -388,7 +394,7 @@ async function runUiFlow(contents) {
   for (const font of [null, 'Verdana']) {
     await u.js(`document.querySelector('[data-testid="main-time"]').style.fontFamily = ${JSON.stringify(font ?? '')}`);
     // 16:10 ist im Querformat der ungünstigste Fall für die Ziffernhöhe.
-    for (const size of [[1920, 1080], [1280, 720], [1280, 800], [1440, 900], [800, 1280]]) {
+    for (const size of [[1920, 1080], [1280, 720], [1560, 720], [1280, 800], [1440, 900], [800, 1280]]) {
       await emulate(contents, size);
       overlapRuns.push({ size: size.join('×'), ...(await timeOverlap(u)), digits: Number((await digitShare(u)).toFixed(3)) });
     }

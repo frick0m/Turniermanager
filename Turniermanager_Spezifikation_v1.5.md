@@ -781,7 +781,7 @@ Folgende Zustände müssen eindeutig unterscheidbar sein: Pausenblock, Penaltybl
 Die Oberfläche muss auf Laptop-Bildschirmen sowie auf Tablets im Quer- und Hochformat nutzbar sein.
 
 **Messbare Mindestanforderungen:**
-- Unterstützte Bildschirmgrößen: Laptop bzw. PC ab **1280 × 720** Pixel Fensterfläche, Tablet ab ca. **10 Zoll** (Quer- und Hochformat). Smartphones werden nicht unterstützt.
+- Unterstützte Bildschirmgrößen: Laptop bzw. PC ab **1280 × 720** Pixel Fensterfläche, Tablet ab ca. **10 Zoll** (Quer- und Hochformat). Auf Smartphones (Android) zeigt die App dieselbe Oberfläche gleichmäßig verkleinert (logisch 720 Pixel Bildschirmhöhe), nur als Notbehelf: Die Mindestgrößen gelten dort nicht in wirklichen Maßen.
 - Hauptzeit: Ziffernhöhe mindestens 20 % der Fensterhöhe **im Querformat** (Anzeige „MM:SS“). Im Hochformat ist die Hauptzeit so groß, wie die Fensterbreite es zulässt (bei 10-Zoll-Tablets ca. 15 %). Lange Anzeigen (Countdown ab 1 Stunde, Spieldauer ab 100 Minuten) dürfen kleiner sein, damit die Ansicht beim Wechsel auf „MM:SS“ nicht umspringt.
 - Start/Pause/Weiter-Taste: mindestens 25 % der Fensterbreite und mindestens 120 px hoch.
 - Alle übrigen Bedienelemente: mindestens 64 × 64 px Trefferfläche.
@@ -1067,7 +1067,7 @@ Ergänzend gilt:
 - macOS und iOS
 - Vertrieb über App-Stores
 - Publikumsanzeige bzw. zweiter Bildschirm für Bank oder Zuschauer
-- Bedienung auf Smartphones
+- Eigene Oberfläche für Smartphones (nur verkleinerte Darstellung, siehe 10)
 
 ## 15. Definition of Done
 
