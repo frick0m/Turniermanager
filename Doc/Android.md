@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 bis A8 umgesetzt, von A7 fehlt noch der Rest der Prüfliste (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 bis A8 umgesetzt, von A7 fehlt noch der Rest der Prüfliste (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13). Aktuelle Ausgabe ist `0.4.1`; der Rest der Prüfliste steht als Teil A in `Doc/Abnahmetest.md`.
 
 ## Ist-Zustand (zu Beginn, 17.12.2026)
 
@@ -207,7 +207,7 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Geprüft mit einem Wegwerf-Schlüssel (danach gelöscht, App wieder entfernt):** fehlender Schlüssel, abgebrochene Eingabe, kein Überschreiben, nicht committeter Stand, falsches Passwort mit zweitem Versuch, kein doppeltes Ablegen; signierte App (12 MB) installiert und startet auf dem Galaxy Tab A. Der WebView-Hinweis ist dort mit künstlich erhöhter Mindestversion geprüft.
 - **Schlüssel des Nutzers:** erzeugt und zweifach gesichert, beide Sicherungen per Prüfsumme mit dem Original verglichen. SHA-256 des Zertifikats (öffentlich, zum Vergleichen): `ca31f41b8af8f31a43f6ca6cbb59b728cecac97467e9d63e242d30adfe7b3699`.
 - **Signierte App 0.4.0 (`ca6e7e6`) auf dem Galaxy Tab A:** vom Nutzer gebaut, installiert und eingerichtet. Dieselbe App als Update darüber installiert: Turnier, Spiel mit Restzeit (19:55, pausiert) und Logo erhalten (AT11). Ein Update auf eine höhere Version steht noch aus.
-- **Noch offen am Tablet:** Playlist nach dem Update, Anruf (AT3), Wegwischen aus der Übersicht (AT5), Playlist-Import (AT7), Flugmodus (AT10).
+- **Noch offen am Tablet:** Playlist nach dem Update, Anruf (AT3), Wegwischen aus der Übersicht (AT5), Playlist-Import (AT7), Flugmodus (AT10); steht in `Doc/Abnahmetest.md`, Teil A.
 
 **Schritt 5 – Korrekturen 0.4.1 nach Gesamtprüfung (29.12.2026):**
 - **Speichern-Dialog:** Der Text liegt während des Dialogs in einer Zwischendatei im App-Cache. Vorher sicherte Capacitor ihn im Zustand der App; ab rund 1 MB beendet Android die App. Auf dem Galaxy Tab A nachgestellt (Protokoll mit 833.360 Zeichen): 0.4.0 stürzt ab, 0.4.1 nicht; die Zwischendatei ist nach dem Dialog gelöscht.
@@ -216,7 +216,7 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Lizenzen:** Texte der fremden Bausteine in `web/lizenzen.txt`, angezeigt unter „Über“.
 - **Bekannte Grenze:** Beendet Android die App, während ein Auswahldialog offen ist, geht die Auswahl ohne Meldung verloren. Dann die Auswahl wiederholen.
 - **Vom Nutzer am Galaxy Tab A geprüft:** großes Protokoll gespeichert, eigener Ton über „Audio“ gewählt.
-- **Noch offen am Tablet:** signierte 0.4.1 als Update über 0.4.0 (AT11).
+- **Signierte 0.4.1 (`290d1d5`) als Update über 0.4.0 installiert** (AT11, `versionCode` 400 → 401). Noch zu bestätigen: Turnier, Playlist, eigener Ton und Logo sind danach vorhanden.
 
 ## Testpunkte
 
