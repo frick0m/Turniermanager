@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 17.12.2026. **Status: Entwurf. Die Definition ist offen (siehe „Offene Punkte“).** Umgesetzt wird erst, wenn der Nutzer die Definition für fertig erklärt. Nach Spezifikation 13 ist Android Phase 6 und folgt eigentlich erst nach dem Abnahmetest (Teil 5, Paket 6). Ob Android vorgezogen wird, ist offen (A-O1).
+Arbeitsdokument, Stand 29.12.2026. **Status: Entwurf. Die Definition ist offen (siehe „Offene Punkte“).** Umgesetzt wird erst, wenn der Nutzer die Definition für fertig erklärt. Nach Spezifikation 13 ist Android Phase 6 und folgt erst nach dem Abnahmetest (Teil 5, Paket 6). Vorgezogen wird nur die Erkundung A1 (Entscheidung 1).
 
 ## Ist-Zustand
 
@@ -69,6 +69,26 @@ Arbeitsdokument, Stand 17.12.2026. **Status: Entwurf. Die Definition ist offen (
   - Startzeit und Last auf dem Galaxy Tab A.
 - Ergebnisse vor A3 einarbeiten (Spezifikation 13).
 
+**Ergebnisse A1, erster Teil (29.12.2026):** Probe-App (Debug-Build) mit Capacitor 8.7.2 und `web/` aus `4d64909`, gebaut auf der Fedora-VM in `~/Dokumente/Turniermanager-Probe`, gemessen per `adb` auf dem Galaxy Tab A (SM-T580, Android 8.1, 2 GB RAM, WebView = Chrome 138.0.7204.179).
+- **Oberfläche:** lädt unter `https://localhost/` ohne Fehler oder Warnungen in der Konsole, CSP und ES-Module (59 Dateien) unverändert. Im simulierten Querformat (1280 × 776) scrollt nichts, Ziffernhöhe 20,9 %.
+- **Startzeit:** drei Kaltstarts 1,8–2,3 s bis zum Fenster, erster Start nach einer Installation 4,6 s; Seite danach in rund 0,6 s geladen.
+- **Audio:** 48000 Hz, Ausgabelatenz laut WebView 168 ms (Basislatenz 80 ms). `getOutputTimestamp()` liefert nach dem Anlaufen stabile Werte (Schwankung unter 1 ms in drei Stichproben); der allererste Zeitstempel ist 0, das fängt `signalPlayer.js` schon ab. Ton läuft ohne vorherige Berührung.
+- **Buzzer:** 1 s vorher eingeplant, zweimal gemessen: Aufblinken 10 bzw. 13 ms nach dem rechnerischen Ton. Ob der Ton wirklich dann zu hören ist, muss der Latenztest am Gerät zeigen.
+- **Last bei laufendem Spiel:** rund 45 % eines Kerns (Einzelmessung mit `top`), 539 Bilder in 9 s, keines länger als 17 ms.
+- **SQLite:** Schema aus `dbSchema.js` läuft, WAL aktiv, Schreiben von 20.000 Zeichen im Median 38 ms (höchstens 60 ms). `PRAGMA journal_mode = WAL` scheitert über `execute`, weil es einen Wert zurückgibt; das Plugin schaltet WAL selbst ein. Der Adapter muss diese Anweisung per `query` ausführen oder weglassen.
+- **Hintergrund:** Home-Taste meldet `pause` und `appStateChange` (nicht aktiv), die Rückkehr `appStateChange` (aktiv) und `resume`. JavaScript lief während 8 s im Hintergrund ungebremst weiter; die App muss also selbst pausieren.
+- **Berechtigungen:** läuft ohne `INTERNET`. Das SQLite-Plugin trägt außerdem `USE_BIOMETRIC` und `USE_FINGERPRINT` ein; auch diese lassen sich im Manifest entfernen.
+- **Capacitor:** Aktuell ist Version 9.2.1. Sie verlangt Node 24, Plattform 37 und mindestens Android 8.0 (API 26). Für die Probe wurde 8.7.2 gewählt, weil es mit Node 22 läuft (wichtig für A-O4).
+- **Wachhalten:** funktioniert. Ohne Turnier darf der Bildschirm ausgehen, mit geladenem Turnier hält ihn die App wach. Bei Messungen beachten: Eine Entwicklerverbindung zur WebView hält den Bildschirm ebenfalls wach.
+- **Musik (eigenes Plugin in Java, etwa 200 Zeilen, an die vorhandene Musiksteuerung angeschlossen):**
+  - Ordnerwahl per SAF, Auflistung mit Unterordner und ohne Fremddateien, die Freigabe übersteht einen Neustart der App.
+  - Auslieferung unter `https://localhost/_music/<Pfad>`. MP3, OGG und WAV spielen, Spulen dauert höchstens 31 ms. Unbekannte Titel liefern 404.
+  - Ducking laut Nutzer hörbar: Die Musik wird beim Testton leiser.
+  - Home-Taste: Musik stoppt 9 ms nach dem `pause`-Ereignis und bleibt nach der Rückkehr aus.
+  - Für A5 zu beachten: Bei Range-Anfragen überspringt die WebView den Anfang des Streams selbst, das Plugin muss ihn ab Dateianfang liefern. Eine Anfrage mit festem Ende (`bytes=1000-1999`) liefert trotzdem alles bis zum Dateiende; fürs Abspielen und Spulen unerheblich, im endgültigen Plugin den Stream am Ende begrenzen.
+- **Mehrere Benutzerkonten auf dem Tablet:** `adb` klappt nur im Eigentümerkonto (Benutzer 0). Dateien und Ordnerfreigaben gelten je Konto.
+- **Noch offen in A1:** Latenztest mit dem Ohr, Sperren per Ein-/Aus-Taste.
+
 ### A2. Bau-Umgebung
 - Skript `build-android.sh` neben `build-linux.sh` (Vorschlag: Fedora-VM, A-O2): prüft JDK und Android-SDK, nennt fehlende Pakete und installiert nur nach Rückfrage; dann `npm test`, `npx cap sync android`, Gradle-Build der signierten APK und Ablage in `Turniermanager-Builds/<Version> (<Commit>)/` wie die anderen Pakete.
 - Signaturschlüssel einmal erzeugen; Passwort wird beim Bau abgefragt bzw. aus einer Umgebungsvariable gelesen, nie gespeichert.
@@ -107,8 +127,8 @@ Arbeitsdokument, Stand 17.12.2026. **Status: Entwurf. Die Definition ist offen (
 
 ## Offene Punkte
 
-- **A-O1 – Reihenfolge:** Android nach Spezifikation erst nach dem Abnahmetest (Phase 6). Vorschlag: zuerst den Abnahmetest mit Windows bzw. Linux abschließen (1.0.0), dann Android. Alternative: nur A1 (Erkundung) vorziehen, weil sie klein ist und früh zeigt, ob das Tablet taugt.
-- **A-O2 – Bau-Umgebung:** Vorschlag: Fedora-VM mit JDK und den Android-Kommandozeilenwerkzeugen, ohne Android Studio (Linux-Build läuft dort schon, Windows bleibt unberührt). Alternative: Android Studio unter Windows (etwa 10 GB, wahrscheinlich Administratorrechte). Zum Debuggen der WebView (`chrome://inspect`) unter Windows zusätzlich die kleinen „platform-tools“ (`adb`) als ZIP ohne Installation.
+- **A-O1 – Reihenfolge (entschieden, siehe Entscheidung 1):** Android nach Spezifikation erst nach dem Abnahmetest (Phase 6). Vorschlag: zuerst den Abnahmetest mit Windows bzw. Linux abschließen (1.0.0), dann Android. Alternative: nur A1 (Erkundung) vorziehen, weil sie klein ist und früh zeigt, ob das Tablet taugt.
+- **A-O2 – Bau-Umgebung (entschieden, siehe Entscheidung 2):** Vorschlag: Fedora-VM mit JDK und den Android-Kommandozeilenwerkzeugen, ohne Android Studio (Linux-Build läuft dort schon, Windows bleibt unberührt). Alternative: Android Studio unter Windows (etwa 10 GB, wahrscheinlich Administratorrechte). Zum Debuggen der WebView (`chrome://inspect`) unter Windows zusätzlich die kleinen „platform-tools“ (`adb`) als ZIP ohne Installation.
 - **A-O3 – Mindestversion:** Vorschlag: Android 8.0 (API 26) als `minSdkVersion` und eine WebView ab Version 120. Ist sie älter, zeigt die App beim Start einen Hinweis („Chrome bzw. Android System WebView aktualisieren oder aktivieren“) und protokolliert die Version. Alternative: nur Capacitor-Standard (API 24) ohne eigene Prüfung.
 - **A-O4 – Capacitor-Version:** Vorschlag: die bei Beginn aktuelle Hauptversion, exakt festgelegt, Anheben höchstens einmal pro Saison (wie Electron).
 - **A-O5 – Protokoll unter Android:** Vorschlag: Knopf „Protokoll exportieren“ unter „Über“ statt „Protokollordner öffnen“ (Speichern-Dialog des Systems). `openLogFolder` meldet unter Android `unavailable` wie die Speicher-Implementierung.
@@ -119,7 +139,8 @@ Arbeitsdokument, Stand 17.12.2026. **Status: Entwurf. Die Definition ist offen (
 
 ## Entscheidungen
 
-Noch keine.
+1. **(A-O1) Reihenfolge (29.12.2026):** Nur die Erkundung A1 wird vorgezogen (Probe-App außerhalb des Repositorys, Galaxy Tab A). A2 bis A8 folgen erst nach dem Abnahmetest und Version 1.0.0. Grund: Der Abnahmetest hat noch keinen Termin, und A1 zeigt mit wenig Aufwand früh, ob das Tablet bei Ton, Musik und Leistung taugt.
+2. **(A-O2) Bau-Umgebung (29.12.2026):** Gebaut wird auf der Fedora-VM mit JDK und den Android-Kommandozeilenwerkzeugen, ohne Android Studio. Das Galaxy Tab A ist laut Nutzer per USB mit der VM verbunden, USB-Debugging ist aktiviert. Installation der APK und Fehlersuche laufen deshalb mit `adb` von der VM aus; `adb` unter Windows ist nicht nötig. JDK und SDK werden erst vor A1 und nach gesonderter Freigabe installiert.
 
 ## Testpunkte (Entwurf)
 
