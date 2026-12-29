@@ -1,6 +1,6 @@
 # Linux-Build
 
-Arbeitsdokument, Stand 17.12.2026. **Status: Definition fertig (Entscheidungen 1–8). L1 erledigt, L2 umgesetzt, L3 im Wesentlichen bestanden (Flatpak auf der Fedora-VM, `.deb` auf dem Inspiron mit Kubuntu 26.04), L4 mit Version 0.3.0 erledigt. Nicht erprobte Wege siehe „Umsetzung“.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–8). L1 erledigt, L2 umgesetzt, L3 im Wesentlichen bestanden (Flatpak auf der Fedora-VM, `.deb` auf dem Inspiron mit Kubuntu 26.04), L4 mit Version 0.3.0 erledigt. Nicht erprobte Wege siehe „Umsetzung“.** Auf Wunsch des Nutzers kommt der Linux-Build vor den Abnahmetest (Teil 5, Paket 6). Umgesetzt wird erst, wenn die Definition als fertig erklärt ist.
 
 ## Ist-Zustand
 
@@ -79,7 +79,12 @@ Arbeitsdokument, Stand 17.12.2026. **Status: Definition fertig (Entscheidungen 1
 - Beobachtung: Electron meldet unter Linux Standby und Aufwachen je zweimal (`powerMonitor`). Ohne Wirkung: Das zweite `SYSTEM_SUSPEND` findet kein laufendes Spiel mehr, das zweite `SYSTEM_RESUME` trägt dieselbe Dauer erneut ein. Keine Änderung nötig.
 - LT8 Last: Bei laufendem Spiel über 30 s gemessen (`top`) braucht die App zusammen etwa 7,5 % eines Kerns (Oberfläche 5,0 %, Grafik 1,5 %, Audio 0,9 %, Hauptprozess unter 0,5 %), also rund 1 % des i7-3612QM (8 Threads). Läuft unter Wayland (`--ozone-platform=wayland`). Hauptzeit und Blinken laut Nutzer ruckelfrei.
 - LT3: `npm test` im Repository auf dem Inspiron (Stand `4bd6098`, Node 22.22.1): 486/486 bestanden. Den Smoke-Test dort nicht ausgeführt: Im Repository fehlt Electron (`npm install` nötig), und Kubuntu sperrt die Sandbox für Programme ohne AppArmor-Profil (`kernel.apparmor_restrict_unprivileged_userns = 1`); das Profil des `.deb` gilt nur für `/opt/Turniermanager`. Der Smoke-Test läuft stattdessen auf der Fedora-VM.
-- Noch offen: Smoke-Test auf der Fedora-VM (LT3), `.tar.gz` mit und ohne SUID-Schritt (LT2), Flatpak-Musikordner außerhalb von `~/Musik` (LT2a).
+- Noch offen: `.tar.gz` mit und ohne SUID-Schritt (LT2), Flatpak-Musikordner außerhalb von `~/Musik` (LT2a). Smoke-Test auf der Fedora-VM (LT3) am 29.12.2026 nachgeholt, siehe unten.
+
+**Pakete 0.3.0 und Smoke-Test auf der Fedora-VM (Commit `4d64909`, 29.12.2026):**
+- Build: `npm test` 486/486 bestanden, alle vier Pakete liegen in `Turniermanager-Builds/0.3.0 (4d64909)/` neben den Windows-Paketen. Die Pakete selbst sind noch nicht installiert oder gestartet.
+- LT3: Smoke-Test im Repository unter GNOME/Wayland ausgeführt, eine Prüfung nicht bestanden, alle anderen bestanden.
+- **Bekannte Abweichung:** Im Standardfenster (1280 × 800) sind die Ziffern der Hauptzeit 18,9 % statt mindestens 20 % der Fensterhöhe hoch (Spezifikation 10). Bei 1280 × 720 und 1920 × 1080 ist die Vorgabe erfüllt. Ursache: Noto Sans hat breitere Ziffern als Segoe UI; `--fit` verkleinert die Zeit, damit sie nicht in die große Taste ragt, und bei 16:10 reicht die Breite dann nicht für 20 % der Höhe. Die Bedienung ist nicht betroffen. Für 0.3.0 nicht behoben, weil eine Änderung am Layout auch Windows beträfe; Vorschlag für die nächste Version.
 
 **Prüfliste L3 (Fedora-VM, dann Inspiron):**
 
@@ -180,11 +185,11 @@ Vom Nutzer am 10.12.2026 getroffen:
 | LT1 | bestanden (Build auf der Fedora-VM, vier Pakete) |
 | LT2 | Flatpak (Fedora 43) und `.deb` (Kubuntu 26.04) bestanden; AppImage und `.tar.gz` nicht erprobt |
 | LT2a | `~/Musik` bestanden; Ordner außerhalb nicht erprobt |
-| LT3 | `npm test` auf Fedora und Kubuntu bestanden; Smoke-Test unter Linux nicht ausgeführt |
+| LT3 | `npm test` auf Fedora und Kubuntu bestanden; Smoke-Test auf der Fedora-VM (29.12.2026) mit einer bekannten Abweichung: Ziffernhöhe 18,9 % statt 20 % bei 1280 × 800 |
 | LT4 | bestanden (Fedora-VM, KDE unter Wayland auf Kubuntu) |
 | LT5 | bestanden (Testton, Latenztest, Signale 0 ms nach Soll, Musikordner wählbar); Gerätewechsel nicht gesondert geprüft |
 | LT6 | bestanden (Standby mit laufendem Spiel, Wiederherstellung nach Neustart) |
 | LT7 | bestanden (Protokoll an der vorgesehenen Stelle, auf beiden Systemen gelesen) |
 | LT8 | bestanden (Oberfläche bereit nach 613–1118 ms, etwa 7,5 % eines Kerns, ruckelfrei, Vorlauf 0 ms) |
 
-Die offenen Punkte (AppImage, `.tar.gz` mit SUID, Flatpak-Musikordner außerhalb `~/Musik`, Smoke-Test unter Linux) hält der Nutzer für 0.3.0 nicht für nötig (17.12.2026); sie stehen als „noch nicht erprobt“ in README und `Doc/Doku.md`.
+Die offenen Punkte (AppImage, `.tar.gz` mit SUID, Flatpak-Musikordner außerhalb `~/Musik`, Smoke-Test unter Linux) hält der Nutzer für 0.3.0 nicht für nötig (17.12.2026); sie stehen als „noch nicht erprobt“ in README und `Doc/Doku.md`. Der Smoke-Test ist seit dem 29.12.2026 nachgeholt (LT3).
