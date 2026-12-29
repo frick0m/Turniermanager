@@ -33,5 +33,10 @@ export function createInitialState() {
      * Wird nicht gespeichert.
      */
     interruption: null,
+    /**
+     * App im Hintergrund (9.2, nur Android)? Dann löst ein ablaufender Pausen-Countdown
+     * kein Endsignal aus. Wird nicht gespeichert.
+     */
+    inBackground: false,
   };
 }

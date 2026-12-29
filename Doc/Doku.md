@@ -51,7 +51,7 @@ Am Desktop gibt es keine Laufzeit-Abhängigkeiten; alle Pakete stehen unter `dev
 ## Befehle
 
 ```bash
-npm install          # einmalig: Abhängigkeiten installieren
+npm ci               # einmalig: Abhängigkeiten installieren (nicht „npm install“: ändert mit npm 10 die package-lock.json)
 npm start            # App starten (Electron)
 npm run dev:web      # Oberfläche im Browser: http://localhost:5173 (Daten nur im Arbeitsspeicher)
 npm test             # alle Node-Tests
@@ -64,7 +64,7 @@ npm run dist:linux   # Linux-Pakete, nur unter Linux (siehe „Linux-Build“)
 node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png, Android-Symbol)
 ```
 
-Stand 0.4.0: `npm test` → 524 Tests bestanden; `npm run test:smoke` → 137 Prüfungen bestanden (inkl. Signal-Vorlauf und Latenztest, Hauptzeit ohne Überschneidung auch mit breiter Schrift, Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
+Stand 0.4.1: `npm test` → 526 Tests bestanden; `npm run test:smoke` → 138 Prüfungen bestanden (inkl. Signal-Vorlauf und Latenztest, Hauptzeit ohne Überschneidung auch mit breiter Schrift, Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
 
 ---
 
@@ -72,14 +72,14 @@ Stand 0.4.0: `npm test` → 524 Tests bestanden; `npm run test:smoke` → 137 Pr
 
 Spezifikation 11.3. Gebaut wird unter Windows 10/11 (x64).
 
-**Voraussetzungen:** Node 22 und einmal `npm install`. Beim ersten Build lädt electron-builder seine Werkzeuge (NSIS, 7-Zip, Symbole) aus dem Internet nach `%LOCALAPPDATA%\electron-builder\Cache`. Danach geht es ohne Internet.
+**Voraussetzungen:** Node 22 und einmal `npm ci`. Beim ersten Build lädt electron-builder seine Werkzeuge (NSIS, 7-Zip, Symbole) aus dem Internet nach `%LOCALAPPDATA%\electron-builder\Cache`. Danach geht es ohne Internet.
 
 **Auslieferung bauen:** `Build.cmd` im Hauptordner doppelklicken (oder `node scripts/build-release.js`, mit `--smoke` zusätzlich der Smoke-Test). Das Skript
 1. bricht ab, wenn es nicht committete Änderungen gibt (jede Auslieferung stammt aus einem Commit),
-2. führt bei fehlendem `node_modules` `npm install` aus,
+2. führt bei fehlendem `node_modules` `npm ci` aus,
 3. führt `npm test` aus und baut nur, wenn alle Tests bestehen,
 4. ruft `npm run dist` auf,
-5. kopiert ZIP und portable EXE nach `..\Turniermanager-Builds\<Version> (<Commit>)\`, also neben das Repository. Ein schon vorhandener Ordner wird nicht überschrieben.
+5. kopiert ZIP und portable EXE nach `..\Turniermanager-Builds\<Version> (<Commit>)\`, also neben das Repository. Schon vorhandene Pakete werden nicht überschrieben.
 
 Alle Pfade sind relativ zum Repository. `dist/` und die Ablage kommen nie in Git (Größe, GitHub-Grenze 100 MB je Datei).
 
@@ -149,15 +149,17 @@ Arbeitsdokument `Doc/Android.md`. Gebaut wird **unter Linux** (x64) ohne Android
 **Signaturschlüssel:** Android nimmt Updates nur mit demselben Schlüssel an. Geht er verloren, muss die App deinstalliert werden, und ihre Daten sind weg.
 - Schlüssel und Passwort kommen nie ins Repository. Das Passwort fragen die Android-Werkzeuge selbst ab, es wird nirgends gespeichert.
 - Die Schlüsseldatei an zwei Orten sichern (Passwortmanager, USB-Stick) und die Sicherung mit `sha256sum` mit dem Original vergleichen.
-- **Wiederherstellen:** Sicherung nach `~/Turniermanager-Schluessel/turniermanager.p12` kopieren, `chmod 600` darauf anwenden und mit `keytool -list -keystore <Datei>` prüfen: Es müssen `turniermanager` und `PrivateKeyEntry` erscheinen. Keinen neuen Schlüssel erzeugen.
+- **Wiederherstellen:** Auf einem neuen Rechner zuerst einmal `./build-android.sh` starten (richtet das JDK mit `keytool` ein) und den Ordner mit `mkdir -p -m 700 ~/Turniermanager-Schluessel` anlegen. Dann die Sicherung nach `~/Turniermanager-Schluessel/turniermanager.p12` kopieren, `chmod 600` darauf anwenden und mit `keytool -list -keystore <Datei>` prüfen: Es müssen `turniermanager` und `PrivateKeyEntry` erscheinen. Keinen neuen Schlüssel erzeugen.
 
-**Version:** Sie kommt aus `package.json`; der interne Zähler `versionCode` ist Haupt × 10000 + Neben × 100 + Fehler (0.4.0 → 400). Eine niedrigere Version lässt sich nicht über eine höhere installieren.
+**Version:** Sie kommt aus `package.json`; der interne Zähler `versionCode` ist Haupt × 10000 + Neben × 100 + Fehler (0.4.1 → 401). Eine niedrigere Version lässt sich nicht über eine höhere installieren.
 
 **Voraussetzungen am Gerät:** Android 8.0, Chrome bzw. WebView ab Version 120. Ist sie älter, erscheint `web/webview-hinweis.html` statt der Oberfläche.
 
+**Lizenzen:** Kommt ein Android-Baustein dazu oder fällt weg, `web/lizenzen.txt` anpassen. Liste der Bausteine: `cd android && bash gradlew :app:dependencies --configuration releaseRuntimeClasspath`.
+
 **Daten:** privater Speicher der App, beim Deinstallieren gelöscht, keine Google-Sicherung.
 
-**Stand (0.4.0):** erprobt auf dem Samsung Galaxy Tab A (Android 8.1, Chrome 138): Start 1,4–1,6 s, Musik, Dateidialoge, eigene Töne, Warnung beim Wechsel des Audio-Ausgangs, Wiederherstellung und Update ohne Datenverlust. Sofort ausgelöste Töne (Testton, Nachhol-Buzzer) kommen dort rund 170 ms später; vorausgeplante Signale sind nicht betroffen.
+**Stand (0.4.0):** erprobt auf dem Samsung Galaxy Tab A (Android 8.1, Chrome 138): Start rund 1,5 s, Musik, Dateidialoge, eigene Töne, Warnung beim Wechsel des Audio-Ausgangs, Wiederherstellung und Update ohne Datenverlust. Sofort ausgelöste Töne (Testton, Nachhol-Buzzer) kommen dort rund 170 ms später; vorausgeplante Signale sind nicht betroffen.
 
 ---
 

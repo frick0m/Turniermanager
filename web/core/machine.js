@@ -98,7 +98,10 @@ const handlers = {
   [EventType.TOURNAMENT_SET_DATE]: withTournament((t, { payload }) => tm.setTournamentDate(t, payload.date)),
 
   // Standby bzw. Hintergrund (9.2): laufender Spieltimer pausiert; nach dem Aufwachen bleibt er pausiert.
-  [EventType.SYSTEM_SUSPEND]: (state, { at }) => {
+  // Nur der Hintergrund wird vermerkt: Er endet sicher mit einem Vordergrund-Ereignis, den Standby
+  // erkennt der Kern auch ohne Ereignis an der Takt-Lücke.
+  [EventType.SYSTEM_SUSPEND]: (current, { at, payload }) => {
+    const state = payload?.background ? { ...current, inBackground: true } : current;
     if (!state.tournament || !tm.isGameRunning(state.tournament)) return { state };
     return {
       state: {
@@ -109,7 +112,8 @@ const handlers = {
     };
   },
 
-  [EventType.SYSTEM_RESUME]: (state, { at }) => {
+  [EventType.SYSTEM_RESUME]: (current, { at }) => {
+    const state = current.inBackground ? { ...current, inBackground: false } : current;
     const { interruption } = state;
     if (interruption?.kind !== InterruptionKind.STANDBY || interruption.sinceWall === undefined) return { state };
     return { state: { ...state, interruption: { ...interruption, durationMs: Math.max(0, at.wall - interruption.sinceWall) } } };
@@ -175,7 +179,9 @@ function passTime(state, at) {
       };
     }
     const elapsed = tm.advanceTime(tournament, previous?.mono ?? null, at.mono);
-    const clockEnd = clockBlocks.checkClockBlockEnd(elapsed.tournament, previous?.wall ?? null, at.wall, gap.kind === GapKind.NONE);
+    // Ein im Hintergrund erreichtes 00:00 bleibt stumm (9.2, 5.7).
+    const continuous = gap.kind === GapKind.NONE && !state.inBackground;
+    const clockEnd = clockBlocks.checkClockBlockEnd(elapsed.tournament, previous?.wall ?? null, at.wall, continuous);
     tournament = clockEnd.tournament;
     signals.push(...elapsed.signals, ...clockEnd.signals);
   }

@@ -8,10 +8,13 @@ import {
   LEAD_STEPS_MS, SIGNAL_KINDS, SIGNAL_LABELS, sameSoundForBoth,
 } from '../runtime/signalSettings.js';
 import * as q from '../core/queries.js';
+import { openDialog } from './dialog.js';
 import { button, el, setHidden, setText } from './dom.js';
 import { createControlBar } from './controlBar.js';
 
 const FILE_VALUE = 'file';
+/** Lizenztexte der mitgelieferten fremden Bausteine. */
+const LICENSES_URL = 'lizenzen.txt';
 /** Dauer des harten Aufblinkens im Latenztest (E10): an, dann sofort aus. */
 const LATENCY_BLINK_MS = 120;
 const LATENCY_SOUND_LABELS = Object.freeze({
@@ -233,6 +236,16 @@ export function createSettingsView({
     }
   }, { class: 'small-button', testid: 'export-log' });
   setHidden(saveLog, true);
+  const showLicenses = button('Lizenzen anzeigen …', async () => {
+    try {
+      const response = await fetch(LICENSES_URL);
+      if (!response.ok) throw new Error(`Datei fehlt (${response.status})`);
+      const content = el('pre', { class: 'dialog-document', text: await response.text(), attrs: { tabindex: '0' }, dataset: { testid: 'licenses' } });
+      await openDialog({ title: 'Lizenzen', content, actions: [], cancelLabel: 'Schließen' });
+    } catch (error) {
+      showHint(`Lizenzen konnten nicht angezeigt werden: ${error.message}`);
+    }
+  }, { class: 'small-button', testid: 'show-licenses' });
 
   const root = el('section', { class: 'settings-view', dataset: { testid: 'settings-view' } }, [
     el('div', { class: 'editor-head' }, [
@@ -270,6 +283,7 @@ export function createSettingsView({
       el('p', { class: 'field-help', text: 'Zeitliche Steuerung von Eishockey-Turnieren – offline, ohne Konto und ohne Cloud. Open Source unter der MIT-Lizenz, vereinsneutral.' }),
       el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Protokoll' }), openLog, saveLog]),
       el('p', { class: 'field-help', text: 'Technisches Protokoll mit Signalen, Bedienschritten und Fehlern, ohne Turnierinhalte. Bei Problemen mit Signalen zuerst dort nachsehen.' }),
+      el('div', { class: 'setting-row' }, [el('span', { class: 'field-label', text: 'Fremde Bausteine' }), showLicenses]),
     ]),
   ]);
 

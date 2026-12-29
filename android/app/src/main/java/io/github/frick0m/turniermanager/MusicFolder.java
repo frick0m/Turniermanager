@@ -51,9 +51,11 @@ final class MusicFolder {
 
     /** Übernimmt den Ordner dauerhaft (auch nach einem Neustart) und gibt den bisherigen frei. */
     void choose(Uri tree) {
+        // Name zuerst: Scheitert das Lesen, bleibt keine Freigabe zurück.
+        String name = Documents.displayName(resolver, rootOf(tree));
         resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         Uri previous = uri();
-        store.edit().putString(KEY_URI, tree.toString()).putString(KEY_NAME, Documents.displayName(resolver, rootOf(tree))).commit();
+        store.edit().putString(KEY_URI, tree.toString()).putString(KEY_NAME, name).commit();
         tracks = Collections.emptyMap();
         if (previous != null && !previous.equals(tree)) release(previous);
     }

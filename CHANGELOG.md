@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.4.1] – 2026-12-29
+
+Korrekturen nach einer Gesamtprüfung von 0.4.0. Noch nicht in der Halle abgenommen.
+
+### Behoben
+- Android: Der Export eines großen Protokolls (oder einer sehr großen Playlist) konnte die App beenden.
+- Android: Läuft eine Pause ab, während die App im Hintergrund ist, ertönt kein Endsignal mehr.
+- Android: Eigene Töne und Logos lassen sich auch über „Audio“ bzw. „Bilder“ im Auswahldialog wählen, wenn dort die Dateiendung fehlt.
+- Android: Ein unerwarteter Fehler einer fremden Datei-App beendet den Turniermanager nicht mehr. Scheitert die Wahl des Musikordners, bleibt keine Freigabe zurück.
+- Ein laufender Latenztest endet, wenn die App in den Hintergrund oder das Gerät in den Standby geht.
+- Die Symbole der Musiktasten sind auch im Hochkontrastmodus von Windows zu sehen.
+- Das Datum `29120026` wird abgelehnt und nicht mehr als 2026 gelesen.
+
+### Hinzugefügt
+- **Einstellungen → Über → Lizenzen anzeigen …** mit den Lizenztexten der fremden Bausteine.
+- Der Hinweis bei zu alter WebView sagt auch, was zu tun ist, wenn Chrome schon aktuell ist.
+
 ## [0.4.0] – 2026-12-29
 
 Erste Version für Android, erprobt auf einem Samsung Galaxy Tab A mit Android 8.1. Noch nicht in der Halle abgenommen.

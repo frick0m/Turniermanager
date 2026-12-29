@@ -14,7 +14,7 @@ describe('Datums- und Uhrzeiteingabe im Editor (8.3)', () => {
   });
 
   it('lehnt unmögliche und mehrdeutige Daten ab', () => {
-    for (const input of ['31022026', '29022027', '00122026', '29132026', '2912', '2912026', '20261229', '29.122026', '', 'abc']) {
+    for (const input of ['31022026', '29022027', '29120026', '00122026', '29132026', '2912', '2912026', '20261229', '29.122026', '', 'abc']) {
       assert.equal(parsePlanDate(input), null, input);
     }
   });

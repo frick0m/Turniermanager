@@ -209,6 +209,15 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Signierte App 0.4.0 (`ca6e7e6`) auf dem Galaxy Tab A:** vom Nutzer gebaut, installiert und eingerichtet. Dieselbe App als Update darüber installiert: Turnier, Spiel mit Restzeit (19:55, pausiert) und Logo erhalten (AT11). Ein Update auf eine höhere Version steht noch aus.
 - **Noch offen am Tablet:** Playlist nach dem Update, Anruf (AT3), Wegwischen aus der Übersicht (AT5), Playlist-Import (AT7), Flugmodus (AT10).
 
+**Schritt 5 – Korrekturen 0.4.1 nach Gesamtprüfung (29.12.2026):**
+- **Speichern-Dialog:** Der Text liegt während des Dialogs in einer Zwischendatei im App-Cache. Vorher sicherte Capacitor ihn im Zustand der App; ab rund 1 MB beendet Android die App. Auf dem Galaxy Tab A nachgestellt (Protokoll mit 833.360 Zeichen): 0.4.0 stürzt ab, 0.4.1 nicht; die Zwischendatei ist nach dem Dialog gelöscht.
+- **Hintergrund:** Läuft eine Pause dort ab, bleibt das Endsignal stumm (9.2); ein laufender Latenztest endet. Beides auf dem Galaxy Tab A geprüft.
+- **Eigene Töne und Logo ohne Dateiendung** (Auswahl über „Audio“ bzw. „Bilder“): Der gemeldete Dateityp bestimmt die Endung.
+- **Lizenzen:** Texte der fremden Bausteine in `web/lizenzen.txt`, angezeigt unter „Über“.
+- **Bekannte Grenze:** Beendet Android die App, während ein Auswahldialog offen ist, geht die Auswahl ohne Meldung verloren. Dann die Auswahl wiederholen.
+- **Vom Nutzer am Galaxy Tab A geprüft:** großes Protokoll gespeichert, eigener Ton über „Audio“ gewählt.
+- **Noch offen am Tablet:** signierte 0.4.1 als Update über 0.4.0 (AT11).
+
 ## Testpunkte
 
 - AT1 (A1): Oberfläche lädt unter `https://localhost` ohne CSP- oder Modulfehler.

@@ -163,6 +163,21 @@ describe('Standby (9.2)', () => {
     assert.equal(q.interruptionInfo(d.state), null);
   });
 
+  it('Hintergrund: ein dort erreichtes 00:00 im Pausenblock löst kein Endsignal aus', () => {
+    const d = createDriver({ wall: wallAt(11, 14) }).load().dispatch(E.SYSTEM_SUSPEND, { background: true });
+    assert.equal(q.levelTargets(d.state).signal, null, 'nichts vorausplanen');
+    d.advance(2 * MIN).dispatch(E.SYSTEM_RESUME).advance(MIN);
+    assert.deepEqual(d.takeSignals(), []);
+  });
+
+  it('Rückkehr aus dem Hintergrund vor 00:00: Endsignal ertönt normal', () => {
+    const d = createDriver({ wall: wallAt(11, 14) }).load().dispatch(E.SYSTEM_SUSPEND, { background: true });
+    d.advance(10 * SEC).dispatch(E.SYSTEM_RESUME);
+    assert.match(q.levelTargets(d.state).signal, /^end\|/);
+    d.advance(2 * MIN);
+    assert.equal(d.takeSignals().length, 1);
+  });
+
   it('Hinweis lässt sich schließen', () => {
     const d = runningGame().dispatch(E.SYSTEM_SUSPEND).dispatch(E.INTERRUPTION_DISMISS);
     assert.equal(q.interruptionInfo(d.state), null);

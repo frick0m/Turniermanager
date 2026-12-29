@@ -229,7 +229,7 @@ step "Bau"
 (cd android && bash gradlew --no-daemon --console=plain "$gradleTask")
 
 step "Berechtigungen"
-permissions="$("$buildTools/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p")"
+permissions="$("$buildTools/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p")"
 unexpected="$(grep -Ev "$ALLOWED_PERMISSIONS" <<< "$permissions" || true)"
 [[ -z "$unexpected" ]] || fail "Die App verlangt unerwartete Berechtigungen:"$'\n'"$unexpected"
 echo "Keine Berechtigungen gegenüber dem System, auch kein Internet."

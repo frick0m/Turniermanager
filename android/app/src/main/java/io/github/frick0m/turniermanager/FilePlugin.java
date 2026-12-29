@@ -27,7 +27,8 @@ abstract class FilePlugin extends Plugin {
             call.reject(e.getMessage(), "INVALID_ARGUMENT");
         } catch (NoSuchFileException e) {
             call.reject("Datei nicht gefunden", "NOT_FOUND");
-        } catch (IOException | SecurityException e) {
+        } catch (IOException | RuntimeException e) {
+            // Fremde Datei-Apps können beliebige Fehler auslösen; keiner davon darf die App beenden.
             call.reject("Dateizugriff fehlgeschlagen: " + e.getMessage(), "STORAGE_FAILED");
         }
     }

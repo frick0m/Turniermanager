@@ -99,7 +99,7 @@ const CLOCK_SIGNAL_GRID_MS = 10;
 /**
  * Nächstes Signal, das im Audiosystem vorausgeplant werden kann (11.5 Nr. 7):
  * nächste offene Buzzer-Marke bzw. 00:00 bei laufendem Spieltimer, oder das
- * Endsignal eines scharfen Pausen-Countdowns. { kind, key, atMono } oder null.
+ * Endsignal eines scharfen Pausen-Countdowns (nicht im Hintergrund, 9.2). { kind, key, atMono } oder null.
  */
 export function upcomingSignal(state) {
   const t = state.tournament;
@@ -115,7 +115,7 @@ export function upcomingSignal(state) {
     if (!tm.activeEndSignalEnabled(t)) return null;
     return { ...tm.endSignal(run.id, run.game.endCount + 1), atMono: timer.anchorMono + timer.remainingMs };
   }
-  if (run?.clock?.endArmed && tm.activeEndSignalEnabled(t) && state.ticks.last) {
+  if (run?.clock?.endArmed && !state.inBackground && tm.activeEndSignalEnabled(t) && state.ticks.last) {
     const { targetMs } = clockBlocks.nextBlockTarget(t);
     const offset = state.ticks.last.wall - state.ticks.last.mono;
     const atMono = Math.round((targetMs - offset) / CLOCK_SIGNAL_GRID_MS) * CLOCK_SIGNAL_GRID_MS;

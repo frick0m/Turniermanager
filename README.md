@@ -4,7 +4,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** im Nachwu
 
 Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltyschießen. Er zeigt die Spielzeit groß an und gibt den Reihenwechsel-Buzzer und das Endsignal über die Hallenanlage aus. In den Pausen kann er Musik spielen. Mannschaften, Ergebnisse und Tabellen gibt es bewusst nicht, ebenso keine Cloud und kein Konto: Alles läuft lokal auf dem Gerät des Zeitnehmers.
 
-> **Stand:** Testversion `0.4.0` für Windows, Linux und Android, noch nicht in der Halle abgenommen. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
+> **Stand:** Testversion `0.4.1` für Windows, Linux und Android, noch nicht in der Halle abgenommen. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
 
 ---
 
@@ -157,7 +157,7 @@ Ohne Flatpak liegen die Daten unter `~/.config/Turniermanager/`. Die App wird ni
 
 1. `Turniermanager-<Version>-android.apk` auf das Tablet kopieren (USB-Kabel oder Speicherkarte) und dort im Dateimanager antippen.
 2. Beim ersten Mal erlaubt man dem Dateimanager einmalig „Unbekannte Apps installieren“. Play Protect kann warnen, weil die App nicht aus dem Play Store stammt.
-3. Unter Android 7 bis 9 **Chrome nicht deaktivieren**: Es liefert die Anzeige der App.
+3. Unter Android 8 und 9 **Chrome nicht deaktivieren**: Es liefert die Anzeige der App.
 
 **Update:** die neue APK genauso installieren, ohne die alte App vorher zu entfernen. Pläne und Einstellungen bleiben erhalten. Beim Deinstallieren werden sie gelöscht.
 
@@ -210,7 +210,7 @@ Voraussetzungen: [Node.js](https://nodejs.org/) 22 oder neuer und Git.
 ```bash
 git clone https://github.com/frick0m/Turniermanager.git
 cd Turniermanager
-npm install
+npm ci
 ```
 
 **Windows:** `Build.cmd` doppelklicken. Das Skript
@@ -286,3 +286,5 @@ Doc/            Dokumentation und Arbeitsdokumente
 [MIT](LICENSE) © 2026 frick0m
 
 Die eingebauten Signaltöne erzeugt die App selbst per Klangsynthese. Es werden keine fremden Tondateien, Musikstücke oder Logos mitgeliefert.
+
+Die Android-App enthält fremde Open-Source-Bausteine. Ihre Lizenztexte stehen in [web/lizenzen.txt](web/lizenzen.txt) und in der App unter **Einstellungen → Über → Lizenzen anzeigen …**. Den Windows- und Linux-Paketen liegen die Lizenztexte von Electron und Chromium bei.

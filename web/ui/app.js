@@ -258,6 +258,8 @@ export function mountApp(root, {
     flashSignal: (kind) => flash.show(kind),
     /** Rückfrage nach der Wiederherstellung eines Stands von einem anderen Tag (4.2). */
     askAfterRestore: (savedAt) => actions.askAfterRestore(savedAt),
+    /** Beendet einen laufenden Latenztest ohne Übernahme (Hintergrund bzw. Standby, 9.2). */
+    stopLatencyTest: () => settingsView.leave(),
     /** Startet die Darstellung (nach dem Bereitstellen der Pläne). */
     async start() {
       await picker.refresh();

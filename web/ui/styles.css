@@ -313,6 +313,13 @@ button.danger { border-color: var(--danger); }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .dialog-title { margin-top: 0; }
 .dialog-line { font-size: 1.1rem; }
+.dialog-document {
+  max-height: 55vh;
+  margin: 0;
+  overflow: auto;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
 .dialog-actions { display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; }
 .dialog-button { font-weight: 600; }
 .dialog-button.primary { background: var(--accent); border-color: var(--accent); }
@@ -575,6 +582,10 @@ button.danger { border-color: var(--danger); }
   height: 1.1em;
   margin: 0 auto;
   background: currentColor;
+}
+/* Im Hochkontrastmodus ersetzt das System Hintergrundfarben, die Symbole wären sonst unsichtbar. */
+@media (forced-colors: active) {
+  [data-icon]::before { forced-color-adjust: none; background: ButtonText; }
 }
 [data-icon="play"]::before { clip-path: polygon(16% 5%, 94% 50%, 16% 95%); }
 [data-icon="pause"]::before { clip-path: polygon(14% 8%, 40% 8%, 40% 92%, 14% 92%, 14% 8%, 60% 8%, 86% 8%, 86% 92%, 60% 92%, 60% 8%); }

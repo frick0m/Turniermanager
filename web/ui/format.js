@@ -131,7 +131,7 @@ export function parsePlanDate(text) {
   if (german) [, day, month, year] = german.map(Number);
   else if (digits) {
     [, day, month, year] = digits.map(Number);
-    if (year < 100) year += 2000;
+    if (digits[3].length === 2) year += 2000;
   }
   else if (iso) [, year, month, day] = iso.map(Number);
   else return null;

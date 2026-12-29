@@ -80,7 +80,7 @@ public class LocalMediaPlugin extends FilePlugin {
         runInBackground(call, () -> {
             if (uri == null) return status("cancelled");
             ContentResolver resolver = getContext().getContentResolver();
-            String name = Documents.displayName(resolver, uri);
+            String name = MediaTypes.withExtension(Documents.displayName(resolver, uri), resolver.getType(uri));
             try (InputStream content = Documents.open(resolver, uri)) {
                 String id = userFiles.add(call.getString("kind"), name, content);
                 return status("ok").put("file", new JSObject().put("id", id).put("name", name));

@@ -544,6 +544,11 @@ async function runUiFlow(contents) {
   check(/^Version \d+\.\d+\.\d+ · Plattform electron$/.test(await u.text('about-version')), 'Version unter „Über“ angezeigt (11.3)', await u.text('about-version'));
   // Nur vorhanden, nicht klicken: Der Knopf öffnet ein Explorer-Fenster.
   check(await u.visible('open-log-folder'), 'Knopf „Protokollordner öffnen“ unter „Über“');
+  await u.click('show-licenses');
+  await wait(300);
+  check(/SQLCipher[\s\S]*Apache License/.test(await u.text('licenses') ?? ''), 'Lizenzen fremder Bausteine unter „Über“ (11.3)');
+  await u.click('dialog-cancel');
+  await wait(100);
   const smallInSettings = await smallControls(u);
   check(smallInSettings.length === 0, 'Einstellungen: alle Bedienelemente mindestens 64 × 64 px (10)', smallInSettings.join(', '));
   check(!(await u.visible('app-logo')) && await u.text('settings-logo-name') === 'kein eigenes Logo', 'Ohne eigenes Logo nur der Titel in der Kopfzeile (10.2)');

@@ -18,7 +18,7 @@ export const EventType = Object.freeze({
   RUNTIME_RESTORE: 'runtime/restore',
   /** Datum der Turnierkopie setzen – Datumsprüfung nach „Fortsetzen“, keine Korrektur (4.2). payload: { date } */
   TOURNAMENT_SET_DATE: 'tournament/setDate',
-  /** System geht in Standby bzw. App in den Hintergrund (9.2). */
+  /** System geht in Standby bzw. App in den Hintergrund (9.2): { background?: boolean }. */
   SYSTEM_SUSPEND: 'system/suspend',
   /** System ist aus dem Standby zurück bzw. App wieder im Vordergrund (9.2). */
   SYSTEM_RESUME: 'system/resume',

@@ -76,7 +76,8 @@ console.log(`Version ${version}, Commit ${commit}, ${forLinux ? 'Linux' : 'Windo
 
 if (!existsSync(path.join(REPO_ROOT, 'node_modules'))) {
   step('Abhängigkeiten installieren');
-  run('npm', ['install']);
+  // „ci“ statt „install“: ändert package-lock.json nie, sonst gälte der Stand danach als nicht committet.
+  run('npm', ['ci']);
 }
 
 step('Tests');

@@ -275,7 +275,8 @@ platform.system.onLifecycle((event) => {
   if (event === LifecycleEvent.SUSPEND || event === LifecycleEvent.BACKGROUND) {
     // Musik im Hintergrund bzw. Standby sofort stoppen (7.3).
     music.stopImmediately();
-    loggedStore.dispatch(EventType.SYSTEM_SUSPEND);
+    ui.stopLatencyTest();
+    loggedStore.dispatch(EventType.SYSTEM_SUSPEND, { background: event === LifecycleEvent.BACKGROUND });
     persistence.saveNow();
   } else if (event === LifecycleEvent.RESUME || event === LifecycleEvent.FOREGROUND) {
     loggedStore.dispatch(EventType.SYSTEM_RESUME);
