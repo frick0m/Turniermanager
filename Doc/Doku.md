@@ -16,7 +16,7 @@ Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importiere
 
 Noch nicht enthalten:
 - Rest der Android-Prüfliste (`Doc/Android.md`, Schritt 4)
-- Startzeit auf dem Windows-Reservegerät und Abnahmetest mit Stadionuhr (Phase 5, Teil 5)
+- Startzeit auf dem Windows-Reservegerät und Abnahmetest mit Stadionuhr (Phase 5, Teil 5), Protokoll zum Ausdrucken in `Doc/Abnahmetest.md`
 
 ---
 

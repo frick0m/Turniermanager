@@ -275,6 +275,7 @@ Doc/            Dokumentation und Arbeitsdokumente
 | [Turniermanager_Spezifikation_v1.5.md](Turniermanager_Spezifikation_v1.5.md) | maßgebliche fachliche Spezifikation |
 | [Doc/Kurzanleitung.md](Doc/Kurzanleitung.md) | eine Seite für Zeitnehmer, zum Ausdrucken |
 | [Doc/Doku.md](Doc/Doku.md) | Projektstand, Build, Protokoll, Hinweise |
+| [Doc/Abnahmetest.md](Doc/Abnahmetest.md) | Protokoll für den Abnahmetest mit Stadionuhr, zum Ausdrucken |
 | [Doc/Teil5.md](Doc/Teil5.md) | Windows-Build, Signal-Vorlauf, Abnahmetest |
 | [Doc/Linux.md](Doc/Linux.md) | Linux-Build |
 | [Doc/Android.md](Doc/Android.md) | Android-App: Entscheidungen, Umsetzung, Prüfliste |
