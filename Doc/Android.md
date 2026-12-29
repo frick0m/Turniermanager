@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Entwurf. Die Definition ist offen (siehe „Offene Punkte“).** Umgesetzt wird erst, wenn der Nutzer die Definition für fertig erklärt. Nach Spezifikation 13 ist Android Phase 6 und folgt erst nach dem Abnahmetest (Teil 5, Paket 6). Vorgezogen wird nur die Erkundung A1 (Entscheidung 1).
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–9), A1 erledigt. Die Umsetzung (A2–A8) folgt nach Version 1.0.0.** Nach Spezifikation 13 ist Android Phase 6 und folgt erst nach dem Abnahmetest (Teil 5, Paket 6). Vorgezogen wird nur die Erkundung A1 (Entscheidung 1).
 
 ## Ist-Zustand
 
@@ -87,7 +87,10 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Entwurf. Die Definition ist offen (
   - Home-Taste: Musik stoppt 9 ms nach dem `pause`-Ereignis und bleibt nach der Rückkehr aus.
   - Für A5 zu beachten: Bei Range-Anfragen überspringt die WebView den Anfang des Streams selbst, das Plugin muss ihn ab Dateianfang liefern. Eine Anfrage mit festem Ende (`bytes=1000-1999`) liefert trotzdem alles bis zum Dateiende; fürs Abspielen und Spulen unerheblich, im endgültigen Plugin den Stream am Ende begrenzen.
 - **Mehrere Benutzerkonten auf dem Tablet:** `adb` klappt nur im Eigentümerkonto (Benutzer 0). Dateien und Ordnerfreigaben gelten je Konto.
-- **Noch offen in A1:** Latenztest mit dem Ohr, Sperren per Ein-/Aus-Taste.
+- **Latenztest (Nutzer, 29.12.2026):** Ton und Blinken fallen am Tablet zusammen; die gemeldete Ausgabelatenz ist also brauchbar.
+- **Ein-/Aus-Taste (Nutzer, 29.12.2026):** Ein laufendes Spiel ist nach dem Aus- und Einschalten des Bildschirms pausiert.
+
+**A1 abgeschlossen (29.12.2026):** Das Galaxy Tab A eignet sich, und kein Ergebnis spricht gegen Capacitor.
 
 ### A2. Bau-Umgebung
 - Skript `build-android.sh` neben `build-linux.sh` (Vorschlag: Fedora-VM, A-O2): prüft JDK und Android-SDK, nennt fehlende Pakete und installiert nur nach Rückfrage; dann `npm test`, `npx cap sync android`, Gradle-Build der signierten APK und Ablage in `Turniermanager-Builds/<Version> (<Commit>)/` wie die anderen Pakete.
@@ -129,18 +132,31 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Entwurf. Die Definition ist offen (
 
 - **A-O1 – Reihenfolge (entschieden, siehe Entscheidung 1):** Android nach Spezifikation erst nach dem Abnahmetest (Phase 6). Vorschlag: zuerst den Abnahmetest mit Windows bzw. Linux abschließen (1.0.0), dann Android. Alternative: nur A1 (Erkundung) vorziehen, weil sie klein ist und früh zeigt, ob das Tablet taugt.
 - **A-O2 – Bau-Umgebung (entschieden, siehe Entscheidung 2):** Vorschlag: Fedora-VM mit JDK und den Android-Kommandozeilenwerkzeugen, ohne Android Studio (Linux-Build läuft dort schon, Windows bleibt unberührt). Alternative: Android Studio unter Windows (etwa 10 GB, wahrscheinlich Administratorrechte). Zum Debuggen der WebView (`chrome://inspect`) unter Windows zusätzlich die kleinen „platform-tools“ (`adb`) als ZIP ohne Installation.
-- **A-O3 – Mindestversion:** Vorschlag: Android 8.0 (API 26) als `minSdkVersion` und eine WebView ab Version 120. Ist sie älter, zeigt die App beim Start einen Hinweis („Chrome bzw. Android System WebView aktualisieren oder aktivieren“) und protokolliert die Version. Alternative: nur Capacitor-Standard (API 24) ohne eigene Prüfung.
-- **A-O4 – Capacitor-Version:** Vorschlag: die bei Beginn aktuelle Hauptversion, exakt festgelegt, Anheben höchstens einmal pro Saison (wie Electron).
-- **A-O5 – Protokoll unter Android:** Vorschlag: Knopf „Protokoll exportieren“ unter „Über“ statt „Protokollordner öffnen“ (Speichern-Dialog des Systems). `openLogFolder` meldet unter Android `unavailable` wie die Speicher-Implementierung.
-- **A-O6 – Musik:** Vorschlag: Ordner per SAF und Auslieferung über das Plugin (A5). Alternative, falls A1 das als zu aufwendig zeigt: Titel einmal in den App-Speicher kopieren (einfacher, braucht aber doppelten Speicherplatz).
-- **A-O7 – Bildschirmausrichtung:** Vorschlag: Querformat festlegen, damit sich die Anzeige im Spiel nicht beim Anfassen des Tablets dreht. Alternative: beide Ausrichtungen wie am Desktop (Hochformat ist in Spezifikation 10 berücksichtigt).
-- **A-O8 – Signaturschlüssel:** Wo liegt der Schlüssel, wo die Sicherung (z. B. Passwortmanager plus USB-Stick)? Der Schlüssel liegt nie im Repository und nie in der VM-Sicherung allein.
-- **A-O9 – Testgerät für neuere Android-Versionen:** Nur das Galaxy Tab A (8.1) oder zusätzlich ein Gerät mit aktuellem Android (z. B. ein Handy), um Unterschiede früh zu sehen?
+- **A-O3 – Mindestversion (entschieden, siehe Entscheidung 3):** Vorschlag: Android 8.0 (API 26) als `minSdkVersion` und eine WebView ab Version 120. Ist sie älter, zeigt die App beim Start einen Hinweis („Chrome bzw. Android System WebView aktualisieren oder aktivieren“) und protokolliert die Version. Alternative: nur Capacitor-Standard (API 24) ohne eigene Prüfung.
+- **A-O4 – Capacitor-Version (entschieden, siehe Entscheidung 4):** Vorschlag: die bei Beginn aktuelle Hauptversion, exakt festgelegt, Anheben höchstens einmal pro Saison (wie Electron).
+- **A-O5 – Protokoll unter Android (entschieden, siehe Entscheidung 5):** Vorschlag: Knopf „Protokoll exportieren“ unter „Über“ statt „Protokollordner öffnen“ (Speichern-Dialog des Systems). `openLogFolder` meldet unter Android `unavailable` wie die Speicher-Implementierung.
+- **A-O6 – Musik (entschieden, siehe Entscheidung 6):** Vorschlag: Ordner per SAF und Auslieferung über das Plugin (A5). Alternative, falls A1 das als zu aufwendig zeigt: Titel einmal in den App-Speicher kopieren (einfacher, braucht aber doppelten Speicherplatz).
+- **A-O7 – Bildschirmausrichtung (entschieden, siehe Entscheidung 7):** Vorschlag: Querformat festlegen, damit sich die Anzeige im Spiel nicht beim Anfassen des Tablets dreht. Alternative: beide Ausrichtungen wie am Desktop (Hochformat ist in Spezifikation 10 berücksichtigt).
+- **A-O8 – Signaturschlüssel (entschieden, siehe Entscheidung 8):** Wo liegt der Schlüssel, wo die Sicherung (z. B. Passwortmanager plus USB-Stick)? Der Schlüssel liegt nie im Repository und nie in der VM-Sicherung allein.
+- **A-O9 – Testgerät für neuere Android-Versionen (entschieden, siehe Entscheidung 9):** Nur das Galaxy Tab A (8.1) oder zusätzlich ein Gerät mit aktuellem Android (z. B. ein Handy), um Unterschiede früh zu sehen?
 
 ## Entscheidungen
 
 1. **(A-O1) Reihenfolge (29.12.2026):** Nur die Erkundung A1 wird vorgezogen (Probe-App außerhalb des Repositorys, Galaxy Tab A). A2 bis A8 folgen erst nach dem Abnahmetest und Version 1.0.0. Grund: Der Abnahmetest hat noch keinen Termin, und A1 zeigt mit wenig Aufwand früh, ob das Tablet bei Ton, Musik und Leistung taugt.
 2. **(A-O2) Bau-Umgebung (29.12.2026):** Gebaut wird auf der Fedora-VM mit JDK und den Android-Kommandozeilenwerkzeugen, ohne Android Studio. Das Galaxy Tab A ist laut Nutzer per USB mit der VM verbunden, USB-Debugging ist aktiviert. Installation der APK und Fehlersuche laufen deshalb mit `adb` von der VM aus; `adb` unter Windows ist nicht nötig. JDK und SDK werden erst vor A1 und nach gesonderter Freigabe installiert.
+3. **(A-O3) Mindestversion (29.12.2026):** Android 8.0 (API 26) und WebView ab Version 120. Ist die WebView älter, zeigt die App beim Start statt der Oberfläche einen Hinweis („Chrome bzw. Android System WebView aktualisieren oder aktivieren“) und protokolliert die Version. Umsetzung über Capacitors Einstellung `android.minWebViewVersion` mit eigener Hinweisseite; ob das auf dem Galaxy Tab A bei deaktiviertem Chrome (WebView 69) greift, wird bei der Umsetzung geprüft.
+4. **(A-O4) Capacitor-Version (29.12.2026):** Die bei Beginn der Umsetzung aktuelle Hauptversion (derzeit 9), exakt festgelegt, Anheben höchstens einmal pro Saison (wie Electron). Capacitor 9 braucht auf der Fedora-VM Node 24 und die Android-Plattform 37; Node 24 wird nur für den Android-Bau eingerichtet, der Linux-Build bleibt unverändert. Musik-Plugin und SQLite aus der Probe (Capacitor 8.7.2) werden damit kurz nachgeprüft.
+5. **(A-O5) Protokoll (29.12.2026):** Unter Android steht unter „Über“ der Knopf „Protokoll exportieren“ statt „Protokollordner öffnen“. Er speichert die Protokolldatei über den Speichern-Dialog des Systems an einen Ort, den der Nutzer wählt. `openLogFolder` meldet unter Android `unavailable`. Der Export ist eine neue Methode der Plattformschnittstelle und kommt deshalb in derselben Änderung in den Vertrag, alle Implementierungen und den Vertragstest.
+6. **(A-O6) Musik (29.12.2026):** Der Nutzer wählt den Musikordner einmal per SAF, die App spielt die Titel direkt daraus ab (Auslieferung über das eigene Plugin, A5). Nur lesender Zugriff auf genau diesen Ordner, kein Kopieren in den App-Speicher. Vorlage ist das in A1 erprobte Plugin; der Stream wird bei Range-Anfragen mit festem Ende noch begrenzt.
+7. **(A-O7) Bildschirmausrichtung (29.12.2026):** Unter Android fest Querformat, in beide Richtungen drehbar (`sensorLandscape`). Die Hochformat-Darstellung der Oberfläche bleibt erhalten. Zu beachten: Ab Android 16 ignoriert das System solche Vorgaben auf großen Bildschirmen, wenn die App für API 36 oder neuer gebaut ist; auf solchen Tablets kann sich die Anzeige also trotzdem drehen. Mit den vorhandenen Geräten nicht prüfbar (Entscheidung 9).
+8. **(A-O8) Signaturschlüssel (29.12.2026):**
+   - Schlüsseldatei auf der Fedora-VM im Benutzerordner, außerhalb des Repositorys, nur für den eigenen Benutzer lesbar.
+   - Passwort im Passwortmanager des Nutzers. Der Nutzer gibt es beim Erzeugen und beim Bau selbst ein; es wird nirgends gespeichert. Der Passwortmanager muss dafür nicht auf der VM installiert sein.
+   - Zwei Sicherungen der Schlüsseldatei: im Passwortmanager und auf einem USB-Stick, der nicht am PC steckt.
+   - Erzeugt wird der Schlüssel erst bei der Umsetzung (A2). Vor der ersten Auslieferung wird geprüft, dass sich eine Sicherung wirklich öffnen lässt.
+9. **(A-O9) Testgerät (29.12.2026):** Testgerät ist nur das Galaxy Tab A, dort läuft die vollständige Prüfliste. Der Nutzer probiert die fertige APK zusätzlich selbst auf seinem Handy (Galaxy A54) aus. Das prüft Installation und Funktion unter neuerem Android, nicht die Darstellung: Für Handy-Bildschirme ist die Oberfläche nicht ausgelegt (Spezifikation 10: ab 1280 × 720). Tablets mit neuerem Android gelten als nicht erprobt.
+
+**Definition am 29.12.2026 vom Nutzer für fertig erklärt.**
 
 ## Testpunkte (Entwurf)
 
