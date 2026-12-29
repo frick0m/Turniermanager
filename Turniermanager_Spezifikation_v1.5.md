@@ -7,12 +7,13 @@
 
 ---
 
-## Nachträge zu 1.5 (17.12.2026)
+## Nachträge zu 1.5 (17. und 29.12.2026)
 
 | Bereich | Änderung | Abschnitt |
 |---|---|---|
 | Windows-Auslieferung | ZIP mit entpackter Anwendung als empfohlener Weg, weil die portable EXE wegen des Virenschutzes deutlich langsamer startet; die portable EXE bleibt zusätzlich (`Doc/Teil5.md`) | 11.3, 13, 15 |
 | Linux-Build | Vor den Abnahmetest in Phase 5 vorgezogen. Formate: Flatpak (empfohlen), `.deb` für Ubuntu/Kubuntu, AppImage und `.tar.gz`. Gebaut wird direkt unter Linux statt unter WSL2 oder Docker; die Sandbox bleibt in allen Formaten aktiv (`Doc/Linux.md`) | 11.3, 13, 15 |
+| Android-Build | Mindestversion Android 8.0 und WebView 120, bei älterer WebView ein Hinweis statt der Oberfläche; fest Querformat; gebaut unter Linux ohne Android Studio (`Doc/Android.md`) | 11.3 |
 
 ## Änderungen gegenüber 1.4
 
@@ -887,10 +888,10 @@ Die Oberfläche greift ausschließlich über die Plattformschnittstelle auf Betr
 - Die Auslieferung erfolgt ohne App-Store. Updates werden manuell eingespielt (neues ZIP, Linux-Paket bzw. APK); es gibt kein Auto-Update.
 - Die portable EXE entpackt sich bei jedem Start und startete auf dem Entwicklungsgerät wegen des Virenschutzes erst nach über 2 Minuten, das ZIP in wenigen Sekunden. Deshalb ist das ZIP der empfohlene Weg. Die Startzeit auf dem Einsatzgerät wird in Phase 5 gemessen.
 - Unter Linux bleibt die Chromium-Sandbox in allen Formaten aktiv (kein `--no-sandbox`). Das `.deb` richtet unter Ubuntu ab 24.04 das nötige AppArmor-Profil selbst ein; das Flatpak läuft in seiner eigenen Sandbox mit einzeln freigegebenen Rechten.
-- Build-Umgebung: Windows-Build unter Windows; Linux-Build direkt unter Linux (x64) mit einem Skript, das fehlende Werkzeuge nennt (unter Windows entsteht nur das `.tar.gz`); Android-Build mit Android Studio/Gradle und passendem JDK. Die Schritte und die Sicherung des Signaturschlüssels werden dokumentiert.
+- Build-Umgebung: Windows-Build unter Windows; Linux-Build direkt unter Linux (x64) mit einem Skript, das fehlende Werkzeuge nennt (unter Windows entsteht nur das `.tar.gz`); Android-Build unter Linux (x64) mit Gradle und passendem JDK, ohne Android Studio, ebenfalls mit einem Skript. Die Schritte und die Sicherung des Signaturschlüssels werden dokumentiert.
 - Der Build enthält nur Programmdateien, App-Symbol und Beispielplan (die Signaltöne werden erzeugt, 5.8). **Musik ist nie Bestandteil des Builds**; das Verzeichnis `ASSETS/` enthält nur lokales Entwicklungsmaterial und ist weder im Build noch im Repository enthalten (1.2).
 - Für Android ist ein eigener Signaturschlüssel erforderlich. Er ist sicher aufzubewahren, da ohne ihn keine Updates einer installierten APK möglich sind.
-- Die Android-Mindestversion wird in Phase 6 festgelegt.
+- Android-Mindestversion: Android 8.0 (API 26) und eine WebView ab Version 120. Ist die WebView älter, zeigt die App einen Hinweis statt der Oberfläche. Die App läuft unter Android im Querformat.
 - **Versionierung:** Versionsnummern nach dem Muster `Haupt.Neben.Fehler` (Semantic Versioning, z. B. 1.2.3), für alle Plattformen gleich. Die Version wird in der App unter „Über“ angezeigt. Je Ausgabe gibt es einen Eintrag in einer Änderungsliste (`CHANGELOG.md`). Bei Android wird zusätzlich der interne Versionszähler (`versionCode`) erhöht.
 
 ### 11.4 Codequalität

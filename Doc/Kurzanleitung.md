@@ -5,7 +5,7 @@
 ## Aufbau (vor dem ersten Spiel)
 
 1. **Netzteil** anschließen, **Audio per Kabel** mit der Lautsprecheranlage verbinden.
-2. Windows: Updates pausieren, „Nicht stören“ an, keine anderen Programme mit Ton im Vordergrund. Linux: „Nicht stören“ an (KDE und GNOME im Benachrichtigungsbereich), keine Updates während des Turniers. Android: „Nicht stören“ bzw. Flugmodus; Musikordner, eigene Töne und Logo vor dem ersten Spiel wählen, denn ein Auswahldialog pausiert ein laufendes Spiel.
+2. Windows: Updates pausieren, „Nicht stören“ an, keine anderen Programme mit Ton im Vordergrund. Linux: „Nicht stören“ an (KDE und GNOME im Benachrichtigungsbereich), keine Updates während des Turniers. Android: „Nicht stören“ bzw. Flugmodus; Musikordner, eigene Töne und Logo vor dem ersten Spiel wählen, denn ein Auswahldialog pausiert ein laufendes Spiel. Chrome nicht deaktivieren (Android 7–9), es liefert die Anzeige.
 3. App starten, **Pläne → Laden**. Bei einem Plan von einem anderen Tag fragt die App nach dem Datum.
 4. Die **Einsatz-Checkliste** in der rechten Spalte abhaken (blockiert nichts, jederzeit über den Knopf „Einsatz-Checkliste“ erreichbar).
 5. **Einstellungen → Testton** für Reihenwechsel und Endsignal, Lautstärken einstellen. Kommt der Ton am Platz hörbar zu spät: **Latenztest**, Vorlauf verstellen, bis Ton und Blinken zusammenfallen, **Übernehmen**. Musik: **Playlist …** (auch Import einer `.m3u`-Playlist).
@@ -24,7 +24,7 @@
 | Reihenwechsel | Buzzer ertönt von selbst an den Marken (Spieldauer − n × Reihenzeit) |
 | 00:00 | Endsignal ertönt (außer im Plan für das Spiel abgeschaltet, z. B. wegen Stadionsirene); danach **„Nächster Block“** |
 
-Die Tasten wirken immer, auch wenn ein Zeitfeld den Fokus hat – nur nicht in Namensfeldern und in offenen Dialogen. Ist eine Funktion gerade nicht möglich, erscheint ein deutlicher Hinweis.
+Am Tablet ohne Tastatur gibt es für alles gleichwertige Tasten auf dem Bildschirm. Die Tasten der Tastatur wirken immer, auch wenn ein Zeitfeld den Fokus hat – nur nicht in Namensfeldern und in offenen Dialogen. Ist eine Funktion gerade nicht möglich, erscheint ein deutlicher Hinweis.
 
 ## Pause zwischen den Spielen
 

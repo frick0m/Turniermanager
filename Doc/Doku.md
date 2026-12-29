@@ -10,12 +10,13 @@ Lokal laufende, **offline-fähige** Anwendung zur **zeitlichen Steuerung von Eis
 
 ## Status
 
-Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Von **Phase 5** sind Teil 1–4 umgesetzt (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Teil 5 – Windows-EXE, Signal-Vorlauf mit Latenztest und Abnahmetest mit Stadionuhr (Spezifikation 13) – ist in `Doc/Teil5.md` definiert. Umgesetzt: Berechtigungen der Oberfläche gesperrt, Startdiagnose im technischen Protokoll, Knopf „Protokollordner öffnen“; Windows-Build (ZIP und portable EXE, Startzeit auf dem Entwicklungsgerät: ZIP 3–4 s, siehe „Windows-Build“); Signal-Vorlauf und Latenztest (Paket 5). Vorgezogen und mit 0.3.0 ausgegeben: Linux-Build (Flatpak, `.deb`, AppImage, `.tar.gz`; `Doc/Linux.md`, siehe „Linux-Build“). Offen: Startzeit auf dem Einsatzgerät, Abnahmetest in der Halle.
+Phasen 0 bis 4 sind abgeschlossen (Grundlagen; Spieltimer und Blocksteuerung; Zeitplan, Turnierablauf und Planeditor; Signale; Persistenz und Robustheit). Von **Phase 5** sind Teil 1–4 umgesetzt (Musik; Logo, App-Symbol und „Über“; Touch-Oberfläche und Statusanzeigen; Einsatz-Checkliste und Kurzanleitung). Teil 5 – Windows-EXE, Signal-Vorlauf mit Latenztest und Abnahmetest mit Stadionuhr (Spezifikation 13) – ist in `Doc/Teil5.md` definiert. Umgesetzt: Berechtigungen der Oberfläche gesperrt, Startdiagnose im technischen Protokoll, Knopf „Protokollordner öffnen“; Windows-Build (ZIP und portable EXE, Startzeit auf dem Entwicklungsgerät: ZIP 3–4 s, siehe „Windows-Build“); Signal-Vorlauf und Latenztest (Paket 5). Vorgezogen und mit 0.3.0 ausgegeben: Linux-Build (Flatpak, `.deb`, AppImage, `.tar.gz`; `Doc/Linux.md`, siehe „Linux-Build“). Von **Phase 6** läuft die signierte Android-App 0.4.0 auf dem Tablet, das in der Halle eingesetzt werden soll (`Doc/Android.md`, siehe „Android-Build“). Offen: Rest der Android-Prüfliste, Startzeit auf dem Windows-Reservegerät, Abnahmetest in der Halle.
 
 Mit der App lassen sich Turnierpläne im Editor erstellen, speichern, importieren und exportieren und ein Turnier vollständig durchführen: Einstieg nach Uhrzeit mit Datumsprüfung, Countdown in Pausen (eine Pause vor einem fest angesetzten Block reicht immer bis zu dessen Beginn), Pause verlängern/verkürzen, Zeitplanabweichung, Spiele starten/pausieren/korrigieren/synchronisieren, Blockwechsel, Sprünge, Rückgängig, Plankorrektur im laufenden Turnier, Turnier zurücksetzen und beenden mit Speicher-Rückfrage, Reihenwechsel-Buzzer und Endsignal (je Spiel- und Pausenblock abschaltbar) mit optischem Doppel, wählbaren Tönen und Testton. Der Turnierstand wird laufend gespeichert und nach einem Absturz oder Neustart wiederhergestellt (ein laufendes Spiel kommt pausiert zurück, die Unterbrechungsdauer wird angezeigt); bei Standby pausiert das Spiel. Lautstärke und Tonwahl bleiben erhalten. Dazu kommen Pausenmusik aus einem wählbaren Musikordner mit Playlist (Export als JSON, Import auch aus M3U), Zufall, Wiederholen, Ausblenden und Ducking, ein optionales eigenes Logo, eine nicht modale Einsatz-Checkliste und eine druckbare Kurzanleitung (`Doc/Kurzanleitung.md`). Im Querformat passt die Turnieransicht ohne Scrollen ins Fenster (große Taste neben der Hauptzeit, Ablauf scrollt für sich).
 
 Noch nicht enthalten:
-- Startzeit auf dem Einsatzgerät und Abnahmetest mit Stadionuhr (Phase 5, Teil 5)
+- Rest der Android-Prüfliste (`Doc/Android.md`, Schritt 4)
+- Startzeit auf dem Windows-Reservegerät und Abnahmetest mit Stadionuhr (Phase 5, Teil 5)
 
 ---
 
@@ -28,8 +29,8 @@ Noch nicht enthalten:
 | 2 – Zeitplan, Turnierablauf, Planeditor | Planeditor, geplante Zeiten, Einstiegsblock, Uhrzeitblöcke, Turnierkopie und Plankorrektur, Zeitplanabweichung | erledigt (Plandateien bereits dauerhaft gespeichert) |
 | 3 – Signale | Reihenwechsel-Buzzer, Nachhol-Regel, Endsignal, optisches Doppel, Testton | erledigt (eigene Tondateien bereits dauerhaft gespeichert) |
 | 4 – Persistenz und Robustheit | SQLite, Fehlerprotokoll, Wiederherstellung, Standby, Wachhalten | erledigt |
-| 5 – Musik, Oberfläche, Windows- und Linux-Build | Musik/Playlist, Logo, Touch-Oberfläche, Windows-Build, Linux-Build (vorgezogen), Signal-Vorlauf mit Latenztest, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt, aus Teil 5 Windows-Build und Signal-Vorlauf, Linux-Build (0.3.0); offen: Startzeit auf dem Einsatzgerät, Abnahmetest |
-| 6 – Android-Build | Android-Erkundung, Capacitor-Hülle, signierte APK | in Arbeit, vor den Abnahmetest gezogen, weil das Tablet in der Halle laufen soll (`Doc/Android.md`, Entscheidung 10); Android-Projekt, Bauskript, dauerhaftes Speichern, Pause im Hintergrund, Wachhalten, Musikordner, Dateidialoge, Hinweis bei alter WebView und Bau der signierten App vorhanden; Schlüssel und Prüfliste am Tablet fehlen |
+| 5 – Musik, Oberfläche, Windows- und Linux-Build | Musik/Playlist, Logo, Touch-Oberfläche, Windows-Build, Linux-Build (vorgezogen), Signal-Vorlauf mit Latenztest, Checkliste, Abnahmetest mit Stadionuhr | Teil 1–4 erledigt, aus Teil 5 Windows-Build und Signal-Vorlauf, Linux-Build (0.3.0); offen: Startzeit auf dem Windows-Reservegerät, Abnahmetest |
+| 6 – Android-Build | Android-Erkundung, Capacitor-Hülle, signierte APK | in Arbeit, vor den Abnahmetest gezogen, weil das Tablet in der Halle laufen soll (`Doc/Android.md`, Entscheidung 10); Android-Projekt, Bauskript, dauerhaftes Speichern, Pause im Hintergrund, Wachhalten, Musikordner, Dateidialoge, Hinweis bei alter WebView und Bau der signierten App vorhanden; signierte App läuft auf dem Tablet, der Rest der Prüfliste fehlt |
 
 ---
 
@@ -41,8 +42,9 @@ Noch nicht enthalten:
 | Node.js (lokal, für Tests) | 22.22 |
 | Electron (exakt festgelegt) | 45.5.0 – enthält Node 24.22 und `node:sqlite` (SQLite 3.54) |
 | electron-builder (exakt festgelegt) | 26.18.0 |
+| Capacitor (exakt festgelegt, nur Android) | 9.2.1 – braucht Node 24, nur auf dem Bau-Rechner für Android |
 
-Es gibt keine Laufzeit-Abhängigkeiten; beide Pakete sind reine Entwicklungswerkzeuge.
+Am Desktop gibt es keine Laufzeit-Abhängigkeiten; alle Pakete stehen unter `devDependencies`. In die Android-App baut Gradle Capacitor und die Plugins für SQLite, App-Zustand und Wachhalten ein.
 
 ---
 
@@ -58,10 +60,11 @@ npm run dist         # Windows-ZIP und portable EXE (siehe „Windows-Build“)
 Build.cmd            # Auslieferung: Stand prüfen, testen, bauen, nach ..\Turniermanager-Builds ablegen
 npm run dist:linux   # Linux-Pakete, nur unter Linux (siehe „Linux-Build“)
 ./build-linux.sh     # Linux-Auslieferung: Voraussetzungen prüfen, dann wie Build.cmd
-node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png)
+./build-android.sh   # Android-App, nur unter Linux (siehe „Android-Build“)
+node scripts/make-icon.js  # App-Symbol neu erzeugen (web/assets/icon.svg und icon.png, Android-Symbol)
 ```
 
-Stand Phase 5 Teil 5, Paket 5: `npm test` → 486 Tests bestanden; `npm run test:smoke` → 136 Prüfungen bestanden (inkl. Signal-Vorlauf und Latenztest, Hauptzeit ohne Überschneidung auch mit breiter Schrift, Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
+Stand 0.4.0: `npm test` → 524 Tests bestanden; `npm run test:smoke` → 137 Prüfungen bestanden (inkl. Signal-Vorlauf und Latenztest, Hauptzeit ohne Überschneidung auch mit breiter Schrift, Fenster ohne Menü und Rahmen, Sync ▼/▲, gesperrter Berechtigungen, Startdiagnose im Protokoll, Bedienung der echten Oberfläche, hörbarer Signaltöne, Musik aus einem Testordner, Mindestgrößen der Bedienelemente auch im Hochformat, 16:9 ohne Scrollen bei 1280 × 720 und 1920 × 1080 und Wiederherstellung nach dem Neuladen).
 
 ---
 
@@ -129,22 +132,53 @@ Arbeitsdokument `Doc/Linux.md`. Gebaut wird **unter Linux** (x64), z. B. auf Fed
 
 ---
 
+## Android-Build
+
+Arbeitsdokument `Doc/Android.md`. Gebaut wird **unter Linux** (x64) ohne Android Studio, erprobt auf Fedora 43. Unter Windows lässt sich die App nicht bauen.
+
+| Befehl | Ergebnis |
+|---|---|
+| `./build-android.sh [--install]` | Testversion „Turniermanager Test“ mit eigener App-ID und eigenen Daten; steht neben der richtigen App |
+| `./build-android.sh --create-key` | einmalig: Signaturschlüssel in `~/Turniermanager-Schluessel/turniermanager.p12` (anderer Ort über `TURNIERMANAGER_KEY`); überschreibt nie einen vorhandenen |
+| `./build-android.sh --release [--install]` | richtige App, signiert, nur aus einem committeten Stand; Ablage als `Turniermanager-<Version>-android.apk` in `../Turniermanager-Builds/<Version> (<Commit>)/` |
+
+`--install` spielt das Ergebnis auf ein per USB verbundenes Gerät (USB-Debugging eingeschaltet, Rechner am Gerät bestätigt).
+
+**Ablauf:** Das Skript prüft JDK 21, Node 24 und Android-SDK 37 und richtet Fehlendes nach Rückfrage ein. Dann folgen `npm test`, `npx cap sync android`, der Gradle-Bau und die Prüfung, dass die App keine Berechtigungen verlangt.
+
+**Signaturschlüssel:** Android nimmt Updates nur mit demselben Schlüssel an. Geht er verloren, muss die App deinstalliert werden, und ihre Daten sind weg.
+- Schlüssel und Passwort kommen nie ins Repository. Das Passwort fragen die Android-Werkzeuge selbst ab, es wird nirgends gespeichert.
+- Die Schlüsseldatei an zwei Orten sichern (Passwortmanager, USB-Stick) und die Sicherung mit `sha256sum` mit dem Original vergleichen.
+- **Wiederherstellen:** Sicherung nach `~/Turniermanager-Schluessel/turniermanager.p12` kopieren, `chmod 600` darauf anwenden und mit `keytool -list -keystore <Datei>` prüfen: Es müssen `turniermanager` und `PrivateKeyEntry` erscheinen. Keinen neuen Schlüssel erzeugen.
+
+**Version:** Sie kommt aus `package.json`; der interne Zähler `versionCode` ist Haupt × 10000 + Neben × 100 + Fehler (0.4.0 → 400). Eine niedrigere Version lässt sich nicht über eine höhere installieren.
+
+**Voraussetzungen am Gerät:** Android 8.0, Chrome bzw. WebView ab Version 120. Ist sie älter, erscheint `web/webview-hinweis.html` statt der Oberfläche.
+
+**Daten:** privater Speicher der App, beim Deinstallieren gelöscht, keine Google-Sicherung.
+
+**Stand (0.4.0):** erprobt auf dem Samsung Galaxy Tab A (Android 8.1, Chrome 138): Start 1,4–1,6 s, Musik, Dateidialoge, eigene Töne, Warnung beim Wechsel des Audio-Ausgangs, Wiederherstellung und Update ohne Datenverlust. Sofort ausgelöste Töne (Testton, Nachhol-Buzzer) kommen dort rund 170 ms später; vorausgeplante Signale sind nicht betroffen.
+
+---
+
 ## Projekt-Struktur
 
 ```
 ├─ web/                  # gemeinsamer Web-Kern (zugleich Web-Verzeichnis für Capacitor)
 │  ├─ core/              # Fachlogik als reiner Zustandsautomat, unter Node testbar
 │  ├─ runtime/           # Store, Effekt-Schicht, Zeitquelle, Prüftakt, Speichern, Musik, Logo, Checkliste
-│  ├─ platform/          # Plattformschnittstelle: Vertrag, memory, electron
+│  ├─ platform/          # Plattformschnittstelle: Vertrag, memory, electron, capacitor
 │  ├─ audio/             # Signaltöne und Musikwiedergabe (Web Audio)
 │  ├─ ui/                # Oberfläche (HTML/CSS/JS, ohne Fachlogik)
 │  ├─ assets/            # App-Symbol und mitgelieferter Beispielplan (plans/)
 │  ├─ index.html
 │  └─ main.js            # Einstiegspunkt, wählt die Plattform-Implementierung
 ├─ electron/             # Hauptprozess, app://-Protokoll, IPC, preload.cjs
-├─ scripts/              # Entwicklungsserver, Erzeugung des App-Symbols (nicht im Build)
+├─ android/              # Capacitor-Projekt mit eigenen Java-Plugins
+├─ scripts/              # Entwicklungsserver, Auslieferung, Erzeugung des App-Symbols (nicht im Build)
 ├─ test/                 # Tests (Kern, Laufzeit, Vertrag, app://, Smoke-Test)
 ├─ Doc/                  # Dokumentation
+├─ Build.cmd, build-linux.sh, build-android.sh  # Auslieferung je Plattform
 └─ ASSETS/               # lokales Entwicklungsmaterial – nicht im Repository, nicht im Build
 ```
 

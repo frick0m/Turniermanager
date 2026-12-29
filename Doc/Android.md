@@ -1,8 +1,8 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 bis A6 und A8 umgesetzt, A7 in Arbeit (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 bis A8 umgesetzt, von A7 fehlt noch der Rest der Prüfliste (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
 
-## Ist-Zustand
+## Ist-Zustand (zu Beginn, 17.12.2026)
 
 - **Web-Kern:** `web/` enthält keinen Electron-spezifischen Code. Nur `web/main.js` wählt die Plattform (`window.tmBridge` → Electron, sonst `memory`) und `web/platform/electron.js` spricht die Brücke an. Importe über Paketnamen gibt es in `web/` nicht.
 - **Plattformschnittstelle** (`web/platform/contract.js`), die eine Android-Implementierung vollständig erfüllen muss:
@@ -174,7 +174,7 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
   - Node und Android-Werkzeuge haben eine feste Version mit Prüfsumme im Skript; eine falsche Datei wird verworfen.
   - Die npm-Pakete installiert es neu, wenn sie nicht mehr zu `package.json` passen.
   - Erprobt auf der Fedora-VM mit leerem Benutzerordner. Nicht erprobt: die Installation der Systempakete selbst und Ubuntu/Kubuntu.
-- **`build-android.sh`:** baut die Testversion und bricht ab, wenn die APK eine unerwartete Berechtigung verlangt. Die Testversion hat eine eigene App-ID (`.debug`) und eigene Daten; sie steht später neben der signierten App.
+- **`build-android.sh`:** baut die Testversion und bricht ab, wenn die APK eine unerwartete Berechtigung verlangt. Die Testversion hat eine eigene App-ID (`.debug`) und eigene Daten; sie steht neben der signierten App.
 - **Gemessen auf dem Galaxy Tab A:** Kaltstart 1,5 und 1,6 s (erster Start nach der Installation 2,5–2,6 s). Fenster 1280 × 776, Ziffernhöhe 20,9 %, große Taste 27,7 % breit, kein Scrollen der Seite, keine Fehler in der Konsole.
 
 **Schritt 2 – Speichern, Hintergrund, Wachhalten (A4 und A6 teilweise, 29.12.2026):**
@@ -203,10 +203,13 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Signaturschlüssel:** einmalig `./build-android.sh --create-key`, Ablage in `~/Turniermanager-Schluessel/turniermanager.p12` (anderer Ort über `TURNIERMANAGER_KEY`), Inhaber „frick0m“. Ein vorhandener Schlüssel wird nie überschrieben.
 - **Signierte App:** `./build-android.sh --release [--install]`, nur aus einem committeten Stand, Ablage neben den anderen Paketen. Das Passwort fragt das Android-Werkzeug selbst ab; das Skript sieht es nicht.
 - **Code nicht verkleinert** (R8 aus): Ausgeliefert wird derselbe Code wie in der Testversion.
-- **Geprüft mit einem Wegwerf-Schlüssel (danach gelöscht, App wieder entfernt):** fehlender Schlüssel, abgebrochene Eingabe, kein Überschreiben, nicht committeter Stand, falsches Passwort mit zweitem Versuch, kein doppeltes Ablegen; signierte App (12 MB) installiert und startet auf dem Galaxy Tab A. Der WebView-Hinweis ist dort mit künstlich erhöhter Mindestversion geprüft. Datenerhalt beim Update noch nicht geprüft.
-- **Noch offen:** Schlüssel des Nutzers erzeugen und sichern, signierte App bauen, Prüfliste am Tablet.
+- **Musiktasten:** gezeichnete Symbole statt Schriftzeichen, weil Android sie als farbige Emojis darstellt.
+- **Geprüft mit einem Wegwerf-Schlüssel (danach gelöscht, App wieder entfernt):** fehlender Schlüssel, abgebrochene Eingabe, kein Überschreiben, nicht committeter Stand, falsches Passwort mit zweitem Versuch, kein doppeltes Ablegen; signierte App (12 MB) installiert und startet auf dem Galaxy Tab A. Der WebView-Hinweis ist dort mit künstlich erhöhter Mindestversion geprüft.
+- **Schlüssel des Nutzers:** erzeugt und zweifach gesichert, beide Sicherungen per Prüfsumme mit dem Original verglichen. SHA-256 des Zertifikats (öffentlich, zum Vergleichen): `ca31f41b8af8f31a43f6ca6cbb59b728cecac97467e9d63e242d30adfe7b3699`.
+- **Signierte App 0.4.0 (`ca6e7e6`) auf dem Galaxy Tab A:** vom Nutzer gebaut, installiert und eingerichtet. Dieselbe App als Update darüber installiert: Turnier, Spiel mit Restzeit (19:55, pausiert) und Logo erhalten (AT11). Ein Update auf eine höhere Version steht noch aus.
+- **Noch offen am Tablet:** Playlist nach dem Update, Anruf (AT3), Wegwischen aus der Übersicht (AT5), Playlist-Import (AT7), Flugmodus (AT10).
 
-## Testpunkte (Entwurf)
+## Testpunkte
 
 - AT1 (A1): Oberfläche lädt unter `https://localhost` ohne CSP- oder Modulfehler.
 - AT2: Testton, Buzzer und Endsignal pünktlich; Aufblinken im Protokoll „0ms nach Soll“; Latenztest stellt den Vorlauf ein.

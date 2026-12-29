@@ -77,7 +77,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 - **Nichts passiert automatisch:** Die App wechselt keinen Block von selbst (auch nicht bei 00:00), startet keinen Timer und keine Musik. Die einzige Ausnahme ist die Wahl des Einstiegsblocks beim Laden.
 - **Drei getrennte Zeiten:** Zeitplan und Countdowns richten sich nach der Uhrzeit, die Spieluhr nach einer monotonen Uhr. Ein Verstellen der Systemuhr bringt die Spieluhr deshalb nicht durcheinander.
 - **Offline und lokal:** keine Netzwerkzugriffe, keine Telemetrie, keine Konten.
-- **Sicher voreingestellt:** Mikrofon, Kamera und Gerätezugriffe sind gesperrt. Die Oberfläche läuft in der Sandbox von Electron.
+- **Sicher voreingestellt:** Mikrofon, Kamera und Gerätezugriffe sind gesperrt. Die Oberfläche läuft in der Sandbox von Electron. Die Android-App verlangt keine Berechtigungen, auch kein Internet.
 - **Vereinsneutral:** keine Vereinsnamen, -logos oder -farben im Code und in den Beispielen. Ein eigenes Logo lässt sich lokal einbinden.
 
 ## Systemvoraussetzungen
@@ -229,7 +229,7 @@ Unter Windows lassen sich die Linux-Pakete nicht vollständig bauen.
 
 **Android:** `./build-android.sh` unter Linux baut eine Testversion, `--release` die signierte App. Für die signierte App erzeugt man einmalig einen eigenen Schlüssel (`--create-key`). Fehlende Werkzeuge richtet das Skript nach Rückfrage ein (siehe [Doc/Android.md](Doc/Android.md)).
 
-Ausführlich: [Doc/Doku.md](Doc/Doku.md), Abschnitte „Windows-Build“ und „Linux-Build“.
+Ausführlich: [Doc/Doku.md](Doc/Doku.md), Abschnitte „Windows-Build“, „Linux-Build“ und „Android-Build“.
 
 ## Entwicklung
 
@@ -243,7 +243,7 @@ Ausführlich: [Doc/Doku.md](Doc/Doku.md), Abschnitte „Windows-Build“ und „
 | `node scripts/make-icon.js` | App-Symbol neu erzeugen |
 
 - Es gibt keinen Bundler, keinen Linter und keinen Build-Schritt für den Code, und keine Laufzeit-Abhängigkeiten.
-- `electron` und `electron-builder` sind exakt festgelegte Entwicklungsabhängigkeiten.
+- `electron`, `electron-builder` und die Capacitor-Pakete für Android sind exakt festgelegte Entwicklungsabhängigkeiten. Capacitor verlangt Node 24; unter Node 22 warnt `npm install` nur, für Windows- und Linux-Build genügt das.
 - Jede fachliche Regel des Kerns ist mit simulierter Zeit getestet.
 
 **Mitmachen:** Fehlerberichte und Vorschläge gern als Issue. Bei Signalproblemen bitte die betreffenden Zeilen aus dem technischen Protokoll anhängen. Texte, Kommentare und Testnamen sind auf Deutsch.
@@ -258,6 +258,7 @@ web/            gemeinsamer Web-Kern (Vanilla JavaScript, HTML, CSS, ES-Module)
   platform/     Plattformschnittstelle (Pläne, Laufzeitstand, Einstellungen, Medien, System) und Adapter
   ui/           Oberfläche: nur Anzeige und Eingabe
 electron/       Desktop-Hülle: Fenster, Protokoll app://, SQLite (node:sqlite), Dateien, Berechtigungen
+android/        Android-Hülle (Capacitor) mit eigenen Plugins für Dateien, Musikordner und Audio-Ausgang
 scripts/        Entwicklungsserver, Build-Skript, App-Symbol
 test/           Tests, gleiche Gliederung wie web/
 Doc/            Dokumentation und Arbeitsdokumente
@@ -265,7 +266,7 @@ Doc/            Dokumentation und Arbeitsdokumente
 
 - Der Kern ist ein reiner Zustandsautomat `reduce(state, event) → { state, effects }`. Jedes Ereignis trägt seinen Zeitstempel, der Kern fragt die Zeit nie selbst ab.
 - Effekte wie Töne, Speichern und Musik laufen getrennt davon und halten den Timer nie an.
-- Plattformspezifisches gehört nur in `electron/` bzw. später in den Android-Adapter, damit der Web-Kern unverändert in einer Android-WebView läuft.
+- Plattformspezifisches gehört nur in `electron/`, `android/` und die Adapter in `web/platform/`, damit der Web-Kern unverändert in einer Android-WebView läuft.
 
 ## Dokumentation
 
@@ -276,6 +277,7 @@ Doc/            Dokumentation und Arbeitsdokumente
 | [Doc/Doku.md](Doc/Doku.md) | Projektstand, Build, Protokoll, Hinweise |
 | [Doc/Teil5.md](Doc/Teil5.md) | Windows-Build, Signal-Vorlauf, Abnahmetest |
 | [Doc/Linux.md](Doc/Linux.md) | Linux-Build |
+| [Doc/Android.md](Doc/Android.md) | Android-App: Entscheidungen, Umsetzung, Prüfliste |
 | [Doc/Offene-Punkte.md](Doc/Offene-Punkte.md) | Entscheidungen zu Auslegungsfragen |
 | [CHANGELOG.md](CHANGELOG.md) | Änderungen je Version |
 
