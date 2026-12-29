@@ -2,7 +2,9 @@
 
 Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [0.3.1] – 2026-12-29
+
+Testbuild für Windows und Linux mit Korrekturen an der Anzeige, noch nicht in der Halle abgenommen.
 
 ### Behoben
 - Hauptzeit unter Linux mit GNOME im 16:10-Format etwas zu klein (18,9 % statt mindestens 20 % der Fensterhöhe bei 1280 × 800), weil die Systemschrift Adwaita Sans breite Ziffern hat. Die Hauptzeit nutzt jetzt bevorzugt Segoe UI, Roboto oder Noto Sans; unter Windows ändert sich nichts.
