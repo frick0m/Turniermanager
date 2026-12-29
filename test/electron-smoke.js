@@ -227,6 +227,25 @@ function layoutFit(u) {
   })()`);
 }
 
+/** Kopfzeile: Anzahl der Knopfzeilen und Überlauf, auch mit überlangem Turniernamen (Text wird danach zurückgesetzt). */
+function headerRows(u, name = null) {
+  return u.js(`(() => {
+    const header = document.querySelector('.app-header');
+    const label = header.querySelector('[data-testid="tournament-name"]');
+    const previous = label.textContent;
+    const name = ${JSON.stringify(name)};
+    if (name !== null) label.textContent = name;
+    const tops = [...header.children].filter((node) => node.checkVisibility() && node.tagName === 'BUTTON')
+      .map((node) => Math.round(node.getBoundingClientRect().top));
+    const result = {
+      width: innerWidth, rows: new Set(tops).size, height: Math.round(header.getBoundingClientRect().height),
+      overflow: header.scrollWidth - header.clientWidth, name: Math.round(label.getBoundingClientRect().width),
+    };
+    label.textContent = previous;
+    return result;
+  })()`);
+}
+
 /** Fenstergröße nachbilden (Geräte-Emulation); `null` = zurück zum echten Fenster. */
 async function emulate(contents, size) {
   if (size) {
@@ -368,6 +387,10 @@ async function runUiFlow(contents) {
     && overlapRuns.filter((run) => run.font !== 'Verdana' && !run.size.startsWith('800')).every((run) => run.digits >= 0.2),
   'Hauptzeit überschneidet die große Taste nie, auch mit breiter Schrift; mit der Schrift der App im Querformat ≥ 20 % hoch', JSON.stringify(overlapRuns));
   await emulate(contents, null);
+  // Im echten Standardfenster messen: Nur dort zählt der Platz für die Fensterknöpfe mit.
+  const headers = [await headerRows(u), await headerRows(u, 'Sehr langer Turniername '.repeat(8))];
+  check(headers.every((run) => run.rows === 1 && run.overflow <= 0 && run.height < 2 * 64),
+    'Kopfzeile im Standardfenster einzeilig, auch mit langem Turniernamen', JSON.stringify(headers));
 
   check(await u.visible('undo'), 'Rückgängig nach Blockwechsel angeboten');
 

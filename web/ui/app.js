@@ -138,7 +138,6 @@ export function mountApp(root, {
     logoImage,
     el('h1', { class: 'app-title', text: 'Turniermanager' }),
     tournamentLabel,
-    el('span', { class: 'spacer' }),
     wallClock,
     correctButton,
     plansButton,
