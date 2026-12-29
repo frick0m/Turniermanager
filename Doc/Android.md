@@ -222,7 +222,8 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 **Schritt 6 – 0.4.2 (29.12.2026):**
 - **Smartphones:** verkleinerte Darstellung (Entscheidung 11).
 - **Playlist:** Dauer und Status unter dem Titel, breitere Spalte. Auf dem Galaxy Tab A mit der Testversion gemessen: 222 statt etwa 16 Pixel für den Titel.
-- **ID3-Tags:** Die WebView liefert Teilbereiche (206) auch über `fetch`. Mit erzeugten Dateien im App-Speicher geprüft (Tag hinter einem 200-KB-Bild 62 ms, Tag am Dateiende 30 ms); mit echter Musik aus dem Musikordner noch zu bestätigen (V1b in `Doc/Abnahmetest.md`).
+- **ID3-Tags:** Die WebView liefert Teilbereiche (206) auch über `fetch`. Mit erzeugten Dateien im App-Speicher geprüft (Tag hinter einem 200-KB-Bild 62 ms, Tag am Dateiende 30 ms); mit echter Musik aus dem Musikordner vom Nutzer bestätigt.
+- **Signierte 0.4.2 (`b34becd`) als Update über 0.4.1 installiert** (AT11, `versionCode` 401 → 402). Turnier, Playlist, eigener Ton und Logo sind laut Nutzer erhalten.
 
 ## Testpunkte
 
