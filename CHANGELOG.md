@@ -2,6 +2,19 @@
 
 Alle nennenswerten Änderungen je Ausgabe. Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.4.0] – 2026-12-29
+
+Erste Version für Android, erprobt auf einem Samsung Galaxy Tab A mit Android 8.1. Noch nicht in der Halle abgenommen.
+
+### Hinzugefügt
+- **Android-App** als signierte APK (ab Android 8.0, Querformat), ohne Internet und ohne Berechtigungen. Pläne, Einstellungen und Turnierstand bleiben auf dem Gerät gespeichert. Musikordner, eigene Töne, Logo, Import und Export laufen über die Auswahldialoge von Android.
+- Geht die App unter Android in den Hintergrund (Home-Taste, Ein-/Aus-Taste, Auswahldialog), pausiert ein laufendes Spiel. Der Bildschirm bleibt an, solange ein Turnier geladen ist.
+- Unter Android **Einstellungen → Über → Protokoll exportieren …** statt „Protokollordner öffnen“.
+- Verständlicher Hinweis statt einer unbrauchbaren Oberfläche, wenn Chrome bzw. die WebView des Geräts zu alt ist.
+
+### Geändert
+- Das Datum im Planeditor lässt sich ohne Punkte eingeben (`29122026` oder `291226`). Die Hinweise bei falschen Zeiten und Daten nennen ein Beispiel ohne Trennzeichen.
+
 ## [0.3.1] – 2026-12-29
 
 Testbuild für Windows und Linux mit Korrekturen an der Anzeige, noch nicht in der Halle abgenommen.

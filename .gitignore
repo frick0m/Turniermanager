@@ -31,6 +31,7 @@ android/app/src/main/assets/public/
 
 # Signaturschlüssel – niemals einchecken (Spezifikation 11.3)
 *.jks
+*.p12
 *.keystore
 keystore.properties
 

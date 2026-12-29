@@ -29,8 +29,9 @@ android {
             resValue "string", "app_name", "Turniermanager Test"
         }
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Nicht verkleinern: Ausgeliefert wird derselbe Code, der als Testversion geprüft ist. Die
+            // Plugins werden über ihren Namen gefunden, ein Fehler der Verkleinerung fiele erst am Gerät auf.
+            minifyEnabled false
             resValue "string", "app_name", "Turniermanager"
         }
     }

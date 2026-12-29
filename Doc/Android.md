@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1, A4 und A5 umgesetzt, A2, A3 und A6 teilweise (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 bis A6 und A8 umgesetzt, A7 in Arbeit (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13).
 
 ## Ist-Zustand
 
@@ -197,7 +197,14 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Auswahldialog im laufenden Spiel:** Er verdeckt die App und pausiert das Spiel wie die Home-Taste.
 - **Geprüft auf dem Galaxy Tab A:** Auslieferung und Teilbereiche bytegenau, Spulen, Dekodieren, Pfadangaben außerhalb der Ordner liefern 404, alle vier Dialoge öffnen sich und lassen sich abbrechen, Datums- und Zeiteingabe.
 - **Vom Nutzer am Galaxy Tab A geprüft, alles in Ordnung (29.12.2026):** Musikordner, Playlist und Ducking, nach hartem Beenden per `adb` und Neustart alles erhalten (AT6); Plan exportieren und importieren (AT7, ohne Playlist-Import); Warnung beim Ein- und Ausstecken des Kopfhörers (AT8); eigener Signalton, Logo als SVG, Protokoll exportieren.
-- **Noch offen, Schritt 4:** Hinweis bei zu alter WebView (Entscheidung 3), signierte APK (A7), Doku (A8).
+
+**Schritt 4 – Signierte App 0.4.0 (A2, A7, A8, 29.12.2026):**
+- **Hinweis bei alter WebView (Entscheidung 3):** Unter Version 120 zeigt Capacitor `web/webview-hinweis.html` statt der Oberfläche. Die Version steht bei jedem Start im Protokoll.
+- **Signaturschlüssel:** einmalig `./build-android.sh --create-key`, Ablage in `~/Turniermanager-Schluessel/turniermanager.p12` (anderer Ort über `TURNIERMANAGER_KEY`), Inhaber „frick0m“. Ein vorhandener Schlüssel wird nie überschrieben.
+- **Signierte App:** `./build-android.sh --release [--install]`, nur aus einem committeten Stand, Ablage neben den anderen Paketen. Das Passwort fragt das Android-Werkzeug selbst ab; das Skript sieht es nicht.
+- **Code nicht verkleinert** (R8 aus): Ausgeliefert wird derselbe Code wie in der Testversion.
+- **Geprüft mit einem Wegwerf-Schlüssel (danach gelöscht, App wieder entfernt):** fehlender Schlüssel, abgebrochene Eingabe, kein Überschreiben, nicht committeter Stand, falsches Passwort mit zweitem Versuch, kein doppeltes Ablegen; signierte App (12 MB) installiert und startet auf dem Galaxy Tab A. Der WebView-Hinweis ist dort mit künstlich erhöhter Mindestversion geprüft. Datenerhalt beim Update noch nicht geprüft.
+- **Noch offen:** Schlüssel des Nutzers erzeugen und sichern, signierte App bauen, Prüfliste am Tablet.
 
 ## Testpunkte (Entwurf)
 

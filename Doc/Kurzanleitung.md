@@ -5,7 +5,7 @@
 ## Aufbau (vor dem ersten Spiel)
 
 1. **Netzteil** anschließen, **Audio per Kabel** mit der Lautsprecheranlage verbinden.
-2. Windows: Updates pausieren, „Nicht stören“ an, keine anderen Programme mit Ton im Vordergrund. Linux: „Nicht stören“ an (KDE und GNOME im Benachrichtigungsbereich), keine Updates während des Turniers. Android: „Nicht stören“ bzw. Flugmodus.
+2. Windows: Updates pausieren, „Nicht stören“ an, keine anderen Programme mit Ton im Vordergrund. Linux: „Nicht stören“ an (KDE und GNOME im Benachrichtigungsbereich), keine Updates während des Turniers. Android: „Nicht stören“ bzw. Flugmodus; Musikordner, eigene Töne und Logo vor dem ersten Spiel wählen, denn ein Auswahldialog pausiert ein laufendes Spiel.
 3. App starten, **Pläne → Laden**. Bei einem Plan von einem anderen Tag fragt die App nach dem Datum.
 4. Die **Einsatz-Checkliste** in der rechten Spalte abhaken (blockiert nichts, jederzeit über den Knopf „Einsatz-Checkliste“ erreichbar).
 5. **Einstellungen → Testton** für Reihenwechsel und Endsignal, Lautstärken einstellen. Kommt der Ton am Platz hörbar zu spät: **Latenztest**, Vorlauf verstellen, bis Ton und Blinken zusammenfallen, **Übernehmen**. Musik: **Playlist …** (auch Import einer `.m3u`-Playlist).
@@ -43,5 +43,5 @@ Die Tasten wirken immer, auch wenn ein Zeitfeld den Fokus hat – nur nicht in N
 
 - Der Stand wird laufend gespeichert. Nach einem Neustart ist das Turnier wieder da; ein laufendes Spiel steht auf **pausiert**, die Dauer der Unterbrechung wird angezeigt.
 - Dann: **Leertaste = Weiter**, sobald bereit, und per **Sync** oder Korrektur auf die Stadionuhr abgleichen.
-- Nach Standby (bzw. Android im Hintergrund) gilt dasselbe. Verdecktes oder minimiertes Fenster unter Windows: Timer läuft weiter.
-- Meldungen erscheinen oben rechts als Banner und blockieren nichts. Bei Problemen mit Signalen: Protokoll `%APPDATA%\Turniermanager\logs\turniermanager.log`.
+- Nach Standby gilt dasselbe, unter Android auch nach Home-Taste, Ein-/Aus-Taste oder Anruf. Verdecktes oder minimiertes Fenster unter Windows: Timer läuft weiter.
+- Meldungen erscheinen oben rechts als Banner und blockieren nichts. Bei Problemen mit Signalen: Protokoll `%APPDATA%\Turniermanager\logs\turniermanager.log`, unter Android **Einstellungen → Über → Protokoll exportieren …**.

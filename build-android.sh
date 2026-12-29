@@ -4,9 +4,13 @@
 # dnf bzw. apt, Node und Android-SDK in ~/Android (feste Version, Prüfsumme).
 # Danach Tests, Übernahme von web/ ins Android-Projekt, Bau und Prüfung der
 # Berechtigungen. Alle Pfade im Projekt relativ zum Repository.
-# Bisher entsteht nur die Testversion (Debug); die signierte App folgt mit A7.
-# Aufruf: ./build-android.sh [--install]
-#   --install  Testversion auf das per USB verbundene Gerät spielen
+# Aufruf: ./build-android.sh [--release] [--install]
+#   ohne Option   Testversion (Debug) mit eigener App-ID, neben der richtigen App installierbar
+#   --release     richtige App, signiert, nur aus einem committeten Stand; Ablage neben dem
+#                 Repository in Turniermanager-Builds/<Version> (<Commit>)/ wie die anderen Pakete
+#   --install     das Ergebnis auf das per USB verbundene Gerät spielen
+#   --create-key  einmalig den Signaturschlüssel erzeugen
+# Das Passwort des Schlüssels fragen keytool und apksigner selbst ab. Dieses Skript bekommt es nie zu sehen.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -24,7 +28,15 @@ readonly SDK_PLATFORM="platforms;android-37.0"
 readonly SDK_BUILD_TOOLS_VERSION="37.0.0"
 readonly TOOLS_DIR="$HOME/Android"
 readonly NODE_DIR="$TOOLS_DIR/node-24"
-readonly APK="android/app/build/outputs/apk/debug/app-debug.apk"
+readonly DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+readonly UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+readonly BUILDS_ROOT="../Turniermanager-Builds"
+# Signaturschlüssel, immer außerhalb des Repositorys (Doc/Android.md, Entscheidung 8).
+readonly KEY_FILE="${TURNIERMANAGER_KEY:-$HOME/Turniermanager-Schluessel/turniermanager.p12}"
+readonly KEY_ALIAS="turniermanager"
+# Steht für jeden lesbar in der App, deshalb kein echter Name.
+readonly KEY_OWNER="CN=frick0m"
+readonly KEY_VALIDITY_DAYS=10950
 # Mehr darf die App nicht verlangen. Der Eintrag stammt von AndroidX und gilt nur innerhalb der App.
 readonly ALLOWED_PERMISSIONS='\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$'
 
@@ -69,12 +81,43 @@ useJdk() {
   return 1
 }
 
-install=false
-case "${1:-}" in
-  "") ;;
-  --install) install=true ;;
-  *) fail "Unbekannte Option: $1 (erlaubt: --install)" ;;
-esac
+# Erzeugt den Signaturschlüssel. Ein vorhandener wird nie überschrieben: Ohne ihn gäbe es keine Updates mehr.
+createKey() {
+  [[ ! -e "$KEY_FILE" ]] || fail "Es gibt schon einen Schlüssel: $KEY_FILE"
+  umask 077
+  mkdir -p "$(dirname "$KEY_FILE")"
+  echo "Es wird gleich zweimal nach dem Passwort gefragt (mindestens 6 Zeichen, die Eingabe bleibt unsichtbar)."
+  keytool -genkeypair -storetype PKCS12 -keystore "$KEY_FILE" -alias "$KEY_ALIAS" \
+    -keyalg RSA -keysize 4096 -validity "$KEY_VALIDITY_DAYS" -dname "$KEY_OWNER"
+  # keytool endet auch bei abgebrochener Eingabe ohne Fehlercode.
+  [[ -s "$KEY_FILE" ]] || fail "Es wurde kein Schlüssel erzeugt."
+  echo
+  echo "Schlüssel erzeugt: $KEY_FILE"
+  echo "Jetzt zweimal sichern (Passwortmanager und USB-Stick). Ohne Schlüssel und Passwort sind keine Updates möglich."
+}
+
+# Richtet die APK aus, signiert und prüft sie. Bei falschem Passwort ist ein neuer Versuch möglich.
+signApk() {
+  local target="$1" aligned="$UNSIGNED_APK.aligned"
+  "$buildTools/zipalign" -f -P 16 4 "$UNSIGNED_APK" "$aligned"
+  until "$buildTools/apksigner" sign --ks "$KEY_FILE" --ks-key-alias "$KEY_ALIAS" --v4-signing-enabled false \
+    --out "$aligned.signed" "$aligned"; do
+    askYes "Signieren fehlgeschlagen. Noch einmal versuchen?" || exit 1
+  done
+  "$buildTools/apksigner" verify --print-certs "$aligned.signed" | grep -E "certificate (DN|SHA-256 digest)"
+  mkdir -p "$(dirname "$target")"
+  cp -n "$aligned.signed" "$target"
+}
+
+install=false release=false createKey=false
+for option in "$@"; do
+  case "$option" in
+    --install) install=true ;;
+    --release) release=true ;;
+    --create-key) createKey=true ;;
+    *) fail "Unbekannte Option: $option (erlaubt: --release, --install, --create-key)" ;;
+  esac
+done
 
 step "Voraussetzungen"
 [[ "$(uname -sm)" == "Linux x86_64" ]] || fail "Gebaut wird nur unter Linux auf x64 (dafür gibt es die Android-Werkzeuge)."
@@ -104,6 +147,19 @@ if (( ${#missingPackages[@]} > 0 )); then
   askYes "Jetzt installieren (braucht das Administrator-Passwort)?" || exit 1
   $installCommand "${missingPackages[@]}"
   useJdk || fail "JDK $JAVA_MAJOR wird auch nach der Installation nicht gefunden."
+fi
+
+if $createKey; then
+  step "Signaturschlüssel"
+  createKey
+  exit 0
+fi
+
+# Vor dem Bau prüfen, damit nicht erst am Ende auffällt, dass etwas fehlt.
+if $release; then
+  [[ -f "$KEY_FILE" ]] || fail "Kein Signaturschlüssel in $KEY_FILE. Einmalig erzeugen: ./build-android.sh --create-key"
+  changes="$(git status --porcelain)"
+  [[ -z "$changes" ]] || fail "Es gibt nicht committete Änderungen:"$'\n'"$changes"
 fi
 
 # Node: das des Systems, wenn es neu genug ist, sonst ein eigenes nur für diesen Bau.
@@ -154,6 +210,15 @@ if ! npm ls --depth=0 > /dev/null 2>&1; then
   npm ci
 fi
 
+if $release; then
+  version="$(node -p 'require("./package.json").version')"
+  target="$BUILDS_ROOT/$version ($(git rev-parse --short HEAD))/Turniermanager-$version-android.apk"
+  [[ ! -e "$target" ]] || fail "Dieser Stand ist schon abgelegt: $target"
+  apk="$UNSIGNED_APK" gradleTask="assembleRelease"
+else
+  apk="$DEBUG_APK" gradleTask="assembleDebug"
+fi
+
 step "Tests"
 npm test
 
@@ -161,17 +226,23 @@ step "Web-Teil übernehmen"
 npx cap sync android
 
 step "Bau"
-(cd android && bash gradlew --no-daemon --console=plain assembleDebug)
+(cd android && bash gradlew --no-daemon --console=plain "$gradleTask")
 
 step "Berechtigungen"
-permissions="$("$buildTools/aapt2" dump permissions "$APK" | sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p")"
+permissions="$("$buildTools/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p")"
 unexpected="$(grep -Ev "$ALLOWED_PERMISSIONS" <<< "$permissions" || true)"
 [[ -z "$unexpected" ]] || fail "Die App verlangt unerwartete Berechtigungen:"$'\n'"$unexpected"
 echo "Keine Berechtigungen gegenüber dem System, auch kein Internet."
 
+if $release; then
+  step "Signieren"
+  signApk "$target"
+  apk="$target"
+fi
+
 echo
-echo "Testversion: $APK ($(du -h "$APK" | cut -f1))"
+echo "Fertig: $apk ($(du -h "$apk" | cut -f1))"
 if $install; then
   step "Installieren"
-  adb install -r "$APK"
+  adb install -r "$apk"
 fi

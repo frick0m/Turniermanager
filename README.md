@@ -4,7 +4,7 @@ Offline-Anwendung zur **zeitlichen Steuerung von Eishockey-Turnieren** im Nachwu
 
 Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltyschießen. Er zeigt die Spielzeit groß an und gibt den Reihenwechsel-Buzzer und das Endsignal über die Hallenanlage aus. In den Pausen kann er Musik spielen. Mannschaften, Ergebnisse und Tabellen gibt es bewusst nicht, ebenso keine Cloud und kein Konto: Alles läuft lokal auf dem Gerät des Zeitnehmers.
 
-> **Stand:** Testversion `0.3.1` für Windows und Linux, noch nicht in der Halle abgenommen. Die Android-App ist in Arbeit. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
+> **Stand:** Testversion `0.4.0` für Windows, Linux und Android, noch nicht in der Halle abgenommen. Die erste freigegebene Version `1.0.0` erscheint nach dem Abnahmetest mit einer echten Stadionuhr.
 
 ---
 
@@ -86,7 +86,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 |---|---|---|
 | Windows 10/11 (x64) | Testversion verfügbar | ZIP (empfohlen) oder portable EXE, keine Installation |
 | Linux (x64) | Testversion, erprobt auf Fedora 43 (Flatpak) und Kubuntu 26.04 (`.deb`) | Flatpak (empfohlen), `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
-| Android | in Arbeit | als APK, noch nicht nutzbar |
+| Android ab 8.0 | Testversion, erprobt auf Samsung Galaxy Tab A (Android 8.1) | APK zum direkten Installieren, Tablet ab 10 Zoll, Chrome bzw. WebView ab Version 120 |
 
 Für den Einsatz in der Halle:
 - Audio **per Kabel** zur Lautsprecheranlage. Bei Bluetooth gibt es keine Zusage zur Genauigkeit.
@@ -153,6 +153,16 @@ flatpak uninstall --user --delete-data io.github.frick0m.turniermanager         
 
 Ohne Flatpak liegen die Daten unter `~/.config/Turniermanager/`. Die App wird nie mit `--no-sandbox` gestartet.
 
+### Android
+
+1. `Turniermanager-<Version>-android.apk` auf das Tablet kopieren (USB-Kabel oder Speicherkarte) und dort im Dateimanager antippen.
+2. Beim ersten Mal erlaubt man dem Dateimanager einmalig „Unbekannte Apps installieren“. Play Protect kann warnen, weil die App nicht aus dem Play Store stammt.
+3. Unter Android 7 bis 9 **Chrome nicht deaktivieren**: Es liefert die Anzeige der App.
+
+**Update:** die neue APK genauso installieren, ohne die alte App vorher zu entfernen. Pläne und Einstellungen bleiben erhalten. Beim Deinstallieren werden sie gelöscht.
+
+**Im Einsatz:** „Nicht stören“ oder Flugmodus einschalten. Ein Anruf, die Home- und die Ein-/Aus-Taste schicken die App in den Hintergrund und pausieren ein laufendes Spiel. Töne, Logo und Musikordner deshalb vor dem Spiel wählen.
+
 ## Bedienung in Kürze
 
 1. **Aufbau:** Audio per Kabel anschließen, App starten, unter **Pläne** einen Plan laden und die Einsatz-Checkliste abhaken.
@@ -190,6 +200,7 @@ Alle Daten bleiben auf dem Gerät:
 
 - Das Protokoll enthält keine Plan- oder Turnierinhalte, nur technische Ereignisse (Signale, Bedienaktionen mit Restzeit, Fehler). Es ist auf 2 × 512 KB begrenzt und lässt sich unter **Einstellungen → Über → Protokollordner öffnen** aufrufen.
 - Vom gewählten Musikordner kennt die Oberfläche nur Titelnamen. Gelesen wird nur innerhalb dieses Ordners.
+- Unter Android liegen alle Daten im privaten Speicher der App, nur sie selbst kann darauf zugreifen. Das Protokoll sichert man dort mit **Einstellungen → Über → Protokoll exportieren …**.
 - Updates werden nicht automatisch geladen: Eine neue Version ersetzt einfach die alte, die Daten bleiben erhalten.
 
 ## Selbst bauen
@@ -216,7 +227,7 @@ Ohne Skript: `npm run dist` (Ausgabe in `dist/`).
 
 Unter Windows lassen sich die Linux-Pakete nicht vollständig bauen.
 
-**Android** (in Arbeit, nur Testversion): `./build-android.sh` unter Linux. Das Skript richtet fehlende Werkzeuge nach Rückfrage ein (siehe [Doc/Android.md](Doc/Android.md)).
+**Android:** `./build-android.sh` unter Linux baut eine Testversion, `--release` die signierte App. Für die signierte App erzeugt man einmalig einen eigenen Schlüssel (`--create-key`). Fehlende Werkzeuge richtet das Skript nach Rückfrage ein (siehe [Doc/Android.md](Doc/Android.md)).
 
 Ausführlich: [Doc/Doku.md](Doc/Doku.md), Abschnitte „Windows-Build“ und „Linux-Build“.
 

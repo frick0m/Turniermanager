@@ -2,6 +2,12 @@
   "appId": "io.github.frick0m.turniermanager",
   "appName": "Turniermanager",
   "webDir": "web",
+  "server": {
+    "errorPath": "webview-hinweis.html"
+  },
+  "android": {
+    "minWebViewVersion": 120
+  },
   "plugins": {
     "CapacitorSQLite": {
       "androidIsEncryption": false

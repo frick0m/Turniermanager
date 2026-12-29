@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Android: erscheint statt der Oberfläche, wenn die WebView zu alt ist (Doc/Android.md, Entscheidung 3;
+     capacitor.config.json: android.minWebViewVersion, server.errorPath). Bewusst ohne Skript und nur mit
+     einfachem CSS, damit sie auch die WebView 69 des Galaxy Tab A darstellt. -->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Turniermanager</title>
+  <link rel="stylesheet" href="webview-hinweis.css">
+</head>
+<body>
+  <h1>Der Turniermanager kann nicht starten</h1>
+  <p>Die Anzeigekomponente dieses Geräts (WebView) ist zu alt. Nötig ist <strong>Version 120 oder neuer</strong>.</p>
+  <h2>So geht es weiter</h2>
+  <ol>
+    <li>Android-<strong>Einstellungen</strong> öffnen, dann <strong>Apps</strong>.</li>
+    <li><strong>Chrome</strong> suchen und <strong>aktivieren</strong>, falls es deaktiviert ist. Unter Android 7 bis 9 liefert Chrome die Anzeigekomponente.</li>
+    <li>Sonst im Play Store <strong>Chrome</strong> und <strong>Android System WebView</strong> aktualisieren.</li>
+    <li>Den Turniermanager ganz schließen und neu öffnen.</li>
+  </ol>
+  <p>Pläne, Einstellungen und ein laufendes Turnier bleiben gespeichert.</p>
+</body>
+</html>
