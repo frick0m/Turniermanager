@@ -87,5 +87,5 @@ SOLID + Law of Demeter, applied pragmatically to vanilla JS:
 - electron-builder config: `files` whitelist covers only the target layout (`web/**`, `electron/**`) and must never include `ASSETS/`.
 - Dependencies: `electron` + `electron-builder` in `devDependencies` only, versions pinned exactly; no runtime dependencies on desktop (`node:sqlite` is built in). Capacitor 9.2.1 and its plugins are pinned `devDependencies` too (need Node 24, only for the Android build).
 - Builds: Windows ZIP and EXE on Windows (`Build.cmd`); Linux packages directly on Linux (`./build-linux.sh`); Android on the Fedora VM (`./build-android.sh`, no Android Studio). Keep the Android signing key out of the repo.
-- Versioning: SemVer (currently `0.4.2`; test builds `0.x`, `1.0.0` only after the passed acceptance test), one `CHANGELOG.md` entry per release, version shown in the app ("Über").
+- Versioning: SemVer (currently `0.4.2`; test builds `0.x`, `1.0.0` only after the passed acceptance test), one `CHANGELOG.md` entry per release, from 0.4.2 on an annotated tag `v<version>` on the commit the packages were built from (never moved once pushed), version shown in the app ("Über").
 - Git: single-person project — commit directly on `master`, no feature branches.

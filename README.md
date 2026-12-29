@@ -57,6 +57,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 
 **Musik**
 - Pausenmusik aus einem wählbaren Ordner mit Playlist, Zufall, Wiederholen und Ausblenden.
+- Die Playlist zeigt bei MP3-Dateien „Interpret – Titel“ aus den ID3-Tags, sonst den Dateinamen.
 - Während eines Signals wird die Musik kurz leiser (Ducking).
 - Playlists lassen sich als JSON exportieren und importieren, auch M3U/M3U8 aus anderen Programmen.
 - Musik spielt nur in Pausen und nur auf Knopfdruck. Beim Wechsel in ein Spiel wird sie automatisch ausgeblendet.
@@ -69,6 +70,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 **Oberfläche**
 - Für Touch und Tastatur ausgelegt: große Bedienelemente (mindestens 64 × 64 px) und eine große Hauptzeit.
 - Im Querformat ab 1280 × 720 passt alles ohne Scrollen auf den Bildschirm.
+- Auf Android-Smartphones erscheint dieselbe Oberfläche verkleinert, als Notbehelf mit kleinen Tasten.
 - Einsatz-Checkliste für den Aufbau, optional ein eigenes Logo in der Kopfzeile.
 - Eine druckbare [Kurzanleitung](Doc/Kurzanleitung.md) für Zeitnehmer.
 
@@ -86,7 +88,7 @@ Der Turniermanager führt durch den Tagesplan aus Spielen, Pausen und Penaltysch
 |---|---|---|
 | Windows 10/11 (x64) | Testversion verfügbar | ZIP (empfohlen) oder portable EXE, keine Installation |
 | Linux (x64) | Testversion, erprobt auf Fedora 43 (Flatpak) und Kubuntu 26.04 (`.deb`) | Flatpak (empfohlen), `.deb`, AppImage, `.tar.gz` (siehe [Doc/Linux.md](Doc/Linux.md)) |
-| Android ab 8.0 | Testversion, erprobt auf Samsung Galaxy Tab A (Android 8.1) | APK zum direkten Installieren, Tablet ab 10 Zoll, Chrome bzw. WebView ab Version 120 |
+| Android ab 8.0 | Testversion, erprobt auf Samsung Galaxy Tab A (Android 8.1) | APK zum direkten Installieren, Tablet ab 10 Zoll (Smartphone nur als Notbehelf), Chrome bzw. WebView ab Version 120 |
 
 Für den Einsatz in der Halle:
 - Audio **per Kabel** zur Lautsprecheranlage. Bei Bluetooth gibt es keine Zusage zur Genauigkeit.
@@ -210,8 +212,11 @@ Voraussetzungen: [Node.js](https://nodejs.org/) 22 oder neuer und Git.
 ```bash
 git clone https://github.com/frick0m/Turniermanager.git
 cd Turniermanager
+git checkout v0.4.2   # Stand einer Ausgabe; ohne diese Zeile der aktuelle Entwicklungsstand
 npm ci
 ```
+
+Jede Ausgabe ab 0.4.2 hat einen Tag `v<Version>`.
 
 **Windows:** `Build.cmd` doppelklicken. Das Skript
 - bricht bei nicht committeten Änderungen ab,

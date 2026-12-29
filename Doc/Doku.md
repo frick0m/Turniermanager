@@ -74,6 +74,8 @@ Spezifikation 11.3. Gebaut wird unter Windows 10/11 (x64).
 
 **Voraussetzungen:** Node 22 und einmal `npm ci`. Beim ersten Build lädt electron-builder seine Werkzeuge (NSIS, 7-Zip, Symbole) aus dem Internet nach `%LOCALAPPDATA%\electron-builder\Cache`. Danach geht es ohne Internet.
 
+**Tag je Ausgabe:** Sind alle Pakete aus demselben Commit gebaut, bekommt genau dieser Commit einen annotierten Tag `v<Version>` (`git tag -a v0.4.2 <Commit>`), auch wenn danach schon reine Doku-Commits folgten. Ein veröffentlichter Tag wird nie verschoben; für eine Korrektur gibt es eine neue Version. Tags gibt es ab 0.4.2.
+
 **Auslieferung bauen:** `Build.cmd` im Hauptordner doppelklicken (oder `node scripts/build-release.js`, mit `--smoke` zusätzlich der Smoke-Test). Das Skript
 1. bricht ab, wenn es nicht committete Änderungen gibt (jede Auslieferung stammt aus einem Commit),
 2. führt bei fehlendem `node_modules` `npm ci` aus,
