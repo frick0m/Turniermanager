@@ -1,6 +1,6 @@
 # Android-Build
 
-Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 bis A8 umgesetzt, von A7 fehlt noch der Rest der Prüfliste (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13). Aktuelle Ausgabe ist `0.4.1`; der Rest der Prüfliste steht als Teil A in `Doc/Abnahmetest.md`.
+Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1–10), A1 bis A8 umgesetzt, von A7 fehlt noch der Rest der Prüfliste (siehe „Umsetzung“).** Das Tablet ist als Einsatzgerät in der Halle vorgesehen. Android wird deshalb vor dem Abnahmetest umgesetzt und als Testversion `0.4.0` ausgegeben (Entscheidung 10, abweichend von Spezifikation 13). Aktuelle Ausgabe ist `0.4.2`; der Rest der Prüfliste steht als Teil A in `Doc/Abnahmetest.md`.
 
 ## Ist-Zustand (zu Beginn, 17.12.2026)
 
@@ -218,6 +218,11 @@ Arbeitsdokument, Stand 29.12.2026. **Status: Definition fertig (Entscheidungen 1
 - **Bekannte Grenze:** Beendet Android die App, während ein Auswahldialog offen ist, geht die Auswahl ohne Meldung verloren. Dann die Auswahl wiederholen.
 - **Vom Nutzer am Galaxy Tab A geprüft:** großes Protokoll gespeichert, eigener Ton über „Audio“ gewählt.
 - **Signierte 0.4.1 (`290d1d5`) als Update über 0.4.0 installiert** (AT11, `versionCode` 400 → 401). Noch zu bestätigen: Turnier, Playlist, eigener Ton und Logo sind danach vorhanden.
+
+**Schritt 6 – 0.4.2 (29.12.2026):**
+- **Smartphones:** verkleinerte Darstellung (Entscheidung 11).
+- **Playlist:** Dauer und Status unter dem Titel, breitere Spalte. Auf dem Galaxy Tab A mit der Testversion gemessen: 222 statt etwa 16 Pixel für den Titel.
+- **ID3-Tags:** Die WebView liefert Teilbereiche (206) auch über `fetch`. Mit erzeugten Dateien im App-Speicher geprüft (Tag hinter einem 200-KB-Bild 62 ms, Tag am Dateiende 30 ms); mit echter Musik aus dem Musikordner noch zu bestätigen (V1b in `Doc/Abnahmetest.md`).
 
 ## Testpunkte
 

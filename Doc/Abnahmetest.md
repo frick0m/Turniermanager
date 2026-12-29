@@ -15,7 +15,8 @@ Mit der signierten App auf dem Tablet, einige Tage vor dem Hallentermin.
 | Nr. | Was tun | OK, wenn | Ergebnis |
 |---|---|---|---|
 | V1 | **Einstellungen → Über** ansehen | die Version stimmt mit der ausgegebenen überein: ________ | ☐ |
-| V1a | Nach dem Update von 0.4.0 auf 0.4.1: Turnier, Playlist, eigenen Ton und Logo ansehen | alles ist noch vorhanden | ☐ |
+| V1a | Nach dem Update auf 0.4.2: Turnier, Playlist, eigenen Ton und Logo ansehen | alles ist noch vorhanden | ☐ |
+| V1b | Ansicht **Musik** öffnen und kurz warten | Titel sind gut lesbar; MP3-Dateien mit Tags zeigen „Interpret – Titel“, die übrigen den Dateinamen | ☐ |
 | V2 | Tablet **gleichzeitig laden und per Kabel** an einen Lautsprecher anschließen, 2 Stunden ein Turnier mit Musik laufen lassen | Akku nimmt nicht ab; kein Brummen; keine Warnung zum Audio-Ausgabegerät | Akku Start ____ % Ende ____ % ☐ |
 | V3 | Flugmodus an, App neu starten, Plan laden, Testton und Musik abspielen | alles geht wie sonst | ☐ |
 | V4 | Laufendes Spiel, App aus der Übersicht **wegwischen**, neu starten | Spiel pausiert mit fast derselben Restzeit; Hinweis „Unterbrechung: … (Programm war geschlossen)“ | ☐ |
